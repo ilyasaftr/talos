@@ -1,23 +1,25 @@
 #!/bin/sh
-# Database initialization script for Ory Talos OSS Edition
-# Runs migrations on SQLite database
-
+# Database initialization for Ory Talos OSS (SQLite or Postgres).
 set -e
 
 echo "[init] Starting OSS database initialization..."
+echo "[init] DB_DSN=${DB_DSN}"
 
-# Ensure data directory exists with correct ownership.
-# The backend container runs as the nonroot user (UID 65532) used by the Ory
-# runtime images, so files must be writable by that user.
-mkdir -p /var/lib/talos
-chown -R 65532:65532 /var/lib/talos
+# SQLite: ensure data dir is writable by the nonroot runtime user (UID 65532).
+case "$DB_DSN" in
+  sqlite*|*:memory:*|*.db*)
+    mkdir -p /var/lib/talos
+    chown -R 65532:65532 /var/lib/talos 2>/dev/null || true
+    ;;
+esac
 
-# Run migrations
 echo "[init] Running migrations..."
 /talos migrate up --database "$DB_DSN"
 
-# Fix ownership after migration (migration runs as root and creates DB files)
-chown -R 65532:65532 /var/lib/talos
+case "$DB_DSN" in
+  sqlite*|*:memory:*|*.db*)
+    chown -R 65532:65532 /var/lib/talos 2>/dev/null || true
+    ;;
+esac
 
 echo "[init] OSS database initialization complete!"
-

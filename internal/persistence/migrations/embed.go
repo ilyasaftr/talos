@@ -1,4 +1,4 @@
-// Package migrations provides embedded SQL migration files for SQLite (OSS edition).
+// Package migrations provides embedded SQL migration files for SQLite and PostgreSQL (OSS fork).
 package migrations
 
 import (
@@ -20,36 +20,41 @@ const (
 	DriverCockroachDB = "cockroachdb"
 )
 
-// SQLite migrations (OSS edition)
+// SQLite migrations (upstream OSS)
 //
 //go:embed sqlite/*.sql
 var sqliteFS embed.FS
 
-// GetMigrationsFS returns the migrations filesystem for SQLite based on database URL.
-// OSS edition only supports SQLite.
-func GetMigrationsFS(databaseURL string) (fs.FS, string, error) {
-	// OSS only supports SQLite
-	if !strings.HasPrefix(databaseURL, "sqlite3://") &&
-		!strings.HasPrefix(databaseURL, "sqlite://") &&
-		!strings.Contains(databaseURL, ".db") &&
-		databaseURL != ":memory:" {
-		return nil, "", errors.Errorf("oss edition only supports SQLite databases (got: %s), for PostgreSQL, MySQL, or CockroachDB, use the commercial edition", databaseURL)
-	}
+// PostgreSQL migrations (OSS fork)
+//
+//go:embed postgres/*.sql
+var postgresFS embed.FS
 
-	// Return SQLite filesystem
-	return sqliteFS, DriverSQLite, nil
+// GetMigrationsFS returns the migrations filesystem based on database URL.
+// OSS fork supports SQLite and PostgreSQL.
+func GetMigrationsFS(databaseURL string) (fs.FS, string, error) {
+	lower := strings.ToLower(databaseURL)
+	switch {
+	case strings.HasPrefix(lower, "postgres://"), strings.HasPrefix(lower, "postgresql://"):
+		return postgresFS, DriverPostgres, nil
+	case strings.HasPrefix(lower, "sqlite3://"),
+		strings.HasPrefix(lower, "sqlite://"),
+		strings.Contains(databaseURL, ".db"),
+		databaseURL == ":memory:":
+		return sqliteFS, DriverSQLite, nil
+	default:
+		return nil, "", errors.Errorf("unsupported database URL %q; OSS edition supports SQLite and PostgreSQL", databaseURL)
+	}
 }
 
 // GetMigrationsFSForDriver returns migrations for a specific database driver.
-// This is used internally by test helpers.
-// OSS only supports SQLite; commercial databases handled by commercial package.
 func GetMigrationsFSForDriver(driver string) (fs.FS, string, error) {
 	switch driver {
 	case DriverSQLite, DriverSQLite3:
 		return sqliteFS, DriverSQLite, nil
+	case DriverPostgres, DriverPostgreSQL:
+		return postgresFS, DriverPostgres, nil
 	default:
-		return nil, "", errors.Errorf("oss edition only supports SQLite driver (got: %s)", driver)
+		return nil, "", errors.Errorf("unsupported driver %q; OSS edition supports SQLite and PostgreSQL", driver)
 	}
 }
-
-// reviewed - @aeneasr - 2026-03-26

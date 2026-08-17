@@ -6,13 +6,20 @@
 package registry
 
 import (
+	"context"
+
 	"github.com/ory/talos/internal/persistence"
+	"github.com/ory/talos/internal/persistence/postgres"
 )
 
 // DatabaseDriverFactories returns database driver factories for initialization.
-// OSS version returns empty map (SQLite is initialized differently).
+// This OSS fork registers PostgreSQL alongside the built-in SQLite path.
 func DatabaseDriverFactories() map[string]persistence.Factory {
-	return make(map[string]persistence.Factory)
+	pg := func(_ context.Context, dsn string) (persistence.Persister, error) {
+		return postgres.NewDriver(dsn)
+	}
+	return map[string]persistence.Factory{
+		"postgres":    pg,
+		"postgresql":  pg,
+	}
 }
-
-// reviewed - @aeneasr - 2026-03-25

@@ -1,0 +1,82 @@
+# Self-contained Ory Talos OSS + PostgreSQL (no external monorepo network).
+#
+# Usage:
+#   docker compose -f docker-compose.postgres.yaml up --build -d
+#   curl -sf http://localhost:4422/health/alive
+#
+# Admin API:  http://localhost:4420  (keep private; do not expose publicly without auth)
+# Metrics:    http://localhost:4422
+#
+# Published image (after CI):
+#   ghcr.io/ilyasaftr/talos:latest
+
+name: talos-postgres
+
+services:
+  talos-postgres:
+    image: postgres:16-alpine
+    container_name: talos-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: talos
+      POSTGRES_USER: talos
+      POSTGRES_PASSWORD: talos
+    volumes:
+      - talos-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U talos -d talos"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - talos-net
+
+  talos-migrate:
+    build:
+      context: .
+      dockerfile: deployments/docker/Dockerfile.oss.init
+    container_name: talos-migrate
+    environment:
+      DB_DSN: postgres://talos:talos@talos-postgres:5432/talos?sslmode=disable
+    depends_on:
+      talos-postgres:
+        condition: service_healthy
+    networks:
+      - talos-net
+    restart: "no"
+
+  talos:
+    build:
+      context: .
+      dockerfile: .docker/Dockerfile-local-build
+    container_name: talos
+    depends_on:
+      talos-migrate:
+        condition: service_completed_successfully
+    environment:
+      DB_DSN: postgres://talos:talos@talos-postgres:5432/talos?sslmode=disable
+      HTTP_ADDR: "0.0.0.0:4420"
+      METRICS_ADDR: "0.0.0.0:4422"
+      LOG_LEVEL: info
+      LOG_FORMAT: json
+    ports:
+      - "4420:4420"
+      - "4422:4422"
+    volumes:
+      - ./deployments/docker/config/config.postgres.example.yaml:/etc/talos/config.yaml:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:4422/health/alive"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 15s
+    networks:
+      - talos-net
+    command: ["serve", "--config", "/etc/talos/config.yaml"]
+
+networks:
+  talos-net:
+    driver: bridge
+
+volumes:
+  talos-postgres-data:

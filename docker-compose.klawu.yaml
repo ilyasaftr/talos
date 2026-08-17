@@ -1,0 +1,85 @@
+# Optional: run Talos on an existing Docker network (Klawu monorepo local dev).
+#
+# Prerequisites: klawu-ory stack is up so network `klawu-ory_ory-public` exists.
+#
+# Usage:
+#   docker compose -f docker-compose.klawu.yaml up --build -d
+#
+# For a standalone public quickstart (no monorepo), use:
+#   docker compose -f docker-compose.postgres.yaml up --build -d
+
+name: klawu-talos
+
+services:
+  talos-postgres:
+    image: postgres:16-alpine
+    container_name: klawu-talos-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: talos
+      POSTGRES_USER: talos
+      POSTGRES_PASSWORD: talos
+    volumes:
+      - klawu-talos-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U talos -d talos"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - ory-public
+
+  talos-migrate:
+    build:
+      context: .
+      dockerfile: deployments/docker/Dockerfile.oss.init
+    container_name: klawu-talos-migrate
+    environment:
+      DB_DSN: postgres://talos:talos@talos-postgres:5432/talos?sslmode=disable
+    depends_on:
+      talos-postgres:
+        condition: service_healthy
+    networks:
+      - ory-public
+    restart: "no"
+
+  talos:
+    build:
+      context: .
+      dockerfile: .docker/Dockerfile-local-build
+    # Or pull: image: ghcr.io/ilyasaftr/talos:latest
+    container_name: klawu-talos
+    depends_on:
+      talos-migrate:
+        condition: service_completed_successfully
+    environment:
+      DB_DSN: postgres://talos:talos@talos-postgres:5432/talos?sslmode=disable
+      HTTP_ADDR: "0.0.0.0:4420"
+      METRICS_ADDR: "0.0.0.0:4422"
+      LOG_LEVEL: info
+      LOG_FORMAT: json
+    ports:
+      - "4420:4420"
+      - "4422:4422"
+    volumes:
+      # Copy and customize from config.postgres.example.yaml for local prefix/issuer.
+      - ./deployments/docker/config/config.postgres.example.yaml:/etc/talos/config.yaml:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:4422/health/alive"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 15s
+    networks:
+      ory-public:
+        aliases:
+          - talos
+    command: ["serve", "--config", "/etc/talos/config.yaml"]
+
+networks:
+  ory-public:
+    external: true
+    name: klawu-ory_ory-public
+
+volumes:
+  klawu-talos-postgres-data:

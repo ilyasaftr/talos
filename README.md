@@ -132,6 +132,44 @@ For guaranteed CVE fixes, current enterprise builds, advanced features, and prod
 need a valid [Ory Enterprise License](https://www.ory.com/ory-enterprise-license) and access to the
 Ory Enterprise Docker registry. To learn more, [contact the Ory team](https://www.ory.com/contact/).
 
+## PostgreSQL on this fork (`klawu` branch)
+
+Upstream OSS Talos targets **SQLite**. This fork (`ilyasaftr/talos`, branch **`klawu`**) adds an
+**Apache 2.0 PostgreSQL persister** so you can run Talos against Postgres **without** an Ory
+Enterprise License.
+
+Rate-limit **enforcement**, multi-tenancy, and distributed cache remain commercial/OEL features
+(OSS still uses a no-op limiter). Store keys and metadata on Postgres; enforce RPS in your gateway.
+
+### Quick start (self-contained)
+
+```bash
+git clone https://github.com/ilyasaftr/talos.git
+cd talos && git checkout klawu
+docker compose -f docker-compose.postgres.yaml up --build -d
+curl -sf http://localhost:4422/health/alive
+```
+
+- Admin API: `http://localhost:4420` (keep private)
+- Metrics: `http://localhost:4422`
+- Example config: `deployments/docker/config/config.postgres.example.yaml`
+- DSN: `postgres://…` or `postgresql://…` (also via `DB_DSN`)
+
+### Container image
+
+```bash
+docker pull ghcr.io/ilyasaftr/talos:latest
+# tags: latest, klawu
+```
+
+Built by `.github/workflows/docker-publish-klawu.yml` on pushes to `klawu`.
+
+### SQLite (upstream OSS compose)
+
+```bash
+docker compose -f docker-compose.oss.yaml up --build
+```
+
 ## Quickstart
 
 Install the [Ory CLI](https://www.ory.com/docs/guides/cli/installation) and use the managed Ory

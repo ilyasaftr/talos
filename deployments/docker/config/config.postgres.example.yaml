@@ -1,0 +1,68 @@
+# Ory Talos — OSS PostgreSQL example configuration (dev only).
+# Copy and adjust for your environment. Do not use these secrets in production.
+#
+# Usage with docker-compose.postgres.yaml:
+#   mounts this file at /etc/talos/config.yaml
+#
+# Override DSN at runtime with DB_DSN (compose already sets it).
+
+serve:
+  http:
+    host: "0.0.0.0"
+    port: 4420
+    request_log:
+      exclude_health_endpoints: true
+    cors:
+      enabled: false
+
+  metrics:
+    host: "0.0.0.0"
+    port: 4422
+
+credentials:
+  # Public issuer claim for derived tokens / introspection consumers.
+  issuer: "https://api.example.local"
+  api_keys:
+    default_ttl: "720h"   # 30 days
+    max_ttl: "8760h"      # 365 days
+    prefix:
+      # Raw secrets look like: <prefix>_v1_…
+      # Change for your product brand (e.g. "acme", "talos").
+      current: "talos"
+      retired: []
+
+  derived_tokens:
+    default_ttl: "1h"
+    jwt:
+      signing_keys:
+        urls:
+          # Dev-only Ed25519 JWK (base64 JSON). Replace in real deployments.
+          - "base64://eyAgImtleXMiOiBbICAgIHsgICAgICAiYWxnIjogIkVkRFNBIiwgICAgICAiY3J2IjogIkVkMjU1MTkiLCAgICAgICJkIjogIjl3VTNfV3p0dmx3TXg0SGlfN2dsSVduY09XNlVIR2I5amxDdDZEZkVGa2MiLCAgICAgICJraWQiOiAiZG9ja2VyLWRldi0wMDEiLCAgICAgICJrdHkiOiAiT0tQIiwgICAgICAidXNlIjogInNpZyIsICAgICAgIngiOiAiNGtTQTdtNU5jYnFDUC1mZk9fNGhQM2tsNHB0NGctLTNRQ21zQmwzb05lVSIgICAgfSAgXX0="
+    macaroon:
+      prefix:
+        current: "mc"
+        retired: []
+
+db:
+  # Prefer DB_DSN env for compose; this is a fallback for bare-metal runs.
+  dsn: "postgres://talos:talos@127.0.0.1:5432/talos?sslmode=disable"
+
+log:
+  level: "info"
+  format: "json"
+
+secrets:
+  hmac:
+    # MUST be at least 32 characters. Replace before any shared or production use.
+    current: "replace-me-with-a-long-random-hmac-secret"
+    retired: []
+
+tracing:
+  enabled: false
+
+cache:
+  type: "noop"
+  ttl: "5m"
+
+multitenancy:
+  enabled: false
