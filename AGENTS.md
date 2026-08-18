@@ -17,8 +17,11 @@ Apache 2.0 fork of [ory/talos](https://github.com/ory/talos). This branch adds a
 |---|---|---|
 | SQLite store | ✅ | ✅ |
 | PostgreSQL store | ❌ (commercial) | ✅ OSS |
-| Rate-limit **enforcement** | ❌ no-op | ❌ no-op (unchanged) |
-| Multi-tenancy / Redis cache | ❌ | ❌ |
+| Verification cache (`memory` / `redis`) | ❌ (license gate) | ✅ OSS |
+| Rate-limit **enforcement** on Verify | ❌ no-op | ✅ memory / redis GCRA |
+| Multi-tenancy / edge nodes | ❌ | ❌ |
+
+Route-level API limits (e.g. list tickets) still belong in your gateway/app — Talos RL only runs on **Verify**.
 
 ## Layout
 

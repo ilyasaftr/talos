@@ -179,16 +179,24 @@ func (f *ServiceFactory) createCache(ctx context.Context, config *cache.Config) 
 		return factory(ctx, config, cacheNamespace)
 	}
 
-	// Fall back to built-in types
+	// Fall back to built-in OSS types (klawu fork: memory + redis without commercial tag).
 	switch fn := stringsx.SwitchExact(config.Type); {
 	case fn.AddCase("noop"):
 		return cache.NewNoopCache[db.IssuedApiKey](), nil
 	case fn.AddCase("memory"):
-		return nil, errdef.ErrPaymentRequired().WithReasonf("Memory cache requires license.")
+		c, err := cache.NewMemoryCache[db.IssuedApiKey](config, cacheNamespace)
+		if err != nil {
+			return nil, err
+		}
+		return c, nil
 	case fn.AddCase("redis"):
-		return nil, errdef.ErrPaymentRequired().WithReasonf("Redis cache requires license.")
+		c, err := cache.NewRedisCache[db.IssuedApiKey](config, cacheNamespace)
+		if err != nil {
+			return nil, err
+		}
+		return c, nil
 	default:
-		return nil, errdef.ErrPaymentRequired().WithReasonf("unknown cache type: %s", config.Type)
+		return nil, errdef.ErrBadRequest().WithReasonf("unknown cache type: %s", config.Type)
 	}
 }
 

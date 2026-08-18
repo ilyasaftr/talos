@@ -27,73 +27,58 @@ import (
 // TODO simplify this code
 
 // TestEditionBehavior tests OSS cache availability through the production ServiceFactory.
-// This verifies that commercial cache types properly return ErrPaymentRequired in OSS builds.
+// The klawu fork enables memory cache without a commercial license.
 func TestEditionBehavior(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 
-	t.Run("Redis cache availability", func(t *testing.T) {
-		t.Parallel()
-		// Setup: Create real driver and provider configured for Redis cache
-		driver, err := testutil.InitDriver(t, "")
-		require.NoError(t, err)
-		t.Cleanup(func() { _ = driver.Close() })
-
-		// Create provider with test defaults and Redis cache configuration
-		provider := testutil.NewTestProvider(t, configx.WithValues(map[string]any{
-			config.KeyCacheType.String():       "redis",
-			config.KeyCacheRedisAddrs.String(): []string{"localhost:6379"},
-		}))
-
-		emitter := testutil.NewMockEmitter()
-		logger := slog.Default()
-
-		// Get OSS registry options (no commercial cache factories)
-		propOpts, err := commercialregistry.Options(ctx, provider, logger, herodot.NewJSONWriter(nil))
-		require.NoError(t, err)
-
-		// Create ServiceFactory with production code
-		factory, err := registry.NewServiceFactory(ctx, driver, provider, emitter, httpx.NewResilientClient(), propOpts.CacheFactories, nil, prometheus.NewRegistry())
-		require.NoError(t, err)
-		t.Cleanup(func() { _ = factory.Close() })
-
-		// Test: Try to create a verifier (which creates cache internally)
-		// In OSS, this should fail with ErrPaymentRequired for Redis cache
-		_, err = factory.CreateVerifier(ctx)
-		require.Error(t, err)
-		require.ErrorIs(t, err, errdef.ErrPaymentRequired())
-	})
-
 	t.Run("Memory cache availability", func(t *testing.T) {
 		t.Parallel()
-		// Setup: Create real driver and provider configured for memory cache
 		driver, err := testutil.InitDriver(t, "")
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = driver.Close() })
 
-		// Create provider with test defaults and memory cache configuration
 		provider := testutil.NewTestProvider(t, configx.WithValues(map[string]any{
 			config.KeyCacheType.String():              "memory",
 			config.KeyCacheMemoryMaxSize.String():     100 * 1024 * 1024,
 			config.KeyCacheMemoryNumCounters.String(): 10000,
 		}))
 
-		// OSS tests don't need contextualizer dependencies
 		propOpts, err := commercialregistry.Options(ctx, nil, slog.Default(), herodot.NewJSONWriter(nil))
 		require.NoError(t, err)
 
 		emitter := testutil.NewMockEmitter()
-
-		// Create ServiceFactory with production code
-		factory, err := registry.NewServiceFactory(ctx, driver, provider, emitter, httpx.NewResilientClient(), propOpts.CacheFactories, nil, prometheus.NewRegistry())
+		factory, err := registry.NewServiceFactory(ctx, driver, provider, emitter, httpx.NewResilientClient(), propOpts.CacheFactories, propOpts.RateLimiterFactory, prometheus.NewRegistry())
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = factory.Close() })
 
-		// Test: Try to create a admin (which creates cache internally)
-		// In OSS, this should fail with ErrPaymentRequired for memory cache
 		_, err = factory.CreateAdmin(ctx)
+		require.NoError(t, err)
+	})
+
+	t.Run("Redis cache requires a reachable Redis", func(t *testing.T) {
+		t.Parallel()
+		driver, err := testutil.InitDriver(t, "")
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = driver.Close() })
+
+		provider := testutil.NewTestProvider(t, configx.WithValues(map[string]any{
+			config.KeyCacheType.String():       "redis",
+			config.KeyCacheRedisAddrs.String(): []string{"127.0.0.1:1"},
+		}))
+
+		emitter := testutil.NewMockEmitter()
+		logger := slog.Default()
+		propOpts, err := commercialregistry.Options(ctx, provider, logger, herodot.NewJSONWriter(nil))
+		require.NoError(t, err)
+
+		factory, err := registry.NewServiceFactory(ctx, driver, provider, emitter, httpx.NewResilientClient(), propOpts.CacheFactories, propOpts.RateLimiterFactory, prometheus.NewRegistry())
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = factory.Close() })
+
+		_, err = factory.CreateVerifier(ctx)
 		require.Error(t, err)
-		require.ErrorIs(t, err, errdef.ErrPaymentRequired())
+		require.NotErrorIs(t, err, errdef.ErrPaymentRequired())
 	})
 
 	t.Run("Noop cache availability", func(t *testing.T) {

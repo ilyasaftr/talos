@@ -61,8 +61,24 @@ tracing:
   enabled: false
 
 cache:
-  type: "noop"
+  # noop | memory | redis (OSS klawu fork; not commercial-only)
+  type: "memory"
+  enabled: true
   ttl: "5m"
+  memory:
+    max_size: 104857600      # 100 MiB
+    num_counters: 10000
+  redis:
+    addrs:
+      - "redis:6379"
+    # password: ""
+    # db: 0
+
+# Verify-path rate limit enforcement (OSS klawu fork).
+# Does not replace API-route rate limits in your gateway/app.
+rate_limit:
+  enabled: true
+  backend: "memory"          # memory | redis (redis uses cache.redis.*)
 
 multitenancy:
   enabled: false

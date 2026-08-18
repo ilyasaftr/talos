@@ -134,12 +134,21 @@ Ory Enterprise Docker registry. To learn more, [contact the Ory team](https://ww
 
 ## PostgreSQL on this fork (`klawu` branch)
 
-Upstream OSS Talos targets **SQLite**. This fork (`ilyasaftr/talos`, branch **`klawu`**) adds an
-**Apache 2.0 PostgreSQL persister** so you can run Talos against Postgres **without** an Ory
-Enterprise License.
+Upstream OSS Talos targets **SQLite**. This fork (`ilyasaftr/talos`, branch **`klawu`**) adds:
 
-Rate-limit **enforcement**, multi-tenancy, and distributed cache remain commercial/OEL features
-(OSS still uses a no-op limiter). Store keys and metadata on Postgres; enforce RPS in your gateway.
+- **PostgreSQL** persister (Apache 2.0, no OEL)
+- **Verification cache:** `cache.type: memory|redis` (plus `noop`)
+- **Verify rate-limit enforcement:** `rate_limit.enabled` + `backend: memory|redis` (GCRA)
+
+Multi-tenancy and edge verification nodes remain commercial/OEL. Route-level API rate limits
+(e.g. list endpoints) should still live in your gateway or app — Talos RL applies on **Verify** only.
+
+Optional Redis for local compose:
+
+```bash
+docker compose -f docker-compose.postgres.yaml --profile redis up --build -d
+# then set cache.type / rate_limit.backend to redis in the example config
+```
 
 ### Quick start (self-contained)
 
