@@ -1,12 +1,13 @@
-# Optional: run Talos on an existing Docker network (Klawu monorepo local dev).
+# Klawu local Talos using published GHCR image + shared Ory Redis.
 #
-# Prerequisites: klawu-ory stack is up so network `klawu-ory_ory-public` exists.
+# Prerequisites: klawu-ory is up (network klawu-ory_ory-public, service alias "redis").
 #
 # Usage:
-#   docker compose -f docker-compose.klawu.yaml up --build -d
+#   cd klawu-talos
+#   docker compose -f docker-compose.klawu.yaml pull
+#   docker compose -f docker-compose.klawu.yaml up -d
 #
-# For a standalone public quickstart (no monorepo), use:
-#   docker compose -f docker-compose.postgres.yaml up --build -d
+# Image: ghcr.io/ilyasaftr/talos:latest (same digest as :klawu)
 
 name: klawu-talos
 
@@ -30,9 +31,7 @@ services:
       - ory-public
 
   talos-migrate:
-    build:
-      context: .
-      dockerfile: deployments/docker/Dockerfile.oss.init
+    image: ghcr.io/ilyasaftr/talos:latest
     container_name: klawu-talos-migrate
     environment:
       DB_DSN: postgres://talos:talos@talos-postgres:5432/talos?sslmode=disable
@@ -42,12 +41,17 @@ services:
     networks:
       - ory-public
     restart: "no"
+    entrypoint: ["talos"]
+    command:
+      [
+        "migrate",
+        "up",
+        "--database",
+        "postgres://talos:talos@talos-postgres:5432/talos?sslmode=disable",
+      ]
 
   talos:
-    build:
-      context: .
-      dockerfile: .docker/Dockerfile-local-build
-    # Or pull: image: ghcr.io/ilyasaftr/talos:latest
+    image: ghcr.io/ilyasaftr/talos:latest
     container_name: klawu-talos
     depends_on:
       talos-migrate:
@@ -62,8 +66,7 @@ services:
       - "4420:4420"
       - "4422:4422"
     volumes:
-      # Copy and customize from config.postgres.example.yaml for local prefix/issuer.
-      - ./deployments/docker/config/config.postgres.example.yaml:/etc/talos/config.yaml:ro
+      - ./deployments/docker/config/config.klawu.local.yaml:/etc/talos/config.yaml:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:4422/health/alive"]
       interval: 10s
