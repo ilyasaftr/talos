@@ -23,8 +23,8 @@ credentials:
   # Public issuer claim for derived tokens / introspection consumers.
   issuer: "https://api.example.local"
   api_keys:
-    default_ttl: "720h"   # 30 days
-    max_ttl: "8760h"      # 365 days
+    default_ttl: "720h"   # 30 days; use "0s" for never-expire by default
+    max_ttl: "8760h"      # 365 days; 0s (never-expire) bypasses this cap
     prefix:
       # Raw secrets look like: <prefix>_v1_…
       # Change for your product brand (e.g. "acme", "talos").

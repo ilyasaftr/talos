@@ -457,7 +457,7 @@ func newIssueAPIKeyCmd() *cobra.Command {
 	cmdx.RegisterFormatFlags(cmd.Flags())
 	cmd.Flags().StringVar(&actorID, "actor", "", "Actor ID (required)")
 	cmd.Flags().StringVar(&scopesStr, "scopes", "", "Comma-separated list of scopes")
-	cmd.Flags().DurationVar(&ttl, "ttl", time.Hour*24, "Time-to-live duration (e.g., '24h', '168h')")
+	cmd.Flags().DurationVar(&ttl, "ttl", time.Hour*24, "Time-to-live duration (e.g., '24h', '168h'); use '0s' for never-expire")
 	cmd.Flags().StringVar(&metadataStr, "metadata", "", "JSON metadata for the API key")
 	cmd.Flags().StringVar(&allowedCIDRs, "allowed-cidrs", "", "Comma-separated CIDR ranges for IP restriction (e.g., '10.0.0.0/8,192.168.0.0/16')")
 	cmd.Flags().Int64Var(&rateLimitQuota, "rate-limit-quota", 0, "Maximum requests allowed per window (0 = no limit)")

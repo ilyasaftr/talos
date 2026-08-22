@@ -49,8 +49,10 @@ var (
 	KeyLogFormat = Key{s: "log.format"}
 
 	// KeyCredentialsAPIKeysDefaultTTL is the default API key time-to-live.
+	// When unset or set to "0s", keys never expire (no expire_time).
 	KeyCredentialsAPIKeysDefaultTTL = Key{s: "credentials.api_keys.default_ttl"}
 	// KeyCredentialsAPIKeysMaxTTL is the maximum allowed age for API keys with timestamps.
+	// A TTL of 0s (never-expire) bypasses this cap.
 	KeyCredentialsAPIKeysMaxTTL = Key{s: "credentials.api_keys.max_ttl"}
 	// KeyCredentialsAPIKeysPrefixCurrent is the current API key prefix.
 	KeyCredentialsAPIKeysPrefixCurrent = Key{s: "credentials.api_keys.prefix.current"}

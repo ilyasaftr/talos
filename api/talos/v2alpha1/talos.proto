@@ -765,15 +765,17 @@ message IssueApiKeyRequest {
   }];
   // ttl sets the expiry as a duration from now. Encoded as a
   // google.protobuf.Duration (string ending in "s", e.g. "3600s").
-  // Accepted bounds: 1s to 315360000s (~10 years). If unset or zero, the
-  // project default TTL applies.
-  // For convenience, the server also accepts Go-style duration strings
-  // ("24h", "30m", "1h30m") and an extended unit set ("1d", "1w", "1mo",
-  // "1y"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer
+  // Accepted bounds: 1s to 315360000s (~10 years). If unset, the project
+  // default TTL (`credentials.api_keys.default_ttl`, default 30 days) applies.
+  // An explicit `0s` means the key never expires (no `expire_time` on the
+  // response; verification skips expiry; sweep never expires it). `0s` bypasses
+  // `max_ttl`. For convenience, the server also accepts Go-style duration
+  // strings ("24h", "30m", "1h30m") and an extended unit set ("1d", "1w",
+  // "1mo", "1y"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer
   // the standard Duration encoding for portability.
   google.protobuf.Duration ttl = 4 [(buf.validate.field) = {
     ignore: IGNORE_IF_ZERO_VALUE,
-    duration: {gte: {seconds: 1}, lte: {seconds: 315360000}}
+    duration: {gte: {}, lte: {seconds: 315360000}}
   }];
   // metadata is a free-form JSON object for caller-defined attributes
   // (e.g., source, environment, tags). Values may be strings, numbers,
@@ -910,15 +912,17 @@ message ImportApiKeyRequest {
   }];  // Scopes for the imported key (OPTIONAL)
   // ttl sets the expiry as a duration from now. Encoded as a
   // google.protobuf.Duration (string ending in "s", e.g. "3600s").
-  // Accepted bounds: 1s to 315360000s (~10 years). If unset or zero, the
-  // project default TTL applies.
+  // Accepted bounds: 1s to 315360000s (~10 years). If unset, the project
+  // default TTL (`credentials.api_keys.default_ttl`) applies. An explicit
+  // `0s` means the imported key never expires (no `expire_time`; same
+  // semantics as IssueApiKeyRequest). `0s` bypasses `max_ttl`.
   // For convenience, the server also accepts Go-style duration strings
   // ("24h", "30m", "1h30m") and an extended unit set ("1d", "1w", "1mo",
   // "1y"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer
   // the standard Duration encoding for portability.
   google.protobuf.Duration ttl = 5 [(buf.validate.field) = {
     ignore: IGNORE_IF_ZERO_VALUE,
-    duration: {gte: {seconds: 1}, lte: {seconds: 315360000}}
+    duration: {gte: {}, lte: {seconds: 315360000}}
   }];
   // metadata is a free-form JSON object for caller-defined attributes (e.g.,
   // source, environment, tags). Values may be strings, numbers, booleans,
@@ -1039,8 +1043,10 @@ message DeriveTokenRequest {
   TokenAlgorithm algorithm = 2;  // Algorithm for the derived token (jwt or macaroon)
   // ttl sets the expiry as a duration from now. Encoded as a
   // google.protobuf.Duration (string ending in "s", e.g. "3600s").
-  // Accepted bounds: 1s to 315360000s (~10 years). If unset or zero, the
-  // project default TTL applies.
+  // Accepted bounds: 1s to 315360000s (~10 years). If unset, the derived
+  // token default (`credentials.derived_tokens.default_ttl`, default 1h)
+  // applies. `0s` is rejected for derived tokens — they must always expire
+  // (parent never-expire does not imply derived never-expire).
   // For convenience, the server also accepts Go-style duration strings
   // ("24h", "30m", "1h30m") and an extended unit set ("1d", "1w", "1mo",
   // "1y"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer

@@ -933,11 +933,13 @@ type IssueApiKeyRequest struct {
 	Scopes  []string               `protobuf:"bytes,3,rep,name=scopes,proto3" json:"scopes,omitempty"`
 	// ttl sets the expiry as a duration from now. Encoded as a
 	// google.protobuf.Duration (string ending in "s", e.g. "3600s").
-	// Accepted bounds: 1s to 315360000s (~10 years). If unset or zero, the
-	// project default TTL applies.
-	// For convenience, the server also accepts Go-style duration strings
-	// ("24h", "30m", "1h30m") and an extended unit set ("1d", "1w", "1mo",
-	// "1y"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer
+	// Accepted bounds: 1s to 315360000s (~10 years). If unset, the project
+	// default TTL (`credentials.api_keys.default_ttl`, default 30 days) applies.
+	// An explicit `0s` means the key never expires (no `expire_time` on the
+	// response; verification skips expiry; sweep never expires it). `0s` bypasses
+	// `max_ttl`. For convenience, the server also accepts Go-style duration
+	// strings ("24h", "30m", "1h30m") and an extended unit set ("1d", "1w",
+	// "1mo", "1y"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer
 	// the standard Duration encoding for portability.
 	Ttl *durationpb.Duration `protobuf:"bytes,4,opt,name=ttl,proto3" json:"ttl,omitempty"`
 	// metadata is a free-form JSON object for caller-defined attributes
@@ -1520,8 +1522,10 @@ type ImportApiKeyRequest struct {
 	Scopes  []string `protobuf:"bytes,4,rep,name=scopes,proto3" json:"scopes,omitempty"` // Scopes for the imported key (OPTIONAL)
 	// ttl sets the expiry as a duration from now. Encoded as a
 	// google.protobuf.Duration (string ending in "s", e.g. "3600s").
-	// Accepted bounds: 1s to 315360000s (~10 years). If unset or zero, the
-	// project default TTL applies.
+	// Accepted bounds: 1s to 315360000s (~10 years). If unset, the project
+	// default TTL (`credentials.api_keys.default_ttl`) applies. An explicit
+	// `0s` means the imported key never expires (no `expire_time`; same
+	// semantics as IssueApiKeyRequest). `0s` bypasses `max_ttl`.
 	// For convenience, the server also accepts Go-style duration strings
 	// ("24h", "30m", "1h30m") and an extended unit set ("1d", "1w", "1mo",
 	// "1y"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer
@@ -2231,8 +2235,10 @@ type DeriveTokenRequest struct {
 	Algorithm  TokenAlgorithm         `protobuf:"varint,2,opt,name=algorithm,proto3,enum=talos.v2alpha1.TokenAlgorithm" json:"algorithm,omitempty"` // Algorithm for the derived token (jwt or macaroon)
 	// ttl sets the expiry as a duration from now. Encoded as a
 	// google.protobuf.Duration (string ending in "s", e.g. "3600s").
-	// Accepted bounds: 1s to 315360000s (~10 years). If unset or zero, the
-	// project default TTL applies.
+	// Accepted bounds: 1s to 315360000s (~10 years). If unset, the derived
+	// token default (`credentials.derived_tokens.default_ttl`, default 1h)
+	// applies. `0s` is rejected for derived tokens — they must always expire
+	// (parent never-expire does not imply derived never-expire).
 	// For convenience, the server also accepts Go-style duration strings
 	// ("24h", "30m", "1h30m") and an extended unit set ("1d", "1w", "1mo",
 	// "1y"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer
@@ -2910,15 +2916,16 @@ const file_api_talos_v2alpha1_talos_proto_rawDesc = "" +
 	"\x0fRateLimitPolicy\x12\x1d\n" +
 	"\x05quota\x18\x01 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\x05quota\x12;\n" +
 	"\x06window\x18\x02 \x01(\v2\x19.google.protobuf.DurationB\b\xbaH\x05\xaa\x01\x02*\x00R\x06window\x12\x12\n" +
-	"\x04unit\x18\x03 \x01(\tR\x04unit\"\xab\x04\n" +
+	"\x04unit\x18\x03 \x01(\tR\x04unit\"\xa9\x04\n" +
 	"\x12IssueApiKeyRequest\x12\x1e\n" +
 	"\x04name\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x04name\x12%\n" +
 	"\bactor_id\x18\x02 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\aactorId\x12(\n" +
 	"\x06scopes\x18\x03 \x03(\tB\x10\xbaH\r\x92\x01\n" +
-	"\x10d\"\x06r\x04\x10\x01\x18dR\x06scopes\x12B\n" +
-	"\x03ttl\x18\x04 \x01(\v2\x19.google.protobuf.DurationB\x15\xbaH\x12\xd8\x01\x01\xaa\x01\f\"\x06\b\x80\x86\xb0\x96\x012\x02\b\x01R\x03ttl\x123\n" +
+	"\x10d\"\x06r\x04\x10\x01\x18dR\x06scopes\x12@\n" +
+	"\x03ttl\x18\x04 \x01(\v2\x19.google.protobuf.DurationB\x13\xbaH\x10\xd8\x01\x01\xaa\x01\n" +
+	"\"\x06\b\x80\x86\xb0\x96\x012\x00R\x03ttl\x123\n" +
 	"\bmetadata\x18\x05 \x01(\v2\x17.google.protobuf.StructR\bmetadata\x12P\n" +
 	"\x11rate_limit_policy\x18\x06 \x01(\v2\x1f.talos.v2alpha1.RateLimitPolicyH\x00R\x0frateLimitPolicy\x88\x01\x01\x12&\n" +
 	"\n" +
@@ -2964,7 +2971,7 @@ const file_api_talos_v2alpha1_talos_proto_rawDesc = "" +
 	"\x1aRotateIssuedApiKeyResponse\x12B\n" +
 	"\x0eissued_api_key\x18\x01 \x01(\v2\x1c.talos.v2alpha1.IssuedApiKeyR\fissuedApiKey\x12\x16\n" +
 	"\x06secret\x18\x02 \x01(\tR\x06secret\x12I\n" +
-	"\x12old_issued_api_key\x18\x03 \x01(\v2\x1c.talos.v2alpha1.IssuedApiKeyR\x0foldIssuedApiKey\"\xd1\x04\n" +
+	"\x12old_issued_api_key\x18\x03 \x01(\v2\x1c.talos.v2alpha1.IssuedApiKeyR\x0foldIssuedApiKey\"\xcf\x04\n" +
 	"\x13ImportApiKeyRequest\x12#\n" +
 	"\araw_key\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\x80 R\x06rawKey\x12\x1e\n" +
@@ -2973,8 +2980,9 @@ const file_api_talos_v2alpha1_talos_proto_rawDesc = "" +
 	"\bactor_id\x18\x03 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\aactorId\x12(\n" +
 	"\x06scopes\x18\x04 \x03(\tB\x10\xbaH\r\x92\x01\n" +
-	"\x10d\"\x06r\x04\x10\x01\x18dR\x06scopes\x12B\n" +
-	"\x03ttl\x18\x05 \x01(\v2\x19.google.protobuf.DurationB\x15\xbaH\x12\xd8\x01\x01\xaa\x01\f\"\x06\b\x80\x86\xb0\x96\x012\x02\b\x01R\x03ttl\x123\n" +
+	"\x10d\"\x06r\x04\x10\x01\x18dR\x06scopes\x12@\n" +
+	"\x03ttl\x18\x05 \x01(\v2\x19.google.protobuf.DurationB\x13\xbaH\x10\xd8\x01\x01\xaa\x01\n" +
+	"\"\x06\b\x80\x86\xb0\x96\x012\x00R\x03ttl\x123\n" +
 	"\bmetadata\x18\x06 \x01(\v2\x17.google.protobuf.StructR\bmetadata\x12P\n" +
 	"\x11rate_limit_policy\x18\a \x01(\v2\x1f.talos.v2alpha1.RateLimitPolicyH\x00R\x0frateLimitPolicy\x88\x01\x01\x12I\n" +
 	"\x0eip_restriction\x18\b \x01(\v2\x1d.talos.v2alpha1.IPRestrictionH\x01R\ripRestriction\x88\x01\x01\x12&\n" +

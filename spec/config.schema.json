@@ -228,7 +228,7 @@
           "properties": {
             "default_ttl": {
               "type": "string",
-              "description": "Default API key TTL (duration string). When not set, keys have no expiry by default.",
+              "description": "Default API key TTL (duration string). When not set or set to \"0s\", keys never expire (no expire_time). Example: \"720h\" for 30 days; \"0s\" for never-expire.",
               "pattern": "^(\\d+(\\.\\d+)?(ns|us|µs|ms|s|m|h))+$"
             },
             "max_ttl": {
