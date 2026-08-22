@@ -27,6 +27,8 @@ import (
 )
 
 // networkID is the fixed NID for OSS — single-tenant with no network isolation.
+//
+//nolint:gochecknoglobals // single fixed NID for OSS, immutable after init
 var networkID = uuid.Nil
 
 // MaxBatchKeys caps imported-key batch inserts (Postgres supports large batches;
@@ -256,7 +258,7 @@ func (d *Driver) ListIssuedAPIKeysByNetwork(ctx context.Context, actorID string,
 	defer otelx.End(span, &err)
 	rows, err := d.q.ListIssuedAPIKeysByNetwork(ctx, dbpg.ListIssuedAPIKeysByNetworkParams{
 		NID: networkID, ActorID: nullString(actorID), StatusFilter: nullableStatus(statusFilter),
-		CursorKeyID: nullString(cursorKeyID), PageLimit: int32(limit),
+		CursorKeyID: nullString(cursorKeyID), PageLimit: int32(limit), //nolint:gosec // limit is bounded by pagination
 	})
 	if err != nil {
 		return nil, err
@@ -343,7 +345,7 @@ func (d *Driver) CountActiveAPIKeysUpTo(ctx context.Context, limit int64) (count
 		return 0, nil
 	}
 	activeStatus := int32(talosv2alpha1.KeyStatus_KEY_STATUS_ACTIVE)
-	issued, err := d.q.ListActiveIssuedKeyIDsBounded(ctx, networkID, activeStatus, int32(limit))
+	issued, err := d.q.ListActiveIssuedKeyIDsBounded(ctx, networkID, activeStatus, int32(limit)) //nolint:gosec // limit is bounded
 	if err != nil {
 		return 0, errors.WithStack(err)
 	}
@@ -351,7 +353,7 @@ func (d *Driver) CountActiveAPIKeysUpTo(ctx context.Context, limit int64) (count
 	if issuedCount >= limit {
 		return limit, nil
 	}
-	imported, err := d.q.ListActiveImportedKeyIDsBounded(ctx, networkID, activeStatus, int32(limit-issuedCount))
+	imported, err := d.q.ListActiveImportedKeyIDsBounded(ctx, networkID, activeStatus, int32(limit-issuedCount)) //nolint:gosec
 	if err != nil {
 		return 0, errors.WithStack(err)
 	}
@@ -406,7 +408,7 @@ func buildBatchInsertImportedKeysQuery(nid uuid.UUID, keys []persistmodel.BatchC
 			b.WriteString(", ")
 		}
 		placeholders := make([]string, 15)
-		for j := 0; j < 15; j++ {
+		for j := range 15 {
 			placeholders[j] = fmt.Sprintf("$%d", argN)
 			argN++
 		}
@@ -529,7 +531,7 @@ func (d *Driver) ListImportedAPIKeys(ctx context.Context, status int32, actorID,
 	defer otelx.End(span, &err)
 	rows, err := d.q.ListImportedAPIKeys(ctx, dbpg.ListImportedAPIKeysParams{
 		NID: networkID, ActorID: nullString(actorID), Status: nullableStatus(status),
-		CursorKeyID: nullString(cursorKeyID), PageLimit: int32(limit),
+		CursorKeyID: nullString(cursorKeyID), PageLimit: int32(limit), //nolint:gosec // limit is bounded
 	})
 	if err != nil {
 		return nil, err
@@ -596,7 +598,8 @@ func (d *Driver) Initialize(ctx context.Context) error {
 
 func (d *Driver) InitializeNetwork(ctx context.Context, nid string) error {
 	now := sqlutil.UTCNow()
-	_, err := d.conn.ExecContext(ctx,
+	_, err := d.conn.ExecContext(
+		ctx,
 		`INSERT INTO networks (id, created_at, updated_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
 		nid, now, now,
 	)

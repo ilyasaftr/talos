@@ -5,7 +5,7 @@ import (
 
 	"github.com/XSAM/otelsql"
 	"github.com/cockroachdb/errors"
-	_ "github.com/jackc/pgx/v5/stdlib"
+	_ "github.com/jackc/pgx/v5/stdlib" // pgx driver for database/sql; required for sqlx Open
 	"github.com/jmoiron/sqlx"
 
 	"github.com/ory/talos/internal/dbutil"

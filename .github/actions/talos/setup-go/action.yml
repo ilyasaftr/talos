@@ -26,7 +26,6 @@ runs:
       run: dirname "$(go tool -n golangci-lint)" >> "$GITHUB_PATH"
 
     - name: Generate code
-      if: steps.cache-generated.outputs.cache-hit != 'true'
       shell: bash
       working-directory: .
       run: rm -rf internal/persistence/sqlc/generated && make generate

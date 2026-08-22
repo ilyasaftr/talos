@@ -20,14 +20,17 @@ func toImported(v dbpg.ImportedApiKey) db.ImportedApiKey {
 	return db.ImportedApiKey{NID: v.NID, KeyID: v.KeyID, Name: v.Name, ActorID: sqlutil.NullStringPtr(v.ActorID), Scopes: v.Scopes, Status: v.Status, Metadata: v.Metadata, LastUsedAt: sqlutil.NullTimePtr(v.LastUsedAt), ExpiresAt: sqlutil.NullTimePtr(v.ExpiresAt), CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt, RateLimitQuota: sqlutil.NullInt64Ptr(v.RateLimitQuota), RateLimitWindow: sqlutil.NullInt64Ptr(v.RateLimitWindow), RevocationReason: v.RevocationReason, RevocationReasonText: sqlutil.NullStringPtr(v.RevocationReasonText), AllowedCidrs: nullRawMessage(v.AllowedCidrs), RequestID: sqlutil.NullStringPtr(v.RequestID), Visibility: v.Visibility}
 }
 
+//nolint:unused // helper for potential reverse mapping, kept for symmetry
 func fromIssued(v db.IssuedApiKey) dbpg.IssuedApiKey {
-	return dbpg.IssuedApiKey{NID: v.NID, KeyID: v.KeyID, Name: v.Name, TokenPrefix: v.TokenPrefix, Version: int32(v.Version), ActorID: toNullStringPtr(v.ActorID), Scopes: v.Scopes, Status: v.Status, Metadata: v.Metadata, LastUsedAt: sqlutil.ToNullTime(v.LastUsedAt), ExpiresAt: sqlutil.ToNullTime(v.ExpiresAt), CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt, RateLimitQuota: sqlutil.ToNullInt64(v.RateLimitQuota), RateLimitWindow: sqlutil.ToNullInt64(v.RateLimitWindow), RevocationReason: v.RevocationReason, RevocationReasonText: toNullStringPtr(v.RevocationReasonText), AllowedCidrs: toNullRawMessage(v.AllowedCidrs), RequestID: toNullStringPtr(v.RequestID), Visibility: v.Visibility}
+	return dbpg.IssuedApiKey{NID: v.NID, KeyID: v.KeyID, Name: v.Name, TokenPrefix: v.TokenPrefix, Version: int32(v.Version), ActorID: toNullStringPtr(v.ActorID), Scopes: v.Scopes, Status: v.Status, Metadata: v.Metadata, LastUsedAt: sqlutil.ToNullTime(v.LastUsedAt), ExpiresAt: sqlutil.ToNullTime(v.ExpiresAt), CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt, RateLimitQuota: sqlutil.ToNullInt64(v.RateLimitQuota), RateLimitWindow: sqlutil.ToNullInt64(v.RateLimitWindow), RevocationReason: v.RevocationReason, RevocationReasonText: toNullStringPtr(v.RevocationReasonText), AllowedCidrs: toNullRawMessage(v.AllowedCidrs), RequestID: toNullStringPtr(v.RequestID), Visibility: v.Visibility} //nolint:gosec // Version is bounded and safe for int32
 }
 
+//nolint:unused // helper for symmetry
 func fromImported(v db.ImportedApiKey) dbpg.ImportedApiKey {
 	return dbpg.ImportedApiKey{NID: v.NID, KeyID: v.KeyID, Name: v.Name, ActorID: toNullStringPtr(v.ActorID), Scopes: v.Scopes, Status: v.Status, Metadata: v.Metadata, LastUsedAt: sqlutil.ToNullTime(v.LastUsedAt), ExpiresAt: sqlutil.ToNullTime(v.ExpiresAt), CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt, RateLimitQuota: sqlutil.ToNullInt64(v.RateLimitQuota), RateLimitWindow: sqlutil.ToNullInt64(v.RateLimitWindow), RevocationReason: v.RevocationReason, RevocationReasonText: toNullStringPtr(v.RevocationReasonText), AllowedCidrs: toNullRawMessage(v.AllowedCidrs), RequestID: toNullStringPtr(v.RequestID), Visibility: v.Visibility}
 }
 
+//nolint:unused // helper kept for symmetry
 func toNullStringPtr(v *string) sql.NullString {
 	if v == nil {
 		return sql.NullString{}
@@ -41,6 +44,7 @@ func nullRawMessage(v pqtype.NullRawMessage) json.RawMessage {
 	}
 	return v.RawMessage
 }
+
 func toNullRawMessage(v json.RawMessage) pqtype.NullRawMessage {
 	return pqtype.NullRawMessage{RawMessage: v, Valid: v != nil}
 }

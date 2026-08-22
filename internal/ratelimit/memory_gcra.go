@@ -48,10 +48,7 @@ func (l *MemoryGCRA) Allow(_ context.Context, keyID string, policy *talosv2alpha
 	delay := next.Sub(now)
 	if delay <= window {
 		l.state[keyID] = next
-		remaining := int64((window - delay) / emission)
-		if remaining < 0 {
-			remaining = 0
-		}
+		remaining := max(int64(0), int64((window-delay)/emission))
 		// ResetAt: when the bucket would be fully replenished relative to TAT.
 		resetAt := next.Add(-time.Duration(quota) * emission)
 		if resetAt.Before(now) {

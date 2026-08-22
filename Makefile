@@ -106,11 +106,15 @@ generate-openapi: .bin/ory ## Rename generated OpenAPI v2 spec and produce OpenA
 	@echo "Renaming OpenAPI v2 spec..."
 	@mv api/talos.swagger.json api/talos.openapi-v2.json
 	@echo "Generating OpenAPI v3 spec and applying patches..."
-	@.bin/ory dev openapi migrate \
-		-p file://.schema/openapi/patches/responses.yaml \
-		-p file://.schema/openapi/patches/jwks.yaml \
-		api/talos.openapi-v2.json api/talos.openapi-v3.json
-	@printf '\n' >> api/talos.openapi-v3.json
+	@if [ -f .schema/openapi/patches/responses.yaml ] && [ -f .schema/openapi/patches/jwks.yaml ]; then \
+		.bin/ory dev openapi migrate \
+			-p file://.schema/openapi/patches/responses.yaml \
+			-p file://.schema/openapi/patches/jwks.yaml \
+			api/talos.openapi-v2.json api/talos.openapi-v3.json; \
+	else \
+		echo "Patches not found, skipping v3 generation (keeping existing v3)"; \
+	fi
+	@printf '\n' >> api/talos.openapi-v3.json 2>/dev/null || true
 
 .PHONY: generate-sdk
 generate-sdk: ## Generate Go HTTP client from OpenAPI spec

@@ -19,7 +19,7 @@ func DatabaseDriverFactories() map[string]persistence.Factory {
 		return postgres.NewDriver(dsn)
 	}
 	return map[string]persistence.Factory{
-		"postgres":    pg,
-		"postgresql":  pg,
+		"postgres":   pg,
+		"postgresql": pg,
 	}
 }

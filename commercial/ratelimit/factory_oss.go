@@ -17,7 +17,7 @@ import (
 
 // NewLimiter returns a rate limiter for OSS builds.
 // Supported backends: noop (default), memory, redis.
-func NewLimiter(ctx context.Context, backend string, cfg *cache.Config) (Limiter, error) {
+func NewLimiter(_ context.Context, backend string, cfg *cache.Config) (Limiter, error) {
 	switch strings.ToLower(strings.TrimSpace(backend)) {
 	case "", "noop":
 		return &NoopLimiter{}, nil

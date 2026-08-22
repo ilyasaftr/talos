@@ -140,8 +140,8 @@ Upstream OSS Talos targets **SQLite**. This fork (`ilyasaftr/talos`, branch **`k
 - **Verification cache:** `cache.type: memory|redis` (plus `noop`)
 - **Verify rate-limit enforcement:** `rate_limit.enabled` + `backend: memory|redis` (GCRA)
 
-Multi-tenancy and edge verification nodes remain commercial/OEL. Route-level API rate limits
-(e.g. list endpoints) should still live in your gateway or app — Talos RL applies on **Verify** only.
+Multi-tenancy and edge verification nodes remain commercial/OEL. Route-level API rate limits (e.g.
+list endpoints) should still live in your gateway or app — Talos RL applies on **Verify** only.
 
 Optional Redis for local compose:
 
