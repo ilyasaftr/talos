@@ -1023,22 +1023,34 @@ func TestTTLEdgeCases(t *testing.T) {
 		ttl         *durationpb.Duration
 		wantErr     bool
 		errContains string
+		check       func(t *testing.T, resp *talosv2alpha1.IssueApiKeyResponse)
 	}{
 		{
 			name:    "nil TTL uses default",
 			ttl:     nil,
 			wantErr: false,
+			check: func(t *testing.T, resp *talosv2alpha1.IssueApiKeyResponse) {
+				t.Helper()
+				assert.NotNil(t, resp.IssuedApiKey.ExpireTime)
+			},
 		},
 		{
-			name:        "zero TTL rejected by validation",
-			ttl:         durationpb.New(0),
-			wantErr:     true,
-			errContains: "ttl",
+			name:    "zero TTL creates never-expire key",
+			ttl:     durationpb.New(0),
+			wantErr: false,
+			check: func(t *testing.T, resp *talosv2alpha1.IssueApiKeyResponse) {
+				t.Helper()
+				assert.Nil(t, resp.IssuedApiKey.ExpireTime, "never-expire key should have nil ExpireTime")
+			},
 		},
 		{
 			name:    "very long TTL",
 			ttl:     durationpb.New(365 * 24 * time.Hour),
 			wantErr: false,
+			check: func(t *testing.T, resp *talosv2alpha1.IssueApiKeyResponse) {
+				t.Helper()
+				assert.NotNil(t, resp.IssuedApiKey.ExpireTime)
+			},
 		},
 		{
 			name:        "negative TTL rejected by validation",
@@ -1070,7 +1082,11 @@ func TestTTLEdgeCases(t *testing.T) {
 			} else {
 				require.NoError(t, err)
 				require.NotNil(t, resp)
-				assert.NotNil(t, resp.IssuedApiKey.ExpireTime)
+				if tt.check != nil {
+					tt.check(t, resp)
+				} else {
+					assert.NotNil(t, resp.IssuedApiKey.ExpireTime)
+				}
 			}
 		})
 	}

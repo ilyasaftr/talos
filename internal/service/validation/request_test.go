@@ -125,13 +125,22 @@ func TestValidateAndNormalizeIssueRequest(t *testing.T) {
 			},
 		},
 		{
-			name: "request with zero TTL is rejected (non-expiring keys unsupported)",
+			name: "request with zero TTL creates never-expire key",
 			req: &talosv2alpha1.IssueApiKeyRequest{
 				Name:    "test-key",
 				ActorId: "user-123",
 				Ttl:     durationpb.New(0),
 			},
-			wantErr: true,
+			wantErr: false,
+			check: func(t *testing.T, result CreateKeyRequest) {
+				t.Helper()
+				if result.TTL != 0 {
+					t.Errorf("TTL = %v, want 0", result.TTL)
+				}
+				if result.ExpiresAt != nil {
+					t.Errorf("ExpiresAt = %v, want nil for never-expire", *result.ExpiresAt)
+				}
+			},
 		},
 		{
 			name: "request with oversized metadata",
@@ -334,14 +343,20 @@ func TestValidateAndNormalizeImportRequest(t *testing.T) {
 			},
 		},
 		{
-			name: "with zero TTL is rejected (non-expiring keys unsupported)",
+			name: "with zero TTL creates never-expire key",
 			req: &talosv2alpha1.ImportApiKeyRequest{
 				RawKey:  "sk_test_1234567890",
 				Name:    "imported-key",
 				ActorId: "user-123",
 				Ttl:     durationpb.New(0),
 			},
-			wantErr: true,
+			wantErr: false,
+			check: func(t *testing.T, result ImportKeyRequest) {
+				t.Helper()
+				if result.ExpiresAt != nil {
+					t.Errorf("ExpiresAt = %v, want nil for never-expire", *result.ExpiresAt)
+				}
+			},
 		},
 		{
 			name: "with rate limit",
@@ -436,14 +451,23 @@ func TestValidateAndNormalizeIssueRequest_MaxTTL(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name: "zero TTL is rejected when maxTTL is set",
+			name: "zero TTL creates never-expire bypassing maxTTL",
 			req: &talosv2alpha1.IssueApiKeyRequest{
 				Name:    "test-key",
 				ActorId: "user-1",
 				Ttl:     durationpb.New(0),
 			},
 			maxTTL:  maxTTL,
-			wantErr: true,
+			wantErr: false,
+			check: func(t *testing.T, result CreateKeyRequest) {
+				t.Helper()
+				if result.TTL != 0 {
+					t.Errorf("TTL = %v, want 0", result.TTL)
+				}
+				if result.ExpiresAt != nil {
+					t.Errorf("ExpiresAt = %v, want nil for never-expire", *result.ExpiresAt)
+				}
+			},
 		},
 		{
 			name: "nil TTL with defaultTTL over maxTTL is rejected",
@@ -531,7 +555,7 @@ func TestValidateAndNormalizeImportRequest_MaxTTL(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name: "zero TTL is rejected when maxTTL is set",
+			name: "zero TTL creates never-expire bypassing maxTTL",
 			req: &talosv2alpha1.ImportApiKeyRequest{
 				RawKey:  "sk_test_noexpiry",
 				Name:    "imported-key",
@@ -539,7 +563,13 @@ func TestValidateAndNormalizeImportRequest_MaxTTL(t *testing.T) {
 				Ttl:     durationpb.New(0),
 			},
 			maxTTL:  maxTTL,
-			wantErr: true,
+			wantErr: false,
+			check: func(t *testing.T, result ImportKeyRequest) {
+				t.Helper()
+				if result.ExpiresAt != nil {
+					t.Errorf("ExpiresAt = %v, want nil for never-expire", *result.ExpiresAt)
+				}
+			},
 		},
 		{
 			name: "maxTTL disabled (zero) accepts any TTL",

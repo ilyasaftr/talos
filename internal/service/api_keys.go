@@ -952,6 +952,10 @@ func (s *Admin) DeriveToken(ctx context.Context, req *talosv2alpha1.DeriveTokenR
 
 	ttl := validation.ConvertTTL(req.GetTtl(), s.provider.Duration(ctx, talosconfig.KeyCredentialsDerivedTokensDefaultTTL))
 
+	if ttl <= 0 {
+		return nil, errdef.BadRequest("ttl must be greater than 0 for derived tokens; non-expiring tokens are not supported")
+	}
+
 	// Reject (not clamp) because derived tokens are programmatic — callers
 	// depend on exact TTL for caching and retry logic.
 	if maxTTL := s.provider.Duration(ctx, talosconfig.KeyCredentialsAPIKeysMaxTTL); maxTTL > 0 && ttl > maxTTL {

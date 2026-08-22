@@ -48,20 +48,25 @@ func ValidateAndNormalizeIssueRequest(
 	}
 
 	// Convert TTL, falling back to the project default when caller omits it.
+	// A TTL of 0 (explicit `0s`) means never expire and produces a nil ExpiresAt.
 	ttl, err := resolveTTL(req.GetTtl(), defaultTTL, maxTTL)
 	if err != nil {
 		return CreateKeyRequest{}, err
 	}
 
-	// Calculate expiration
-	exp := time.Now().UTC().Add(ttl)
+	// Calculate expiration — nil for never-expire (ttl == 0)
+	var exp *time.Time
+	if ttl != 0 {
+		t := time.Now().UTC().Add(ttl)
+		exp = &t
+	}
 
 	return CreateKeyRequest{
 		Name:      req.Name,
 		ActorID:   req.ActorId,
 		Fields:    fields,
 		TTL:       ttl,
-		ExpiresAt: &exp,
+		ExpiresAt: exp,
 	}, nil
 }
 
@@ -112,34 +117,47 @@ func ValidateAndNormalizeImportRequest(
 	}
 
 	// Convert TTL, falling back to the project default when caller omits it.
+	// A TTL of 0 (explicit `0s`) means never expire and produces a nil ExpiresAt.
 	ttl, err := resolveTTL(req.GetTtl(), defaultTTL, maxTTL)
 	if err != nil {
 		return ImportKeyRequest{}, err
 	}
 
-	// Calculate expiration
-	exp := time.Now().UTC().Add(ttl)
+	// Calculate expiration — nil for never-expire (ttl == 0)
+	var exp *time.Time
+	if ttl != 0 {
+		t := time.Now().UTC().Add(ttl)
+		exp = &t
+	}
 
 	return ImportKeyRequest{
 		RawKey:    req.GetRawKey(),
 		Name:      req.GetName(),
 		ActorID:   req.GetActorId(),
 		Fields:    fields,
-		ExpiresAt: &exp,
+		ExpiresAt: exp,
 	}, nil
 }
 
-// resolveTTL produces a concrete, positive TTL from the proto request. Callers
-// that omit TTL get the project default; zero or over-max TTLs are rejected so
-// users see a clear error instead of silent clamping. Talos does not support
-// non-expiring API keys.
+// resolveTTL produces a concrete TTL from the proto request. Callers that omit
+// TTL get the project default; over-max TTLs are rejected. A TTL of 0
+// (explicit `0s` or a `default_ttl` of `0s`) means never expire and returns
+// 0 with a nil ExpiresAt upstream. TTLs between 0 and 1s (exclusive) are
+// rejected to preserve the original 1s minimum while allowing the 0s sentinel.
+// Derived tokens still reject 0 separately.
 func resolveTTL(
 	pbDuration *durationpb.Duration,
 	defaultTTL, maxTTL time.Duration,
 ) (time.Duration, error) {
 	ttl := ConvertTTL(pbDuration, defaultTTL)
-	if ttl <= 0 {
+	if ttl == 0 {
+		return 0, nil
+	}
+	if ttl < 0 {
 		return 0, errdef.BadRequest("ttl must be greater than 0; non-expiring API keys are not supported")
+	}
+	if ttl != 0 && ttl < time.Second {
+		return 0, errdef.BadRequest("ttl must be at least 1s or 0s for never-expire")
 	}
 	if maxTTL > 0 && ttl > maxTTL {
 		return 0, errdef.BadRequest(fmt.Sprintf("ttl %s exceeds the project maximum of %s", ttl, maxTTL))

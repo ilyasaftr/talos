@@ -1030,7 +1030,7 @@
         },
         "ttl": {
           "type": "string",
-          "description": "ttl sets the expiry as a duration from now. Encoded as a\ngoogle.protobuf.Duration (string ending in \"s\", e.g. \"3600s\").\nAccepted bounds: 1s to 315360000s (~10 years). If unset or zero, the\nproject default TTL applies.\nFor convenience, the server also accepts Go-style duration strings\n(\"24h\", \"30m\", \"1h30m\") and an extended unit set (\"1d\", \"1w\", \"1mo\",\n\"1y\"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer\nthe standard Duration encoding for portability."
+          "description": "ttl sets the expiry as a duration from now. Encoded as a\ngoogle.protobuf.Duration (string ending in \"s\", e.g. \"3600s\").\nAccepted bounds: 1s to 315360000s (~10 years). If unset, the derived\ntoken default (`credentials.derived_tokens.default_ttl`, default 1h)\napplies. `0s` is rejected for derived tokens — they must always expire\n(parent never-expire does not imply derived never-expire).\nFor convenience, the server also accepts Go-style duration strings\n(\"24h\", \"30m\", \"1h30m\") and an extended unit set (\"1d\", \"1w\", \"1mo\",\n\"1y\"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer\nthe standard Duration encoding for portability."
         },
         "scopes": {
           "type": "array",
@@ -1099,7 +1099,7 @@
         },
         "ttl": {
           "type": "string",
-          "description": "ttl sets the expiry as a duration from now. Encoded as a\ngoogle.protobuf.Duration (string ending in \"s\", e.g. \"3600s\").\nAccepted bounds: 1s to 315360000s (~10 years). If unset or zero, the\nproject default TTL applies.\nFor convenience, the server also accepts Go-style duration strings\n(\"24h\", \"30m\", \"1h30m\") and an extended unit set (\"1d\", \"1w\", \"1mo\",\n\"1y\"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer\nthe standard Duration encoding for portability."
+          "description": "ttl sets the expiry as a duration from now. Encoded as a\ngoogle.protobuf.Duration (string ending in \"s\", e.g. \"3600s\").\nAccepted bounds: 1s to 315360000s (~10 years). If unset, the project\ndefault TTL (`credentials.api_keys.default_ttl`) applies. An explicit\n`0s` means the imported key never expires (no `expire_time`; same\nsemantics as IssueApiKeyRequest). `0s` bypasses `max_ttl`.\nFor convenience, the server also accepts Go-style duration strings\n(\"24h\", \"30m\", \"1h30m\") and an extended unit set (\"1d\", \"1w\", \"1mo\",\n\"1y\"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer\nthe standard Duration encoding for portability."
         },
         "metadata": {
           "type": "object",
@@ -1200,7 +1200,7 @@
         },
         "ttl": {
           "type": "string",
-          "description": "ttl sets the expiry as a duration from now. Encoded as a\ngoogle.protobuf.Duration (string ending in \"s\", e.g. \"3600s\").\nAccepted bounds: 1s to 315360000s (~10 years). If unset or zero, the\nproject default TTL applies.\nFor convenience, the server also accepts Go-style duration strings\n(\"24h\", \"30m\", \"1h30m\") and an extended unit set (\"1d\", \"1w\", \"1mo\",\n\"1y\"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer\nthe standard Duration encoding for portability."
+          "description": "ttl sets the expiry as a duration from now. Encoded as a\ngoogle.protobuf.Duration (string ending in \"s\", e.g. \"3600s\").\nAccepted bounds: 1s to 315360000s (~10 years). If unset, the project\ndefault TTL (`credentials.api_keys.default_ttl`, default 30 days) applies.\nAn explicit `0s` means the key never expires (no `expire_time` on the\nresponse; verification skips expiry; sweep never expires it). `0s` bypasses\n`max_ttl`. For convenience, the server also accepts Go-style duration\nstrings (\"24h\", \"30m\", \"1h30m\") and an extended unit set (\"1d\", \"1w\",\n\"1mo\", \"1y\"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer\nthe standard Duration encoding for portability."
         },
         "metadata": {
           "type": "object",
