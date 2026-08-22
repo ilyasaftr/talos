@@ -104,7 +104,8 @@ func (l *RedisGCRA) Allow(ctx context.Context, keyID string, policy *talosv2alph
 	}
 
 	now := time.Now()
-	res, err := l.script.Run(ctx, l.client, []string{"talos:rl:tat:" + keyID},
+	res, err := l.script.Run(
+		ctx, l.client, []string{"talos:rl:tat:" + keyID},
 		now.UnixMilli(),
 		emission.Milliseconds(),
 		window.Milliseconds(),

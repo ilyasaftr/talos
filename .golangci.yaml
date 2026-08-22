@@ -404,6 +404,23 @@ linters:
       - path: "commercial/persistence/(mysql|postgres)\\.go"
         linters:
           - dupl
+      - path: "internal/persistence/postgres/driver\\.go$"
+        linters:
+          - dupl
+
+      # OSS postgres and cache drivers implement persistence interfaces with many methods
+      - path: "internal/persistence/postgres/(driver|convert|open)\\.go$"
+        linters:
+          - revive
+      - path: "internal/cache/(memory|redis)\\.go$"
+        linters:
+          - revive
+      - path: "internal/ratelimit/.*\\.go$"
+        linters:
+          - revive
+      - path: "commercial/ratelimit/factory_oss\\.go$"
+        linters:
+          - revive
 
       # E2E tests close response bodies via the s.closeBody helper, which the linter cannot detect
       - path: "test/api/.*_test\\.go$"

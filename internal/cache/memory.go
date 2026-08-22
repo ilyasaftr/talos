@@ -53,6 +53,7 @@ func (m *MemoryCache[T]) fullKey(ctx context.Context, key string) string {
 	return BuildFullKey(ctx, m.namespace, key)
 }
 
+// Get retrieves a value from the in-memory cache.
 func (m *MemoryCache[T]) Get(ctx context.Context, key string) (T, bool, error) {
 	v, ok := m.c.Get(m.fullKey(ctx, key))
 	if !ok {
@@ -62,6 +63,7 @@ func (m *MemoryCache[T]) Get(ctx context.Context, key string) (T, bool, error) {
 	return v, true, nil
 }
 
+// Set stores a value in the in-memory cache with TTL.
 func (m *MemoryCache[T]) Set(ctx context.Context, key string, value T, ttl time.Duration) error {
 	if ttl <= 0 {
 		ttl = m.defaultTTL
@@ -73,16 +75,19 @@ func (m *MemoryCache[T]) Set(ctx context.Context, key string, value T, ttl time.
 	return nil
 }
 
+// Delete removes a value from the in-memory cache.
 func (m *MemoryCache[T]) Delete(ctx context.Context, key string) error {
 	m.c.Del(m.fullKey(ctx, key))
 	return nil
 }
 
+// Close closes the cache.
 func (m *MemoryCache[T]) Close() error {
 	m.c.Close()
 	return nil
 }
 
+// Metrics returns cache metrics.
 func (m *MemoryCache[T]) Metrics() Metrics {
 	if m.c.Metrics == nil {
 		return &noopMetrics{}
@@ -90,6 +95,7 @@ func (m *MemoryCache[T]) Metrics() Metrics {
 	return ristrettoMetrics{m: m.c.Metrics}
 }
 
+// Wait blocks until all pending operations complete.
 func (m *MemoryCache[T]) Wait() {
 	m.c.Wait()
 }

@@ -69,10 +69,11 @@ func (r *RedisCache[T]) fullKey(ctx context.Context, key string) string {
 	return BuildFullKey(ctx, r.namespace, key)
 }
 
+// Get retrieves a value from Redis.
 func (r *RedisCache[T]) Get(ctx context.Context, key string) (T, bool, error) {
 	var zero T
 	raw, err := r.client.Get(ctx, r.fullKey(ctx, key)).Bytes()
-	if err == redis.Nil {
+	if errors.Is(err, redis.Nil) {
 		return zero, false, nil
 	}
 	if err != nil {
@@ -85,6 +86,7 @@ func (r *RedisCache[T]) Get(ctx context.Context, key string) (T, bool, error) {
 	return out, true, nil
 }
 
+// Set stores a value in Redis with TTL.
 func (r *RedisCache[T]) Set(ctx context.Context, key string, value T, ttl time.Duration) error {
 	if ttl <= 0 {
 		ttl = r.defaultTTL
@@ -99,6 +101,7 @@ func (r *RedisCache[T]) Set(ctx context.Context, key string, value T, ttl time.D
 	return nil
 }
 
+// Delete removes a value from Redis.
 func (r *RedisCache[T]) Delete(ctx context.Context, key string) error {
 	if err := r.client.Del(ctx, r.fullKey(ctx, key)).Err(); err != nil {
 		return errors.Wrap(err, "redis del")
@@ -106,14 +109,17 @@ func (r *RedisCache[T]) Delete(ctx context.Context, key string) error {
 	return nil
 }
 
+// Close closes the Redis client.
 func (r *RedisCache[T]) Close() error {
 	return r.client.Close()
 }
 
+// Metrics returns cache metrics.
 func (r *RedisCache[T]) Metrics() Metrics {
 	return &noopMetrics{}
 }
 
+// Wait blocks until all pending operations complete.
 func (r *RedisCache[T]) Wait() {}
 
 var _ Cache[any] = (*RedisCache[any])(nil)
