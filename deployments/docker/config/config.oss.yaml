@@ -36,8 +36,8 @@ serve:
 credentials:
   issuer: "https://api.talos.local"
   api_keys:
-    default_ttl: "720h"  # 30 days
-    max_ttl: "8760h"  # 365 days
+    default_ttl: "720h"  # 30 days; use "0s" for never-expire
+    max_ttl: "8760h"  # 365 days; 0s bypasses cap
     prefix:
       current: "talos"
       retired: []

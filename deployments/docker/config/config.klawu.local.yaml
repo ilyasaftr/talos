@@ -18,8 +18,8 @@ serve:
 credentials:
   issuer: "https://api.klawu.test"
   api_keys:
-    default_ttl: "720h"
-    max_ttl: "8760h"
+    default_ttl: "720h" # use "0s" for never-expire
+    max_ttl: "8760h"     # 0s bypasses cap
     prefix:
       current: "klawu"
       retired: []

@@ -153,10 +153,7 @@ func resolveTTL(
 	if ttl == 0 {
 		return 0, nil
 	}
-	if ttl < 0 {
-		return 0, errdef.BadRequest("ttl must be greater than 0; non-expiring API keys are not supported")
-	}
-	if ttl != 0 && ttl < time.Second {
+	if ttl < time.Second {
 		return 0, errdef.BadRequest("ttl must be at least 1s or 0s for never-expire")
 	}
 	if maxTTL > 0 && ttl > maxTTL {
