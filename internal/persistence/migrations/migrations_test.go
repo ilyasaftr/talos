@@ -361,11 +361,19 @@ func TestGetMigrationsFS(t *testing.T) {
 		assert.Equal(t, "sqlite", driver)
 	})
 
+	t.Run("postgres_url_supported_in_oss_fork", func(t *testing.T) {
+		t.Parallel()
+		fsys, driver, err := GetMigrationsFS("postgres://localhost/test")
+		require.NoError(t, err)
+		assert.NotNil(t, fsys)
+		assert.Equal(t, "postgres", driver)
+	})
+
 	t.Run("unsupported_database_oss", func(t *testing.T) {
 		t.Parallel()
-		_, _, err := GetMigrationsFS("postgres://localhost/test")
+		_, _, err := GetMigrationsFS("oracle://localhost/test")
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "oss edition only supports SQLite")
+		assert.Contains(t, err.Error(), "OSS edition supports SQLite and PostgreSQL")
 	})
 }
 
@@ -384,15 +392,23 @@ func TestGetMigrationsFSForDriver(t *testing.T) {
 		assert.NoError(t, err, "should be able to read migration directory")
 	})
 
+	t.Run("postgres_supported_in_oss_fork", func(t *testing.T) {
+		t.Parallel()
+		fsys, driver, err := GetMigrationsFSForDriver("postgres")
+		require.NoError(t, err)
+		assert.NotNil(t, fsys)
+		assert.Equal(t, "postgres", driver)
+	})
+
 	t.Run("commercial_databases_not_supported_in_oss", func(t *testing.T) {
 		t.Parallel()
-		commercialDrivers := []string{"postgres", "mysql", "cockroach"}
+		commercialDrivers := []string{"mysql", "cockroach"}
 		for _, driver := range commercialDrivers {
 			t.Run(driver, func(t *testing.T) {
 				t.Parallel()
 				_, _, err := GetMigrationsFSForDriver(driver)
 				require.Error(t, err)
-				assert.Contains(t, err.Error(), "oss edition only supports SQLite")
+				assert.Contains(t, err.Error(), "OSS edition supports SQLite and PostgreSQL")
 			})
 		}
 	})
@@ -401,7 +417,7 @@ func TestGetMigrationsFSForDriver(t *testing.T) {
 		t.Parallel()
 		_, _, err := GetMigrationsFSForDriver("oracle")
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "oss edition only supports SQLite")
+		assert.Contains(t, err.Error(), "OSS edition supports SQLite and PostgreSQL")
 	})
 }
 
