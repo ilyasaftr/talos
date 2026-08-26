@@ -53,6 +53,12 @@ services:
   talos:
     image: ghcr.io/ilyasaftr/talos:latest
     container_name: klawu-talos
+    # Every marketplace API request authenticates against this service. Without a restart
+    # policy a single crash left it down permanently, and the gateway has no credential
+    # store of its own to fall back on — so the whole marketplace data plane stayed dead
+    # until someone noticed. talos-postgres and the gateway already restart; this was the
+    # one link in the chain that did not.
+    restart: unless-stopped
     depends_on:
       talos-migrate:
         condition: service_completed_successfully
