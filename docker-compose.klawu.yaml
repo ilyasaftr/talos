@@ -52,7 +52,20 @@ services:
 
   talos:
     image: ghcr.io/ilyasaftr/talos:latest
-    container_name: klawu-talos
+    # Deliberately NO container_name and NO fixed host port: both make this service
+    # unscalable. Docker refuses a second container with the same fixed name, and a fixed
+    # host port collides on the second replica. Scale with:
+    #
+    #   docker compose -f docker-compose.klawu.yaml up -d --scale talos=2
+    #
+    # Callers reach it through the `talos` network alias below, which Docker resolves
+    # round-robin across replicas, so nothing on the caller side changes.
+    #
+    # Running more than one is safe because Talos keeps no meaningful local state: its
+    # verification cache and rate limiter are backed by the shared Redis on ory-public
+    # (see config.klawu.local.yaml) and its data lives in talos-postgres. Two instances
+    # therefore share one view rather than diverging.
+    #
     # Every marketplace API request authenticates against this service. Without a restart
     # policy a single crash left it down permanently, and the gateway has no credential
     # store of its own to fall back on — so the whole marketplace data plane stayed dead
@@ -68,9 +81,17 @@ services:
       METRICS_ADDR: "0.0.0.0:4422"
       LOG_LEVEL: info
       LOG_FORMAT: json
+    # Host port RANGES, not fixed ports, so a second replica takes the next free port
+    # instead of failing to bind. Replica 1 still lands on the documented 4420 (API) and
+    # 4422 (metrics/health), so existing local tooling and the README keep working.
+    #
+    # The ranges cap host publishing at two replicas, which is deliberate: publishing to
+    # the host is a local-development convenience only. In-cluster callers never use these
+    # — they reach the service through the `talos` alias below. To run more than two
+    # locally, delete this ports block; nothing inside the network depends on it.
     ports:
-      - "4420:4420"
-      - "4422:4422"
+      - "4420-4421:4420"
+      - "4422-4423:4422"
     volumes:
       - ./deployments/docker/config/config.klawu.local.yaml:/etc/talos/config.yaml:ro
     healthcheck:

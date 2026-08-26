@@ -53,6 +53,20 @@ Image (after CI on `klawu`):
 ghcr.io/ilyasaftr/talos:latest
 ```
 
+### Replicas (Klawu stack)
+
+`docker-compose.klawu.yaml` can run more than one instance:
+
+```bash
+docker compose -f docker-compose.klawu.yaml up -d --scale talos=2
+```
+
+Safe because Talos keeps no meaningful local state — the verification cache and rate limiter are backed by the shared Redis, and data lives in Postgres, so replicas share one view. Callers reach it through the `talos` network alias, which Docker resolves round-robin, so nothing on the caller side changes.
+
+This is why that service has no `container_name` and uses host port *ranges*: both a fixed name and a fixed port make a second replica fail to start. Replica 1 still lands on the documented 4420/4422. Host publishing is a local convenience capped at two replicas; delete the `ports:` block to go higher.
+
+Note the DNS round-robin is per-lookup, so a long-lived client that pools connections may pin to one replica. It spreads new clients and survives one instance dying; it is not a substitute for a real load balancer in production.
+
 ## Rebase vs upstream
 
 1. Fetch upstream tag/commit you want to pin.
