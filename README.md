@@ -286,7 +286,7 @@ on an approach, and submit a pull request.
 
 **Prerequisites**
 
-- Go 1.26 or later
+- Go 1.27 or later
 - Make
 - Git
 - Node.js 18+ (for documentation testing)

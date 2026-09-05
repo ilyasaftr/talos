@@ -9,7 +9,7 @@
 # =============================================================================
 # Build stage
 # =============================================================================
-FROM golang:1.26-alpine AS builder
+FROM golang:1.27-alpine AS builder
 
 # Install build dependencies. Talos uses the pure-Go modernc.org/sqlite driver,
 # so CGO (and gcc/musl-dev) are not required.

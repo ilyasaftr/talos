@@ -1,6 +1,6 @@
 # Multi-stage OSS image used by compose and GHCR publish (klawu branch).
 # CGO disabled: pure-Go SQLite (modernc) + database/sql Postgres driver.
-FROM golang:1.26 AS builder
+FROM golang:1.27 AS builder
 
 WORKDIR /build
 
