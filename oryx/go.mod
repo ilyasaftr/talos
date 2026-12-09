@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	code.dny.dev/ssrf v0.3.0
-	connectrpc.com/connect v1.21.1
+	connectrpc.com/connect/v2 v2.0.2
 	github.com/Masterminds/sprig/v3 v3.3.0
 	github.com/auth0/go-jwt-middleware/v2 v2.3.1
 	github.com/avast/retry-go/v4 v4.7.0
