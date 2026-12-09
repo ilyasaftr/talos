@@ -37,7 +37,7 @@ func TestCreateMetricsHTTPServer(t *testing.T) {
 	writer := herodot.NewJSONWriter(nil)
 	healthChecker := health.NewChecker(writer)
 
-	srv := createMetricsHTTPServer("unused-addr", healthChecker)
+	srv := createMetricsHTTPServer("unused-addr", healthChecker, prometheus.NewRegistry())
 	require.NotNil(t, srv)
 
 	// Wrap the handler directly — no need to bind a port.
@@ -126,7 +126,7 @@ func TestRunServersWithErrGroup(t *testing.T) {
 			Addr:    httpLn.Addr().String(),
 			Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
 		}
-		metricsServer := createMetricsHTTPServer(metricsLn.Addr().String(), healthChecker)
+		metricsServer := createMetricsHTTPServer(metricsLn.Addr().String(), healthChecker, prometheus.NewRegistry())
 
 		// Close listeners so ListenAndServe can rebind the same ports.
 		require.NoError(t, httpLn.Close())

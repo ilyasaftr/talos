@@ -168,7 +168,11 @@ func (f *ServiceFactory) CreateVerifier(ctx context.Context) (*verifier.Verifier
 // Uses sync.Once for safe concurrent initialization.
 func (f *ServiceFactory) getOrCreateCache(ctx context.Context) (cache.Cache[db.IssuedApiKey], error) {
 	f.cacheOnce.Do(func() {
-		f.apiKeyCache, f.cacheErr = f.createCache(ctx, f.buildCacheConfig(ctx))
+		var c cache.Cache[db.IssuedApiKey]
+		c, f.cacheErr = f.createCache(ctx, f.buildCacheConfig(ctx))
+		if f.cacheErr == nil {
+			f.apiKeyCache = cache.NewTraced(c)
+		}
 	})
 	return f.apiKeyCache, f.cacheErr
 }
@@ -275,7 +279,7 @@ func (f *ServiceFactory) getOrCreateRateLimiter(ctx context.Context) (ratelimit.
 			return
 		}
 
-		f.rateLimiter = &enableCheckLimiter{delegate: delegate, provider: f.provider}
+		f.rateLimiter = &enableCheckLimiter{delegate: ratelimit.NewObserved(delegate, f.metrics), provider: f.provider}
 	})
 	return f.rateLimiter, f.rateLimiterErr
 }

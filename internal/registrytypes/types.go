@@ -7,6 +7,8 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/prometheus/client_golang/prometheus"
+
 	"github.com/ory/talos/internal/cache"
 	"github.com/ory/talos/internal/logger"
 	"github.com/ory/talos/internal/persistence"
@@ -15,8 +17,8 @@ import (
 	"github.com/ory/x/contextx"
 )
 
-// RegisterDatabaseMetricsFunc is a callback to register database-specific metrics
-type RegisterDatabaseMetricsFunc func(driver persistence.Persister, log *logger.Logger)
+// RegisterDatabaseMetricsFunc is a callback to register database-specific metrics on reg
+type RegisterDatabaseMetricsFunc func(driver persistence.Persister, reg prometheus.Registerer, log *logger.Logger)
 
 // HTTPMiddlewareFunc returns HTTP middleware for network enrichment
 // Contextualizer is created internally by Options() and closed over by the returned middleware

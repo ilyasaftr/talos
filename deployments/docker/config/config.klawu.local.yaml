@@ -48,6 +48,7 @@ secrets:
     retired: []
 
 tracing:
+  # Off until an OTLP collector runs in the klawu stack. When enabled, set exporter "otlp" and the endpoint.
   enabled: false
 
 cache:

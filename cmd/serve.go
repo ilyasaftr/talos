@@ -6,6 +6,7 @@ import (
 	"syscall"
 
 	"github.com/cockroachdb/errors"
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/spf13/cobra"
 
 	"github.com/ory/talos/commercial/config"
@@ -82,7 +83,7 @@ func runServe(ctx context.Context, provider talosconfig.ProviderInterface, mode 
 	if err != nil {
 		return errors.Wrap(err, "create HTTP server")
 	}
-	metricsServer := createMetricsHTTPServer(metricsAddr, deps.HealthChecker)
+	metricsServer := createMetricsHTTPServer(metricsAddr, deps.HealthChecker, prometheus.DefaultGatherer)
 
 	// Start all servers using errgroup
 	if err := runServersWithErrGroup(ctx, deps, httpServer, metricsServer); err != nil {

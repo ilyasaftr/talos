@@ -85,8 +85,9 @@ func TestOSSFeaturesNotMarkedAsLicenseRequired(t *testing.T) {
 	properties, ok := schema["properties"].(map[string]any)
 	require.True(t, ok, "Schema should have properties")
 
-	// OSS features should not have x-license-required marker
-	ossFeatures := []string{"serve", "db", "log", "credentials", "secrets"}
+	// OSS features should not have x-license-required marker. tracing and
+	// serve.metrics ship in this fork, so they belong here too.
+	ossFeatures := []string{"serve", "db", "log", "credentials", "secrets", "tracing"}
 	for _, feature := range ossFeatures {
 		prop, exists := properties[feature]
 		require.True(t, exists, "Schema should contain OSS feature: %s", feature)
@@ -98,10 +99,19 @@ func TestOSSFeaturesNotMarkedAsLicenseRequired(t *testing.T) {
 		assert.False(t, hasLicenseMarker, "OSS feature %s should not have x-license-required marker", feature)
 	}
 
-	// Commercial-only features (tracing, cache, multitenancy, rate_limit, serve.metrics)
-	// must carry the license marker so that documentation and tooling treat them as
-	// Enterprise-only.
-	commercialFeatures := []string{"tracing", "cache", "multitenancy", "rate_limit"}
+	// serve.metrics lives under serve and is OSS in this fork as well.
+	serveProp, ok := properties["serve"].(map[string]any)
+	require.True(t, ok)
+	serveProps, ok := serveProp["properties"].(map[string]any)
+	require.True(t, ok)
+	metricsProp, ok := serveProps["metrics"].(map[string]any)
+	require.True(t, ok, "serve.metrics must exist")
+	_, hasMetricsMarker := metricsProp["x-license-required"]
+	assert.False(t, hasMetricsMarker, "serve.metrics should not have x-license-required marker")
+
+	// Commercial-only features must carry the license marker so that documentation
+	// and tooling treat them as Enterprise-only.
+	commercialFeatures := []string{"cache", "multitenancy", "rate_limit"}
 	for _, feature := range commercialFeatures {
 		prop, exists := properties[feature]
 		require.True(t, exists, "Schema should contain commercial feature: %s", feature)
@@ -112,16 +122,6 @@ func TestOSSFeaturesNotMarkedAsLicenseRequired(t *testing.T) {
 		assert.Equal(t, true, propObj["x-license-required"],
 			"commercial feature %s should have x-license-required: true", feature)
 	}
-
-	// serve.metrics lives under serve; verify it is marked commercial as well.
-	serveProp, ok := properties["serve"].(map[string]any)
-	require.True(t, ok)
-	serveProps, ok := serveProp["properties"].(map[string]any)
-	require.True(t, ok)
-	metricsProp, ok := serveProps["metrics"].(map[string]any)
-	require.True(t, ok, "serve.metrics must exist")
-	assert.Equal(t, true, metricsProp["x-license-required"],
-		"serve.metrics must have x-license-required: true")
 }
 
 func TestCacheRedisFieldsAreImmutable(t *testing.T) {

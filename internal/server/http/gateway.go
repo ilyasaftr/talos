@@ -26,6 +26,7 @@ import (
 	"github.com/ory/talos/internal/config"
 	"github.com/ory/talos/internal/errdef"
 	"github.com/ory/talos/internal/health"
+	"github.com/ory/talos/internal/metrics"
 	"github.com/ory/talos/internal/tracing"
 
 	otelcodes "go.opentelemetry.io/otel/codes"
@@ -73,7 +74,7 @@ func (s *GatewayServer) Setup(ctx context.Context) error {
 		runtime.WithForwardResponseOption(forwardRateLimitHeaders),
 		runtime.WithForwardResponseOption(forwardHTTPStatusCode),
 		runtime.WithOutgoingHeaderMatcher(verifyResponseHeaderMatcher),
-		runtime.WithMiddlewares(GetDefaultMetrics().GatewayMiddleware()),
+		runtime.WithMiddlewares(gatewayRouteMiddleware),
 	)
 
 	err := talosv2alpha1.RegisterApiKeysHandlerServer(ctx, gwmux, s.adminAdapter)
@@ -87,25 +88,20 @@ func (s *GatewayServer) Setup(ctx context.Context) error {
 }
 
 // setupRoutes configures HTTP routes. gRPC-Gateway routes get per-endpoint metrics automatically
-// via the GatewayMiddleware registered on gwmux. Only non-gateway routes are registered here.
+// via gatewayRouteMiddleware registered on gwmux. Only non-gateway routes are registered here.
 func (s *GatewayServer) setupRoutes(gwmux *runtime.ServeMux) {
-	metrics := GetDefaultMetrics()
-
-	// Health check endpoints with instrumentation
+	// Health check endpoints with route-labelled metrics
 	healthxHandler := s.healthChecker.Handler()
-	s.mux.Handle("/health/alive", metrics.Instrument(healthxHandler.Alive(), "/health/alive"))
-	s.mux.Handle("/health/ready", metrics.Instrument(healthxHandler.Ready(true), "/health/ready"))
-
-	// Metrics endpoint — only registered in commercial builds. Not instrumented to avoid recursion.
-	s.setupMetricsRoute()
+	s.mux.Handle("/health/alive", metrics.WithRoute("/health/alive", healthxHandler.Alive()))
+	s.mux.Handle("/health/ready", metrics.WithRoute("/health/ready", healthxHandler.Ready(true)))
 
 	// Version endpoint - returns binary version info and config hash
-	s.mux.Handle("/version", metrics.Instrument(http.HandlerFunc(s.handleVersion), "/version"))
+	s.mux.Handle("/version", metrics.WithRoute("/version", http.HandlerFunc(s.handleVersion)))
 
 	// Edition-specific routes (e.g. /revisions/talos in commercial builds).
-	s.registerEditionRoutes(metrics, gwmux)
+	s.registerEditionRoutes(gwmux)
 
-	// All /v2alpha1/ routes are handled by gwmux; per-endpoint metrics come from GatewayMiddleware.
+	// All /v2alpha1/ routes are handled by gwmux; per-endpoint metrics come from gatewayRouteMiddleware.
 	s.mux.Handle("/", gwmux)
 }
 

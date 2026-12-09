@@ -2,9 +2,8 @@
 title: OpenTelemetry tracing
 ---
 
-Ory Talos emits distributed traces through OpenTelemetry in **commercial builds only**. The
-`commercial` build tag gates the tracer; the OSS image treats the `tracing` config block as a no-op
-and emits no traces.
+Ory Talos emits distributed traces through OpenTelemetry in the OSS edition of this fork. Tracing is
+disabled by default. When it is enabled, Talos exports spans over OTLP/gRPC to a collector.
 
 ## Configuration
 
@@ -18,16 +17,19 @@ tracing:
   service_version: "1.0.0" # Default: 0.0.0. Reported as `service.version`.
   environment: "production" # Default: development. Reported as the `environment` attribute.
   exporter: "otlp" # Only `otlp` is supported.
-  endpoint: "otel-collector:4317"
+  endpoint: "otel-collector:4317" # Required when enabled. OTLP/gRPC host:port.
   sample_rate: 0.01 # Default: 0.001 (0.1%). Range: 0.0 to 1.0.
 ```
 
+If `tracing.enabled` is `true` and the exporter or endpoint is missing or invalid, Talos fails to
+start instead of silently dropping traces.
+
 ## Exporter
 
-OTLP is the only supported exporter. Setting `tracing.exporter` to any other value fails startup
-with `unsupported exporter type: <value> (only 'otlp' is supported)`.
+OTLP over gRPC is the only supported exporter. The schema accepts only `otlp` for
+`tracing.exporter`.
 
-| Exporter | Description                       |
+| Exporter | Protocol                          |
 | -------- | --------------------------------- |
 | `otlp`   | OpenTelemetry Protocol over gRPC. |
 
@@ -52,17 +54,20 @@ export TRACING_SAMPLE_RATE=0.01
 ```
 
 The default `sample_rate` is `0.001` (0.1%). For a new deployment, set `0.1` (10%) or `1.0` (100%)
-until you have an SLO baseline, then lower it to control collector cost.
+until you have an SLO baseline, then lower it to control collector cost. Sampling is parent-based:
+requests that arrive with a sampled `traceparent` header are always recorded.
 
 ## Traced operations
 
-Talos traces database queries, HMAC operations, cache lookups, key verification paths, and HTTP
-request handling. Spans carry relevant key identifiers, and a `nid` attribute holds the Network ID
-for multi-tenant deployments. The `nid` attribute is omitted when the Network ID is unset
-(single-tenant mode).
+Talos traces HTTP request handling, database queries, HMAC operations, cache lookups, rate-limit
+checks, and key verification paths. Spans carry relevant key identifiers, and a `nid` attribute
+holds the Network ID for multi-tenant deployments. The `nid` attribute is omitted when the Network
+ID is unset (single-tenant mode). Cache spans record whether the lookup hit, never the cached value.
 
 Span names follow the `package.FunctionName` convention (for example `persistence.CreateAPIKey`).
 Span names never contain dynamic values such as key IDs; those are recorded as attributes instead.
+
+Trace context is propagated with the W3C `traceparent` and `baggage` headers.
 
 ## Trace and log correlation
 

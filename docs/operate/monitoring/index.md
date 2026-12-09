@@ -8,20 +8,15 @@ Talos exposes Prometheus metrics, OpenTelemetry tracing, and health endpoints.
 - [OpenTelemetry tracing](tracing.md) — distributed request traces
 - [Health checks](health-checks.md) — liveness and readiness probes
 
-## Edition differences
+## Availability
 
-Both editions record business-logic metrics in-process: counters for keys created, verified,
-revoked, and rotated, plus cache hit and miss counters. The editions differ in what they expose and
-which signals they collect:
+All three are available in the OSS edition of this fork. `/metrics` is always served on the metrics
+port. Tracing is off unless `tracing.enabled` is `true`.
 
-| Feature                                                 | OSS | Commercial |
-| ------------------------------------------------------- | --- | ---------- |
-| In-process metric collection                            | Yes | Yes        |
-| `/metrics` scrape endpoint (port 4422)                  | No  | Yes        |
-| `/health/alive` and `/health/ready` (main port 4420)    | Yes | Yes        |
-| `/health/alive` and `/health/ready` (metrics port 4422) | Yes | Yes        |
-| OpenTelemetry trace export (`otlp` exporter)            | No  | Yes        |
-
-The OSS edition doesn't register a `/metrics` route or export traces. To scrape metrics or ship
-traces to a collector, use the commercial edition. Health endpoints work in both editions on both
-ports.
+| Feature                                                 | Available |
+| ------------------------------------------------------- | --------- |
+| In-process metric collection                            | Yes       |
+| `/metrics` scrape endpoint (metrics port, default 4422) | Yes       |
+| `/health/alive` and `/health/ready` (main port 4420)    | Yes       |
+| `/health/alive` and `/health/ready` (metrics port 4422) | Yes       |
+| OpenTelemetry trace export (`otlp` exporter, gRPC)      | Yes       |

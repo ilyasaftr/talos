@@ -10,10 +10,13 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/prometheus/client_golang/prometheus"
+
 	"github.com/ory/talos/commercial/ratelimit"
 	"github.com/ory/talos/internal/cache"
 	"github.com/ory/talos/internal/config"
 	"github.com/ory/talos/internal/logger"
+	"github.com/ory/talos/internal/metrics"
 	"github.com/ory/talos/internal/persistence"
 	db "github.com/ory/talos/internal/persistence/sqlc/generated"
 	"github.com/ory/x/contextx"
@@ -22,8 +25,8 @@ import (
 )
 
 // Options returns feature options for the OSS edition (klawu fork).
-// Registers memory/redis verification caches and Verify rate-limit backends.
-// Multi-tenancy middleware remains a no-op.
+// Registers memory/redis verification caches and Verify rate-limit backends,
+// and exports database connection-pool metrics. Multi-tenancy middleware remains a no-op.
 func Options(_ context.Context, _ config.ProviderInterface, _ *slog.Logger, _ herodot.Writer) (*FeatureOptions, error) {
 	return &FeatureOptions{
 		Contextualizer: &contextx.Default{},
@@ -46,8 +49,12 @@ func Options(_ context.Context, _ config.ProviderInterface, _ *slog.Logger, _ he
 				return c, nil
 			},
 		},
-		DriverFactories:         make(map[string]persistence.Factory),
-		RegisterDatabaseMetrics: func(_ persistence.Persister, _ *logger.Logger) {},
+		DriverFactories: make(map[string]persistence.Factory),
+		RegisterDatabaseMetrics: func(driver persistence.Persister, reg prometheus.Registerer, log *logger.Logger) {
+			if err := reg.Register(metrics.NewDBStatsCollector(driver.DB(), nil, "talos")); err != nil {
+				log.Warn("Database metrics not registered", slog.String("error", err.Error()))
+			}
+		},
 		HTTPMiddleware: func() func(http.Handler) http.Handler {
 			return func(next http.Handler) http.Handler { return next }
 		},

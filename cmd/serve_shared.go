@@ -11,6 +11,7 @@ import (
 
 	"github.com/cockroachdb/errors"
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"golang.org/x/sync/errgroup"
 
 	commercialregistry "github.com/ory/talos/commercial/registry"
@@ -65,9 +66,11 @@ func initializeServerDependencies(ctx context.Context, provider talosconfig.Prov
 	}
 
 	// Set up tracing - we use a global trace provider instead of injecting it.
-	if tp, err := tracing.InitTracer(ctx, provider); err != nil {
-		log.Error("Failed to initialize tracer; tracing is disabled and audit events will be dropped", slog.String("error", err.Error()))
-	} else if tp != nil {
+	tp, err := tracing.InitTracer(ctx, provider)
+	if err != nil {
+		return nil, cleanup, errors.Wrap(err, "initialize tracing")
+	}
+	if tp != nil {
 		cleanups = append(cleanups, func() {
 			log.Info("Stopping tracer")
 			// Use context.WithoutCancel to inherit values but allow independent timeout
@@ -124,7 +127,7 @@ func initializeServerDependencies(ctx context.Context, provider talosconfig.Prov
 
 	// Register database metrics collectors
 	if propOpts.RegisterDatabaseMetrics != nil {
-		propOpts.RegisterDatabaseMetrics(dbDriver, log)
+		propOpts.RegisterDatabaseMetrics(dbDriver, prometheus.DefaultRegisterer, log)
 	}
 
 	// Validate required config (but don't cache the values!).
@@ -247,10 +250,11 @@ func createHTTPServerWithMiddleware(ctx context.Context, addr string, deps *boot
 	}, nil
 }
 
-// createMetricsHTTPServer creates the metrics HTTP server
-func createMetricsHTTPServer(addr string, healthChecker *health.Checker) *http.Server {
+// createMetricsHTTPServer creates the metrics HTTP server, which serves Prometheus
+// metrics from gatherer alongside the health endpoints.
+func createMetricsHTTPServer(addr string, healthChecker *health.Checker, gatherer prometheus.Gatherer) *http.Server {
 	mux := http.NewServeMux()
-	registerMetricsRoute(mux)
+	mux.Handle("/metrics", promhttp.HandlerFor(gatherer, promhttp.HandlerOpts{}))
 
 	healthxHandler := healthChecker.Handler()
 	mux.Handle("/health/alive", healthxHandler.Alive())

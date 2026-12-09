@@ -21,9 +21,8 @@ differ only in the response body on failure:
 - **Probe the main HTTP port (4420)** for liveness and readiness in the typical case. Failures of
   the gateway listener and the application code surface here, and `/health/ready` returns the
   underlying error in the response body when a check fails.
-- **The metrics port (4422)** obfuscates the error detail in the `/health/ready` body. In commercial
-  builds it also serves the Prometheus `/metrics` scrape endpoint; OSS builds expose only the two
-  health endpoints on this port.
+- **The metrics port (4422)** obfuscates the error detail in the `/health/ready` body. It also
+  serves the Prometheus `/metrics` scrape endpoint.
 
 For Kubernetes, probe the main port.
 

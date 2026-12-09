@@ -396,4 +396,17 @@ func TestDBStatsCollector_NilDB(t *testing.T) {
 	assert.Equal(t, 0, metricCount, "Should collect no metrics with nil database")
 }
 
+// TestRecordRateLimitDecision verifies enforced decisions are counted by result.
+func TestRecordRateLimitDecision(t *testing.T) {
+	t.Parallel()
+	m := newTestMetrics(t)
+
+	m.RecordRateLimitDecision(true)
+	m.RecordRateLimitDecision(false)
+	m.RecordRateLimitDecision(false)
+
+	assert.Equal(t, 1, int(testutil.ToFloat64(m.RateLimitDecisions.WithLabelValues("allowed"))))
+	assert.Equal(t, 2, int(testutil.ToFloat64(m.RateLimitDecisions.WithLabelValues("denied"))))
+}
+
 // reviewed - @aeneasr - 2026-03-27

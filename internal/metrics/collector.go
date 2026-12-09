@@ -47,6 +47,10 @@ type Metrics struct {
 	KeyServiceLoadDuration prometheus.Histogram
 	// KeyServiceKeysLoaded tracks the number of signing keys loaded in the last successful fetch.
 	KeyServiceKeysLoaded prometheus.Gauge
+	// RateLimitDecisions tracks enforced rate-limit decisions, labelled by result ("allowed" or "denied").
+	RateLimitDecisions *prometheus.CounterVec
+	// HTTP holds request-level metrics for the HTTP surfaces.
+	HTTP *HTTPMetrics
 }
 
 // New creates and registers all Talos metrics with the given registerer.
@@ -125,7 +129,16 @@ func New(reg prometheus.Registerer) *Metrics {
 			Name: "talos_keyservice_keys_loaded",
 			Help: "Number of signing keys loaded in the last successful fetch",
 		}),
+		RateLimitDecisions: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "talos_ratelimit_decisions_total",
+			Help: "Total number of enforced rate-limit decisions",
+		}, []string{"result"}),
+		HTTP: newHTTPMetrics(),
 	}
+	m.HTTP.register(reg)
+	// Expose both decision series from startup so rate() queries see zero, not a gap.
+	m.RateLimitDecisions.WithLabelValues("allowed")
+	m.RateLimitDecisions.WithLabelValues("denied")
 	reg.MustRegister(
 		m.APIKeysCreated,
 		m.BatchImportRequests,
@@ -144,8 +157,18 @@ func New(reg prometheus.Registerer) *Metrics {
 		m.KeyServiceLoads,
 		m.KeyServiceLoadDuration,
 		m.KeyServiceKeysLoaded,
+		m.RateLimitDecisions,
 	)
 	return m
+}
+
+// RecordRateLimitDecision records an enforced rate-limit decision.
+func (m *Metrics) RecordRateLimitDecision(allowed bool) {
+	result := "denied"
+	if allowed {
+		result = "allowed"
+	}
+	m.RateLimitDecisions.WithLabelValues(result).Inc()
 }
 
 // KeyServiceMetricsAdapter adapts Metrics to the crypto.KeyServiceMetrics interface.

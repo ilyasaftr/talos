@@ -27,8 +27,7 @@ docker run -d \
 ```
 
 Port 4420 serves the HTTP API. Port 4422 serves the `/health/alive` and `/health/ready` endpoints
-used for health checks. In the commercial edition, port 4422 also serves the Prometheus `/metrics`
-endpoint; the open source edition exposes only the health endpoints.
+used for health checks, and the Prometheus `/metrics` endpoint.
 
 `serve` does not create the database schema. Run [migrations](#run-migrations) against the volume
 before the first start, or the server starts but API requests fail against the empty database.
@@ -82,7 +81,7 @@ services:
         condition: service_completed_successfully
     ports:
       - "4420:4420" # HTTP API
-      - "4422:4422" # Health endpoints (and Prometheus metrics in the commercial edition)
+      - "4422:4422" # Health endpoints and Prometheus metrics
     volumes:
       - ./config.yaml:/etc/talos/config.yaml
       - talos-data:/var/lib/talos

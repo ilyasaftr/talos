@@ -59,6 +59,9 @@ secrets:
 
 tracing:
   enabled: false
+  # exporter: "otlp"
+  # endpoint: "otel-collector:4317" # OTLP/gRPC; required when enabled
+  # sample_rate: 0.1
 
 cache:
   # noop | memory | redis (OSS klawu fork; not commercial-only)

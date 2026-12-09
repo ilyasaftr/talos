@@ -1,13 +1,12 @@
 ---
 title: Prometheus metrics
-description: Scrape Ory Talos Prometheus metrics from the commercial edition's /metrics endpoint.
+description: Scrape Ory Talos Prometheus metrics from the /metrics endpoint on the metrics server.
 ---
 
-Ory Talos exposes Prometheus metrics in commercial builds only. The `commercial` build tag gates
-both the HTTP request middleware (below) and the `/metrics` scrape endpoint. The OSS build ships a
-no-op metrics implementation and doesn't register `/metrics`.
+Ory Talos exposes Prometheus metrics in the OSS edition of this fork. The metrics server serves
+`/metrics` with Go runtime, process, HTTP, API key, cache, rate-limit, and database pool metrics.
 
-## Endpoint (commercial)
+## Endpoint
 
 Scrape metrics from `/metrics` on the metrics server:
 
@@ -36,29 +35,66 @@ The metrics server listens on the metrics port (default `4422`), separate from t
 | `code`     | HTTP status code                                                     | All except `http_requests_in_flight`                   |
 | `endpoint` | Route template, for example `/v2alpha1/admin/issuedApiKeys/{key_id}` | `http_requests_total`, `http_request_duration_seconds` |
 
+Requests that no route matched are labelled `endpoint="unmatched"`. Raw request paths never become
+label values, so client-supplied IDs cannot inflate cardinality.
+
+## Talos metrics
+
+| Metric                                      | Type      | Labels                         | Description                                            |
+| ------------------------------------------- | --------- | ------------------------------ | ------------------------------------------------------ |
+| `talos_keys_created_total`                  | Counter   | --                             | API keys issued, including rotations and batch imports |
+| `talos_keys_rotated_total`                  | Counter   | --                             | API keys rotated                                       |
+| `talos_keys_revoked_total`                  | Counter   | `reason`                       | API keys revoked, by reason (for example `rotation`)   |
+| `talos_tokens_minted_total`                 | Counter   | --                             | Derived tokens (JWT or macaroon) minted                |
+| `talos_verifications_total`                 | Counter   | `type`, `result`               | Verification attempts by credential type and outcome   |
+| `talos_verification_duration_seconds`       | Histogram | `type`, `cache_hit`            | Verification latency                                   |
+| `talos_cache_hits_total`                    | Counter   | --                             | Verification cache hits                                |
+| `talos_cache_misses_total`                  | Counter   | --                             | Verification cache misses                              |
+| `talos_cache_errors_total`                  | Counter   | `operation`                    | Cache read and write errors                            |
+| `talos_ratelimit_decisions_total`           | Counter   | `result` (`allowed`, `denied`) | Enforced rate-limit decisions on Verify                |
+| `talos_batch_import_requests_total`         | Counter   | --                             | Batch import requests                                  |
+| `talos_batch_import_key_count`              | Histogram | --                             | Keys per batch import request                          |
+| `talos_batch_import_keys_succeeded_total`   | Counter   | --                             | Keys imported successfully in batches                  |
+| `talos_batch_import_keys_failed_total`      | Counter   | `error_code`                   | Keys that failed import in batches, by error code      |
+| `talos_batch_import_partial_failures_total` | Counter   | --                             | Batch requests with mixed success and failure          |
+| `talos_keyservice_load_total`               | Counter   | `result`                       | Signing key load attempts                              |
+| `talos_keyservice_load_duration_seconds`    | Histogram | --                             | Signing key load latency                               |
+| `talos_keyservice_keys_loaded`              | Gauge     | --                             | Signing keys loaded in the last successful fetch       |
+
+Metrics labelled by `type` use the credential kind (for example `talos`, `imported`, `jwt`,
+`macaroon`). Labels never carry key IDs, actor IDs, or tenant IDs.
+
+## Database pool metrics
+
+The database pool exports `database/sql` statistics under the `talos_db_` prefix:
+`talos_db_max_open_connections`, `talos_db_open_connections`, `talos_db_in_use_connections`,
+`talos_db_idle_connections`, `talos_db_wait_count_total`, `talos_db_wait_duration_seconds_total`,
+`talos_db_max_idle_closed_total`, `talos_db_max_idle_time_closed_total`, and
+`talos_db_max_lifetime_closed_total`. Per-query timing is available as trace spans, see
+[OpenTelemetry tracing](tracing.md).
+
+## Runtime metrics
+
+The default registry includes the standard Go runtime (`go_*`) and process (`process_*`) collectors.
+
 ## Configuration
 
-Only the commercial edition honors the `serve.metrics` block. Both fields are immutable: changing
-them requires a server restart.
+The metrics server address is read from `serve.metrics`. Both fields are immutable: changing them
+requires a server restart.
 
 ```yaml
 serve:
-  metrics: # Requires a commercial license.
+  metrics:
     host: "0.0.0.0"
     port: 4422
 ```
 
-## Proxy metrics (commercial)
-
-The edge proxy exposes additional metrics under the `talos_proxy_` namespace. See
-[Edge proxy — Metrics](../deploy/edge-proxy.mdx#metrics) for the table.
-
 ## Example queries
-
-The commercial edition ships starter Grafana dashboards under
-`commercial/observability/grafana/dashboards/boards/`: `platform-overview.json`, `http-api.json`,
-`api-lifecycle.json`, `database-health.json`, and `verification-slo.json`. Start from these queries:
 
 - Request rate: `rate(http_requests_total[5m])`
 - P99 latency: `histogram_quantile(0.99, rate(http_request_duration_seconds_bucket[5m]))`
 - Error rate: `rate(http_requests_total{code=~"5.."}[5m])`
+- Verification denial ratio:
+  `sum(rate(talos_ratelimit_decisions_total{result="denied"}[5m])) / sum(rate(talos_ratelimit_decisions_total[5m]))`
+- Cache hit ratio:
+  `rate(talos_cache_hits_total[5m]) / (rate(talos_cache_hits_total[5m]) + rate(talos_cache_misses_total[5m]))`

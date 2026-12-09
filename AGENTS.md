@@ -23,6 +23,8 @@ Apache 2.0 fork of [ory/talos](https://github.com/ory/talos). This branch adds a
 | PostgreSQL store                        | ❌ (commercial)   | ✅ OSS                 |
 | Verification cache (`memory` / `redis`) | ❌ (license gate) | ✅ OSS                 |
 | Rate-limit **enforcement** on Verify    | ❌ no-op          | ✅ memory / redis GCRA |
+| Prometheus `/metrics` (metrics port)    | ❌ (commercial)   | ✅ OSS                 |
+| OpenTelemetry tracing (OTLP gRPC)       | ❌ (commercial)   | ✅ OSS                 |
 | Multi-tenancy / edge nodes              | ❌                | ❌                     |
 
 Route-level API limits (e.g. list tickets) still belong in your gateway/app — Talos RL only runs on
@@ -30,15 +32,17 @@ Route-level API limits (e.g. list tickets) still belong in your gateway/app — 
 
 ## Layout
 
-| Path                                                        | Purpose                                           |
-| ----------------------------------------------------------- | ------------------------------------------------- |
-| `internal/persistence/postgres/`                            | Postgres driver (`NewDriver`)                     |
-| `internal/persistence/migrations/postgres/`                 | Postgres SQL migrations                           |
-| `internal/persistence/sqlc/queries_pg.sql` + `generatedpg/` | sqlc Postgres queries                             |
-| `commercial/registry/factories_oss.go`                      | Registers `postgres` / `postgresql` DSN factories |
-| `docker-compose.postgres.yaml`                              | Self-contained local stack                        |
-| `deployments/docker/config/config.postgres.example.yaml`    | Example config (dev secrets)                      |
-| `.github/workflows/docker-publish-klawu.yml`                | Multi-arch GHCR publish                           |
+| Path                                                        | Purpose                                            |
+| ----------------------------------------------------------- | -------------------------------------------------- |
+| `internal/persistence/postgres/`                            | Postgres driver (`NewDriver`)                      |
+| `internal/persistence/migrations/postgres/`                 | Postgres SQL migrations                            |
+| `internal/persistence/sqlc/queries_pg.sql` + `generatedpg/` | sqlc Postgres queries                              |
+| `commercial/registry/factories_oss.go`                      | Registers `postgres` / `postgresql` DSN factories  |
+| `internal/metrics/`                                         | Prometheus collectors (domain, HTTP, rate limit)   |
+| `internal/tracing/provider.go`                              | OTLP/gRPC tracer provider from the `tracing` block |
+| `docker-compose.postgres.yaml`                              | Self-contained local stack                         |
+| `deployments/docker/config/config.postgres.example.yaml`    | Example config (dev secrets)                       |
+| `.github/workflows/docker-publish-klawu.yml`                | Multi-arch GHCR publish                            |
 
 ## Local boot
 
@@ -61,11 +65,19 @@ ghcr.io/ilyasaftr/talos:latest
 docker compose -f docker-compose.klawu.yaml up -d --scale talos=2
 ```
 
-Safe because Talos keeps no meaningful local state — the verification cache and rate limiter are backed by the shared Redis, and data lives in Postgres, so replicas share one view. Callers reach it through the `talos` network alias, which Docker resolves round-robin, so nothing on the caller side changes.
+Safe because Talos keeps no meaningful local state — the verification cache and rate limiter are
+backed by the shared Redis, and data lives in Postgres, so replicas share one view. Callers reach it
+through the `talos` network alias, which Docker resolves round-robin, so nothing on the caller side
+changes.
 
-This is why that service has no `container_name` and uses host port *ranges*: both a fixed name and a fixed port make a second replica fail to start. Replica 1 still lands on the documented 4420/4422. Host publishing is a local convenience capped at two replicas; delete the `ports:` block to go higher.
+This is why that service has no `container_name` and uses host port _ranges_: both a fixed name and
+a fixed port make a second replica fail to start. Replica 1 still lands on the documented 4420/4422.
+Host publishing is a local convenience capped at two replicas; delete the `ports:` block to go
+higher.
 
-Note the DNS round-robin is per-lookup, so a long-lived client that pools connections may pin to one replica. It spreads new clients and survives one instance dying; it is not a substitute for a real load balancer in production.
+Note the DNS round-robin is per-lookup, so a long-lived client that pools connections may pin to one
+replica. It spreads new clients and survives one instance dying; it is not a substitute for a real
+load balancer in production.
 
 ## Rebase vs upstream
 
@@ -76,5 +88,13 @@ Note the DNS round-robin is per-lookup, so a long-lived client that pools connec
 
 ## Rate limiting note
 
-OSS Talos stores optional rate-limit **metadata** on keys but does **not** enforce quotas
-(`NoopLimiter`). Enforce RPS/quotas in your API gateway or application.
+Verify enforces the key's rate-limit policy with the `memory` or `redis` backend
+(`rate_limit.backend`). The `noop` backend stores policy metadata only. Route-level limits (for
+example list endpoints) still belong in your gateway or application.
+
+## Metrics and tracing
+
+- `/metrics` is served on the metrics port (`serve.metrics`, default 4422) alongside `/health/*`.
+  Route labels are templates, never raw paths or IDs. Keep it that way when adding metrics.
+- Tracing is off by default. `tracing.enabled: true` requires `tracing.exporter: otlp` and
+  `tracing.endpoint` (OTLP/gRPC, plaintext). Invalid tracing config fails startup.

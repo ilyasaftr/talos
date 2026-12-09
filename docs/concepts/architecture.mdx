@@ -44,15 +44,14 @@ observability, and Postgres, MySQL, and CockroachDB backends.
 | Cache backends                                   | `noop` only                                            | `memory`, `redis`                      |
 | Multi-tenancy (network ID derived from hostname) | no                                                     | yes                                    |
 | Rate limit enforcement                           | no (policies are stored and reported as metadata only) | yes                                    |
-| Prometheus `/metrics` endpoint on port 4422      | no                                                     | yes                                    |
-| OpenTelemetry tracing                            | no                                                     | yes                                    |
+| Prometheus `/metrics` endpoint on port 4422      | yes                                                    | yes                                    |
+| OpenTelemetry tracing (OTLP gRPC)                | yes                                                    | yes                                    |
 | Database backends                                | SQLite                                                 | SQLite, PostgreSQL, MySQL, CockroachDB |
 
-The configuration schema marks commercial-only blocks (`serve.metrics`, `tracing`, `cache`,
-`rate_limit`, `multitenancy`, and the Redis sub-block) with `x-license-required`. OSS builds parse
-these blocks but never activate them: the metrics route is a no-op, no tracer or tenant routing is
-created, and rate-limit policies stay metadata. Setting `cache.type` to `memory` or `redis` fails
-because both backends require a license; OSS supports only `noop`.
+The configuration schema marks commercial-only blocks (`cache`, `rate_limit`, `multitenancy`, and
+the Redis sub-block) with `x-license-required`. OSS builds parse these blocks but never activate
+them: no tenant routing is created, and rate-limit policies stay metadata. Setting `cache.type` to
+`memory` or `redis` fails because both backends require a license; OSS supports only `noop`.
 
 ## Deployment topologies
 
@@ -94,14 +93,14 @@ Verification is the hot path. Admin operations aren't. Size for verify throughpu
 
 ## Observability
 
-Both editions emit structured JSON logs to stderr (set `log.format` to `text` for plain text). The
-commercial edition also exports Prometheus metrics on a dedicated port and OpenTelemetry traces via
-OTLP. See [monitoring](../operate/monitoring/index.md) for setup, configuration, and the available
-metrics and spans.
+Both editions emit structured JSON logs to stderr (set `log.format` to `text` for plain text). Both
+also export Prometheus metrics on a dedicated port and OpenTelemetry traces via OTLP over gRPC. See
+[monitoring](../operate/monitoring/index.md) for setup, configuration, and the available metrics and
+spans.
 
 ## Ports
 
-| Port | Purpose                                                                                      | Edition         |
-| ---- | -------------------------------------------------------------------------------------------- | --------------- |
-| 4420 | HTTP API and health checks (`serve.http.port`)                                               | OSS, commercial |
-| 4422 | Health checks; Prometheus `/metrics` scrape endpoint, commercial only (`serve.metrics.port`) | OSS, commercial |
+| Port | Purpose                                                                     | Edition         |
+| ---- | --------------------------------------------------------------------------- | --------------- |
+| 4420 | HTTP API and health checks (`serve.http.port`)                              | OSS, commercial |
+| 4422 | Health checks; Prometheus `/metrics` scrape endpoint (`serve.metrics.port`) | OSS, commercial |

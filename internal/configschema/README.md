@@ -72,8 +72,6 @@ in the OSS Edition.
 - `cache.redis`: Redis-backed caching
 - Advanced memory cache configuration
 - PostgreSQL/MySQL/CockroachDB support (in driver implementation)
-- `tracing`: OpenTelemetry tracing and OTLP exporter
-- `serve.metrics`: Prometheus metrics HTTP server
 - `rate_limit`: Rate limit enforcement
 - `multitenancy`: Per-tenant configuration and routing
 

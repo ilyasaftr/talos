@@ -113,6 +113,10 @@ func HTTPHandlerFromDependencies(ctx context.Context, deps *ServerDependencies, 
 		handler = httpserver.RequestLoggingMiddleware(deps.Provider, deps.Log)(handler)
 	}
 
+	// Count and time each request by route template. Sits inside otelhttp so the
+	// metrics wrapper sees every request, including ones rejected by inner middleware.
+	handler = deps.Factory.Metrics().HTTP.Middleware(handler)
+
 	if !opts.SkipOTEL {
 		// Start a server span for each HTTP request. Must be the outermost
 		// wrapper so every inner middleware (request logging, RequestIDMiddleware)
