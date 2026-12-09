@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/ory/talos/internal/dbutil"
 	"github.com/ory/talos/internal/persistence/migrations"
 )
 
@@ -125,6 +126,8 @@ func TestDriverReportsQueryLatencyPerOperation(t *testing.T) {
 	if dsn == "" {
 		t.Skip("TEST_POSTGRES_DSN not set")
 	}
+	// The Makefile's DSN carries pool_mode, which the server and lib/pq reject as an unknown parameter.
+	dsn = dbutil.StripPoolParams(dsn)
 	migratePostgres(t, dsn)
 
 	driver, err := NewDriver(dsn)
