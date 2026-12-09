@@ -920,7 +920,7 @@
           "type": "string"
         }
       },
-      "additionalProperties": {}
+      "additionalProperties": true
     },
     "BatchCreateImportedApiKeysErrorCode": {
       "type": "string",
