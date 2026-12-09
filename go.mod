@@ -455,3 +455,7 @@ tool (
 	google.golang.org/protobuf/cmd/protoc-gen-go
 	mvdan.cc/gofumpt
 )
+
+// The bundled Ory and golangci analyzers use Compile/Match from the v0.2 API;
+// v1.1 removed glob.Glob, breaking depguard, protogetter, and wrapcheck.
+replace github.com/gobwas/glob => github.com/gobwas/glob v0.2.3

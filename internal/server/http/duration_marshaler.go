@@ -10,7 +10,6 @@ import (
 	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/encoding/protojson"
 
 	"github.com/ory/talos/internal/duration"
 )
@@ -30,15 +29,9 @@ type DurationAwareJSONPb struct {
 // NewDurationAwareJSONPb creates a new marshaler with extended duration support.
 func NewDurationAwareJSONPb() *DurationAwareJSONPb {
 	return &DurationAwareJSONPb{
-		JSONPb: runtime.JSONPb{
-			MarshalOptions: protojson.MarshalOptions{
-				UseProtoNames:   true,
-				EmitUnpopulated: true,
-			},
-			UnmarshalOptions: protojson.UnmarshalOptions{
-				DiscardUnknown: true,
-			},
-		},
+		UseProtoNames:   true,
+		EmitUnpopulated: true,
+		DiscardUnknown:  true,
 	}
 }
 

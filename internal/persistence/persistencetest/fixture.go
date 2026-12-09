@@ -431,14 +431,14 @@ func isLogicallyZero(rv reflect.Value) bool {
 	if rv.Kind() == reflect.Slice || rv.Kind() == reflect.Map {
 		// For json.RawMessage, also reject "null" / whitespace-only as logically empty.
 		if rv.Type().Name() == "RawMessage" || rv.Type().String() == "json.RawMessage" {
-			b, _ := rv.Interface().(json.RawMessage)
+			b, _ := reflect.TypeAssert[json.RawMessage](rv)
 			return isJSONZero(b)
 		}
 		return rv.Len() == 0
 	}
 	// IsZero probe (e.g., time.Time{}.IsZero()).
 	if rv.CanInterface() {
-		if z, ok := rv.Interface().(zeroProbe); ok {
+		if z, ok := reflect.TypeAssert[zeroProbe](rv); ok {
 			return z.IsZero()
 		}
 	}
