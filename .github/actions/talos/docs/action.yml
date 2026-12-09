@@ -6,7 +6,7 @@ inputs:
     default: "go.mod"
   node-version:
     description: Node.js version
-    default: "24"
+    default: "26"
   cache-version:
     description: Cache version; bump to invalidate all caches
     default: "v6"
@@ -14,7 +14,7 @@ runs:
   using: composite
   steps:
     - name: Setup Go
-      uses: actions/setup-go@v6
+      uses: actions/setup-go@v7
       with:
         go-version-file: ${{ inputs.go-version-file }}
         check-latest: true
@@ -25,7 +25,7 @@ runs:
 
     - name: Cache generated code
       id: cache-generated
-      uses: actions/cache@v5
+      uses: actions/cache@v6
       with:
         path: |
           docs/api/
@@ -39,7 +39,7 @@ runs:
 
     - name: Cache tools
       id: cache-tools
-      uses: actions/cache@v5
+      uses: actions/cache@v6
       with:
         path: .bin/
         key:
@@ -47,7 +47,7 @@ runs:
           hashFiles('Makefile') }}
 
     - name: Setup Node.js
-      uses: actions/setup-node@v6
+      uses: actions/setup-node@v7
       with:
         node-version: ${{ inputs.node-version }}
         cache: "npm"

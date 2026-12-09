@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [dev, main, master]
+    branches: [dev, main, master, klawu]
     tags:
       - 'v*'
   pull_request:
@@ -10,25 +10,25 @@ on:
 jobs:
   lint-and-test-oss:
     name: Lint and test (OSS)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/talos/lint-and-test-oss
 
   docker-compose-oss:
     name: Docker Compose (OSS)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/talos/docker-compose-oss
 
   demo:
     name: Demo verification
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [lint-and-test-oss]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/talos/demo
 
   # Documentation is intentionally not built in the OSS mirror. The public tree is
@@ -40,7 +40,7 @@ jobs:
 
   release:
     name: Generate release
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [lint-and-test-oss, docker-compose-oss, demo]
     if: ${{ github.ref_type == 'tag' }}
     steps:

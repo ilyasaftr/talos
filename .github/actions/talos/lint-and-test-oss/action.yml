@@ -40,7 +40,7 @@ runs:
       run: make coverage
 
     - name: Upload OSS coverage to Codecov
-      uses: codecov/codecov-action@v5
+      uses: codecov/codecov-action@v7
       with:
         files: ./coverage.out
         flags: oss
