@@ -367,12 +367,11 @@
     },
     "cache": {
       "type": "object",
-      "description": "Cache configuration. Infrastructure (type, memory, redis) is immutable and requires server restart to change. cache.ttl is hot-reloadable and tenant-configurable. Requires Enterprise license.",
-      "x-license-required": true,
+      "description": "Cache configuration. Infrastructure (type, memory, redis) is immutable and requires server restart to change. cache.ttl is hot-reloadable and tenant-configurable.",
       "properties": {
         "type": {
           "type": "string",
-          "description": "Cache implementation type. Immutable: requires server restart to change. Only noop is available in OSS. memory and redis require Enterprise license.",
+          "description": "Cache implementation type. Immutable: requires server restart to change. noop, memory, and redis are available in OSS.",
           "enum": ["memory", "redis", "noop"],
           "default": "noop",
           "x-immutable": true
@@ -414,8 +413,7 @@
         },
         "redis": {
           "type": "object",
-          "description": "Redis cache configuration. Immutable: requires server restart to change. Requires Enterprise license.",
-          "x-license-required": true,
+          "description": "Redis cache configuration. Immutable: requires server restart to change.",
           "x-immutable": true,
           "properties": {
             "addrs": {
@@ -528,8 +526,7 @@
     },
     "rate_limit": {
       "type": "object",
-      "description": "Rate limit enforcement for API keys with a RateLimitPolicy. Commercial-only. Keys without a policy are never rate limited.",
-      "x-license-required": true,
+      "description": "Rate limit enforcement for API keys with a RateLimitPolicy, enforced on Verify by the memory or redis backend. Keys without a policy are never rate limited.",
       "properties": {
         "enabled": {
           "type": "boolean",

@@ -17,6 +17,10 @@ GET http://localhost:4422/metrics
 The metrics server listens on the metrics port (default `4422`), separate from the main HTTP port
 (default `4420`). It also serves `/health/alive` and `/health/ready`.
 
+Keep the metrics port off public interfaces. The klawu Docker Compose stack publishes it only on
+`127.0.0.1` and the docker0 gateway `172.17.0.1`. Containers reach it via `host.docker.internal`,
+and other host addresses refuse the connection.
+
 ## HTTP metrics
 
 | Metric                          | Type      | Labels                       | Description           |
@@ -64,7 +68,12 @@ label values, so client-supplied IDs cannot inflate cardinality.
 Metrics labelled by `type` use the credential kind (for example `talos`, `imported`, `jwt`,
 `macaroon`). Labels never carry key IDs, actor IDs, or tenant IDs.
 
-## Database pool metrics
+## Database metrics
+
+`talos_db_query_duration_seconds` is a histogram of query latency with one label, `operation`. That
+label is the sqlc query name, such as `GetIssuedAPIKey`, or `other` for statements sqlc did not
+generate. Raw SQL, arguments, and IDs never become labels. The histogram covers PostgreSQL only.
+SQLite is not instrumented.
 
 The database pool exports `database/sql` statistics under the `talos_db_` prefix:
 `talos_db_max_open_connections`, `talos_db_open_connections`, `talos_db_in_use_connections`,

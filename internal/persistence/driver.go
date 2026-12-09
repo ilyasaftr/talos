@@ -4,6 +4,7 @@ package persistence
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/ory/talos/internal/persistence/persistmodel"
 	db "github.com/ory/talos/internal/persistence/sqlc/generated"
@@ -143,6 +144,18 @@ type Persister interface {
 
 	// DriverName returns the database driver name (e.g., "sqlite3", "postgres", "mysql", "cockroach").
 	DriverName() string
+}
+
+// QueryObserver receives the duration of each database query. operation is a
+// low-cardinality name (the sqlc query name), never raw SQL or arguments.
+type QueryObserver interface {
+	ObserveQuery(operation string, duration time.Duration)
+}
+
+// QueryObservable is implemented by drivers that report per-query latency to a
+// QueryObserver. Drivers without support simply do not implement it.
+type QueryObservable interface {
+	SetQueryObserver(observer QueryObserver)
 }
 
 // reviewed - @aeneasr - 2026-03-26

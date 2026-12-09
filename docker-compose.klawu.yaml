@@ -89,9 +89,14 @@ services:
     # the host is a local-development convenience only. In-cluster callers never use these
     # — they reach the service through the `talos` alias below. To run more than two
     # locally, delete this ports block; nothing inside the network depends on it.
+    #
+    # Metrics (4422) are never published on a public interface. They bind to loopback for
+    # on-host tooling, and to the docker0 gateway (172.17.0.1) so Prometheus containers can
+    # scrape via host.docker.internal (host-gateway). Other host addresses refuse the connection.
     ports:
       - "4420-4421:4420"
-      - "4422-4423:4422"
+      - "127.0.0.1:4422-4423:4422"
+      - "172.17.0.1:4422-4423:4422"
     volumes:
       - ./deployments/docker/config/config.klawu.local.yaml:/etc/talos/config.yaml:ro
     healthcheck:

@@ -54,6 +54,14 @@ func Options(_ context.Context, _ config.ProviderInterface, _ *slog.Logger, _ he
 			if err := reg.Register(metrics.NewDBStatsCollector(driver.DB(), nil, "talos")); err != nil {
 				log.Warn("Database metrics not registered", slog.String("error", err.Error()))
 			}
+			queries := metrics.NewDBQueryMetrics()
+			if err := queries.Register(reg); err != nil {
+				log.Warn("Database query metrics not registered", slog.String("error", err.Error()))
+				return
+			}
+			if observable, ok := driver.(persistence.QueryObservable); ok {
+				observable.SetQueryObserver(queries)
+			}
 		},
 		HTTPMiddleware: func() func(http.Handler) http.Handler {
 			return func(next http.Handler) http.Handler { return next }

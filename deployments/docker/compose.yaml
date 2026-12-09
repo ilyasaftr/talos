@@ -70,6 +70,10 @@ services:
       - '--web.console.templates=/usr/share/prometheus/consoles'
     ports:
       - "9092:9090"
+    # Resolves host.docker.internal on Linux, so the talos target reaches the host's
+    # metrics port (bound to the docker0 gateway; see docker-compose.klawu.yaml).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus

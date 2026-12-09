@@ -79,6 +79,10 @@ Note the DNS round-robin is per-lookup, so a long-lived client that pools connec
 replica. It spreads new clients and survives one instance dying; it is not a substitute for a real
 load balancer in production.
 
+Metrics (4422) bind only to `127.0.0.1` and the docker0 gateway `172.17.0.1`, so Prometheus
+containers reach them via `host.docker.internal` while the public interfaces refuse the connection.
+Keep that binding when editing the ports block.
+
 ## Rebase vs upstream
 
 1. Fetch upstream tag/commit you want to pin.
@@ -96,5 +100,7 @@ example list endpoints) still belong in your gateway or application.
 
 - `/metrics` is served on the metrics port (`serve.metrics`, default 4422) alongside `/health/*`.
   Route labels are templates, never raw paths or IDs. Keep it that way when adding metrics.
+- `talos_db_query_duration_seconds{operation}` is the per-query latency histogram. `operation` is
+  the sqlc query name (or `other`), never raw SQL or arguments. It is recorded for PostgreSQL only.
 - Tracing is off by default. `tracing.enabled: true` requires `tracing.exporter: otlp` and
   `tracing.endpoint` (OTLP/gRPC, plaintext). Invalid tracing config fails startup.

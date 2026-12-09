@@ -17,6 +17,7 @@ import (
 
 	"github.com/ory/x/otelx"
 
+	"github.com/ory/talos/internal/persistence"
 	"github.com/ory/talos/internal/persistence/persistmodel"
 	db "github.com/ory/talos/internal/persistence/sqlc/generated"
 	dbpg "github.com/ory/talos/internal/persistence/sqlc/generatedpg"
@@ -37,8 +38,9 @@ const MaxBatchKeys = 5000
 
 // Driver wraps sqlc postgres queries and returns the lingua-franca db.* types.
 type Driver struct {
-	conn *sqlx.DB
-	q    *dbpg.Queries
+	conn   *sqlx.DB
+	q      *dbpg.Queries
+	tracer *queryTracer
 }
 
 // NewDriver creates a new PostgreSQL driver.
@@ -46,7 +48,8 @@ func NewDriver(dsn string) (*Driver, error) {
 	if dsn == "" {
 		return nil, errors.Errorf("DSN is required")
 	}
-	conn, err := OpenDB(dsn)
+	tracer := &queryTracer{}
+	conn, err := OpenDB(dsn, tracer)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +58,13 @@ func NewDriver(dsn string) (*Driver, error) {
 			_ = conn.Close()
 		}
 	}()
-	return &Driver{conn: conn, q: dbpg.New(conn.DB)}, nil
+	return &Driver{conn: conn, q: dbpg.New(conn.DB), tracer: tracer}, nil
+}
+
+// SetQueryObserver reports the duration of every query to observer, labelled by
+// sqlc query name. It may be called while queries are running.
+func (d *Driver) SetQueryObserver(observer persistence.QueryObserver) {
+	d.tracer.setObserver(observer)
 }
 
 func (d *Driver) withTx(ctx context.Context, fn func(*dbpg.Queries) error) error {

@@ -30,28 +30,27 @@ listener with management endpoints. See
 
 ## Editions
 
-Talos ships in two editions. The OSS edition is single-tenant, supports only SQLite, and treats
-rate-limit policies as metadata. The commercial edition adds multi-tenancy, enforced rate limits,
-observability, and Postgres, MySQL, and CockroachDB backends.
+Talos ships in two editions. The OSS edition of this fork is single-tenant. It includes the SQLite
+and PostgreSQL backends, the `noop`, `memory`, and `redis` caches, enforced rate limits on Verify,
+Prometheus metrics, and OpenTelemetry tracing. The commercial edition adds multi-tenancy, the MySQL
+and CockroachDB backends, the edge proxy, and Helm charts.
 
-| Capability                                       | OSS                                                    | Commercial                             |
-| ------------------------------------------------ | ------------------------------------------------------ | -------------------------------------- |
-| All admin and self-service endpoints             | yes                                                    | yes                                    |
-| Single-process `serve`                           | yes                                                    | yes                                    |
-| Split deployment (`serve admin`, `serve public`) | yes                                                    | yes                                    |
-| Edge proxy (`talos proxy`)                       | no                                                     | yes                                    |
-| Helm charts                                      | no                                                     | yes                                    |
-| Cache backends                                   | `noop` only                                            | `memory`, `redis`                      |
-| Multi-tenancy (network ID derived from hostname) | no                                                     | yes                                    |
-| Rate limit enforcement                           | no (policies are stored and reported as metadata only) | yes                                    |
-| Prometheus `/metrics` endpoint on port 4422      | yes                                                    | yes                                    |
-| OpenTelemetry tracing (OTLP gRPC)                | yes                                                    | yes                                    |
-| Database backends                                | SQLite                                                 | SQLite, PostgreSQL, MySQL, CockroachDB |
+| Capability                                       | OSS                               | Commercial                             |
+| ------------------------------------------------ | --------------------------------- | -------------------------------------- |
+| All admin and self-service endpoints             | yes                               | yes                                    |
+| Single-process `serve`                           | yes                               | yes                                    |
+| Split deployment (`serve admin`, `serve public`) | yes                               | yes                                    |
+| Edge proxy (`talos proxy`)                       | no                                | yes                                    |
+| Helm charts                                      | no                                | yes                                    |
+| Cache backends                                   | `noop`, `memory`, `redis`         | `noop`, `memory`, `redis`              |
+| Multi-tenancy (network ID derived from hostname) | no                                | yes                                    |
+| Rate limit enforcement on Verify                 | yes (`memory` or `redis` backend) | yes                                    |
+| Prometheus `/metrics` endpoint on port 4422      | yes                               | yes                                    |
+| OpenTelemetry tracing (OTLP gRPC)                | yes                               | yes                                    |
+| Database backends                                | SQLite, PostgreSQL                | SQLite, PostgreSQL, MySQL, CockroachDB |
 
-The configuration schema marks commercial-only blocks (`cache`, `rate_limit`, `multitenancy`, and
-the Redis sub-block) with `x-license-required`. OSS builds parse these blocks but never activate
-them: no tenant routing is created, and rate-limit policies stay metadata. Setting `cache.type` to
-`memory` or `redis` fails because both backends require a license; OSS supports only `noop`.
+The configuration schema marks multi-tenancy with `x-license-required`. OSS builds parse that block
+but never activate it: no tenant routing is created.
 
 ## Deployment topologies
 

@@ -68,11 +68,7 @@ in the OSS Edition.
 ### Enterprise Features (License Required)
 
 - `env`: Environment specification (development, staging, production)
-- `cache`: Advanced caching with Redis support
-- `cache.redis`: Redis-backed caching
-- Advanced memory cache configuration
-- PostgreSQL/MySQL/CockroachDB support (in driver implementation)
-- `rate_limit`: Rate limit enforcement
+- MySQL/CockroachDB support (in driver implementation)
 - `multitenancy`: Per-tenant configuration and routing
 
 ## Usage

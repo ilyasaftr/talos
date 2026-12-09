@@ -44,12 +44,19 @@ func TestUnifiedSchemaHasLicenseMarkers(t *testing.T) {
 	properties, ok := schema["properties"].(map[string]any)
 	require.True(t, ok, "Schema should have properties")
 
-	// Check cache has license marker
+	// Check multitenancy has license marker; cache is available in OSS
+	multitenancy, hasMultitenancy := properties["multitenancy"]
+	require.True(t, hasMultitenancy, "Schema should have 'multitenancy' property")
+	multitenancyObj, ok := multitenancy.(map[string]any)
+	require.True(t, ok, "Multitenancy should be an object")
+	assert.Equal(t, true, multitenancyObj["x-license-required"], "Multitenancy should be marked as license-required")
+
 	cache, hasCache := properties["cache"]
 	require.True(t, hasCache, "Schema should have 'cache' property")
 	cacheObj, ok := cache.(map[string]any)
 	require.True(t, ok, "Cache should be an object")
-	assert.Equal(t, true, cacheObj["x-license-required"], "Cache should be marked as license-required")
+	_, hasCacheMarker := cacheObj["x-license-required"]
+	assert.False(t, hasCacheMarker, "Cache is available in OSS and must not be license-required")
 }
 
 func TestUnifiedSchemaContainsAllFeatures(t *testing.T) {
@@ -85,9 +92,9 @@ func TestOSSFeaturesNotMarkedAsLicenseRequired(t *testing.T) {
 	properties, ok := schema["properties"].(map[string]any)
 	require.True(t, ok, "Schema should have properties")
 
-	// OSS features should not have x-license-required marker. tracing and
-	// serve.metrics ship in this fork, so they belong here too.
-	ossFeatures := []string{"serve", "db", "log", "credentials", "secrets", "tracing"}
+	// OSS features should not have x-license-required marker. tracing, cache, and
+	// rate_limit ship in this fork, so they belong here too.
+	ossFeatures := []string{"serve", "db", "log", "credentials", "secrets", "tracing", "cache", "rate_limit"}
 	for _, feature := range ossFeatures {
 		prop, exists := properties[feature]
 		require.True(t, exists, "Schema should contain OSS feature: %s", feature)
@@ -111,7 +118,7 @@ func TestOSSFeaturesNotMarkedAsLicenseRequired(t *testing.T) {
 
 	// Commercial-only features must carry the license marker so that documentation
 	// and tooling treat them as Enterprise-only.
-	commercialFeatures := []string{"cache", "multitenancy", "rate_limit"}
+	commercialFeatures := []string{"multitenancy"}
 	for _, feature := range commercialFeatures {
 		prop, exists := properties[feature]
 		require.True(t, exists, "Schema should contain commercial feature: %s", feature)
