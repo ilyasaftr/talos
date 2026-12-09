@@ -13,7 +13,7 @@ replace github.com/ory/x => ./oryx
 
 require (
 	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20261204210525-474a40234d2e.2
-	buf.build/go/protovalidate v1.4.1
+	buf.build/go/protovalidate v1.2.0 // align CEL import path with Buf v1.70.0
 	github.com/XSAM/otelsql v0.44.0
 	github.com/bradleyjkemp/cupaloy/v2 v2.8.0
 	github.com/btcsuite/btcd/btcutil v1.2.0
@@ -69,7 +69,6 @@ require (
 	buf.build/go/protoyaml v0.7.0 // indirect
 	buf.build/go/spdx v0.2.0 // indirect
 	buf.build/go/standard v0.1.1-0.20260325175353-2b287e071df5 // indirect
-	cel.dev/cel-go v0.33.4 // indirect
 	cel.dev/expr v0.26.0 // indirect
 	code.dny.dev/ssrf v0.3.0 // indirect
 	codeberg.org/chavacava/garif v0.2.0 // indirect

@@ -66,14 +66,12 @@ type ApiKeysClient interface {
 	//
 	// ```http
 	// POST /v2alpha1/admin/issuedApiKeys
-	//
-	//	{
-	//	  "name": "production-service",
-	//	  "actor_id": "user_123",
-	//	  "scopes": ["read", "write"],
-	//	  "ttl": "8760h"
-	//	}
-	//
+	// {
+	//   "name": "production-service",
+	//   "actor_id": "user_123",
+	//   "scopes": ["read", "write"],
+	//   "ttl": "8760h"
+	// }
 	// ```
 	AdminIssueApiKey(ctx context.Context, in *IssueApiKeyRequest, opts ...grpc.CallOption) (*IssueApiKeyResponse, error)
 	// Get Issued API Key
@@ -108,14 +106,12 @@ type ApiKeysClient interface {
 	//
 	// ```http
 	// PATCH /v2alpha1/admin/issuedApiKeys/01HQZX9VYQKJB8XQZQXQZQXQXQ?update_mask=scopes
-	//
-	//	{
-	//	  "issued_api_key": {
-	//	    "key_id": "01HQZX9VYQKJB8XQZQXQZQXQXQ",
-	//	    "scopes": ["read"]
-	//	  }
-	//	}
-	//
+	// {
+	//   "issued_api_key": {
+	//     "key_id": "01HQZX9VYQKJB8XQZQXQZQXQXQ",
+	//     "scopes": ["read"]
+	//   }
+	// }
 	// ```
 	AdminUpdateIssuedApiKey(ctx context.Context, in *UpdateIssuedApiKeyRequest, opts ...grpc.CallOption) (*IssuedApiKey, error)
 	// Rotate Issued API Key
@@ -125,18 +121,16 @@ type ApiKeysClient interface {
 	// recommended way to update scopes, metadata, or rotate credentials.
 	//
 	// For zero-downtime rotation, use this workflow instead:
-	//  1. IssueApiKey with new credentials
-	//  2. Deploy new secret to all services
-	//  3. Verify new secret works everywhere
-	//  4. AdminRevokeIssuedApiKey to remove the old key
+	//   1. IssueApiKey with new credentials
+	//   2. Deploy new secret to all services
+	//   3. Verify new secret works everywhere
+	//   4. AdminRevokeIssuedApiKey to remove the old key
 	//
 	// ```http
 	// POST /v2alpha1/admin/issuedApiKeys/01HQZX9VYQKJB8XQZQXQZQXQXQ:rotate
-	//
-	//	{
-	//	  "scopes": ["read"]
-	//	}
-	//
+	// {
+	//   "scopes": ["read"]
+	// }
 	// ```
 	AdminRotateIssuedApiKey(ctx context.Context, in *RotateIssuedApiKeyRequest, opts ...grpc.CallOption) (*RotateIssuedApiKeyResponse, error)
 	// Revoke Issued API Key
@@ -147,11 +141,9 @@ type ApiKeysClient interface {
 	//
 	// ```http
 	// POST /v2alpha1/admin/issuedApiKeys/01HQZX9VYQKJB8XQZQXQZQXQXQ:revoke
-	//
-	//	{
-	//	  "reason": "REVOCATION_REASON_KEY_COMPROMISE"
-	//	}
-	//
+	// {
+	//   "reason": "REVOCATION_REASON_KEY_COMPROMISE"
+	// }
 	// ```
 	AdminRevokeIssuedApiKey(ctx context.Context, in *RevokeIssuedApiKeyRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	// Import API Key
@@ -163,13 +155,11 @@ type ApiKeysClient interface {
 	//
 	// ```http
 	// POST /v2alpha1/admin/importedApiKeys
-	//
-	//	{
-	//	  "raw_key": "imported-key-EXAMPLE-not-a-real-secret",
-	//	  "name": "Example imported key",
-	//	  "actor_id": "user_123"
-	//	}
-	//
+	// {
+	//   "raw_key": "imported-key-EXAMPLE-not-a-real-secret",
+	//   "name": "Example imported key",
+	//   "actor_id": "user_123"
+	// }
 	// ```
 	AdminImportApiKey(ctx context.Context, in *ImportApiKeyRequest, opts ...grpc.CallOption) (*ImportedApiKey, error)
 	// Batch Import API Keys
@@ -180,14 +170,12 @@ type ApiKeysClient interface {
 	//
 	// ```http
 	// POST /v2alpha1/admin/importedApiKeys:batchCreate
-	//
-	//	{
-	//	  "requests": [
-	//	    {"raw_key": "sk_live_abc", "name": "Stripe key", "actor_id": "user_1"},
-	//	    {"raw_key": "ghp_xyz", "name": "GitHub PAT", "actor_id": "user_2"}
-	//	  ]
-	//	}
-	//
+	// {
+	//   "requests": [
+	//     {"raw_key": "sk_live_abc", "name": "Stripe key", "actor_id": "user_1"},
+	//     {"raw_key": "ghp_xyz", "name": "GitHub PAT", "actor_id": "user_2"}
+	//   ]
+	// }
 	// ```
 	AdminBatchCreateImportedApiKeys(ctx context.Context, in *BatchCreateImportedApiKeysRequest, opts ...grpc.CallOption) (*BatchCreateImportedApiKeysResponse, error)
 	// Update Imported API Key
@@ -200,14 +188,12 @@ type ApiKeysClient interface {
 	//
 	// ```http
 	// PATCH /v2alpha1/admin/importedApiKeys/{key_id}?update_mask=name
-	//
-	//	{
-	//	  "imported_api_key": {
-	//	    "key_id": "{key_id}",
-	//	    "name": "New name"
-	//	  }
-	//	}
-	//
+	// {
+	//   "imported_api_key": {
+	//     "key_id": "{key_id}",
+	//     "name": "New name"
+	//   }
+	// }
 	// ```
 	AdminUpdateImportedApiKey(ctx context.Context, in *UpdateImportedApiKeyRequest, opts ...grpc.CallOption) (*ImportedApiKey, error)
 	// Get Imported API Key
@@ -245,11 +231,9 @@ type ApiKeysClient interface {
 	//
 	// ```http
 	// POST /v2alpha1/admin/importedApiKeys/9a3f051b2c7e8d4f1a6b9c0e5f2d8a3b:revoke
-	//
-	//	{
-	//	  "reason": "REVOCATION_REASON_KEY_COMPROMISE"
-	//	}
-	//
+	// {
+	//   "reason": "REVOCATION_REASON_KEY_COMPROMISE"
+	// }
 	// ```
 	AdminRevokeImportedApiKey(ctx context.Context, in *RevokeImportedApiKeyRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	// Revoke API Key (self-service)
@@ -268,12 +252,10 @@ type ApiKeysClient interface {
 	//
 	// ```http
 	// POST /v2alpha1/apiKeys:selfRevoke
-	//
-	//	{
-	//	  "credential": "sk_live_abc123...",
-	//	  "reason": "REVOCATION_REASON_KEY_COMPROMISE"
-	//	}
-	//
+	// {
+	//   "credential": "sk_live_abc123...",
+	//   "reason": "REVOCATION_REASON_KEY_COMPROMISE"
+	// }
 	// ```
 	RevokeApiKey(ctx context.Context, in *SelfRevokeApiKeyRequest, opts ...grpc.CallOption) (*SelfRevokeApiKeyResponse, error)
 	// Derive Token
@@ -284,12 +266,10 @@ type ApiKeysClient interface {
 	//
 	// ```http
 	// POST /v2alpha1/admin/apiKeys:derive
-	//
-	//	{
-	//	  "credential": "eyJhbGciOiJFZERTQSI...",
-	//	  "ttl": "1h"
-	//	}
-	//
+	// {
+	//   "credential": "eyJhbGciOiJFZERTQSI...",
+	//   "ttl": "1h"
+	// }
 	// ```
 	AdminDeriveToken(ctx context.Context, in *DeriveTokenRequest, opts ...grpc.CallOption) (*DeriveTokenResponse, error)
 	// Get JWKS
@@ -317,11 +297,9 @@ type ApiKeysClient interface {
 	//
 	// ```http
 	// POST /v2alpha1/admin/apiKeys:verify
-	//
-	//	{
-	//	  "credential": "sk_live_abc123..."
-	//	}
-	//
+	// {
+	//   "credential": "sk_live_abc123..."
+	// }
 	// ```
 	AdminVerifyApiKey(ctx context.Context, in *VerifyApiKeyRequest, opts ...grpc.CallOption) (*VerifyApiKeyResponse, error)
 	// Batch Verify API Keys
@@ -339,14 +317,12 @@ type ApiKeysClient interface {
 	//
 	// ```http
 	// POST /v2alpha1/admin/apiKeys:batchVerify
-	//
-	//	{
-	//	  "requests": [
-	//	    {"credential": "sk_live_abc123..."},
-	//	    {"credential": "eyJhbGciOiJFZERTQSI..."}
-	//	  ]
-	//	}
-	//
+	// {
+	//   "requests": [
+	//     {"credential": "sk_live_abc123..."},
+	//     {"credential": "eyJhbGciOiJFZERTQSI..."}
+	//   ]
+	// }
 	// ```
 	AdminBatchVerifyApiKeys(ctx context.Context, in *BatchVerifyApiKeysRequest, opts ...grpc.CallOption) (*BatchVerifyApiKeysResponse, error)
 }
@@ -564,14 +540,12 @@ type ApiKeysServer interface {
 	//
 	// ```http
 	// POST /v2alpha1/admin/issuedApiKeys
-	//
-	//	{
-	//	  "name": "production-service",
-	//	  "actor_id": "user_123",
-	//	  "scopes": ["read", "write"],
-	//	  "ttl": "8760h"
-	//	}
-	//
+	// {
+	//   "name": "production-service",
+	//   "actor_id": "user_123",
+	//   "scopes": ["read", "write"],
+	//   "ttl": "8760h"
+	// }
 	// ```
 	AdminIssueApiKey(context.Context, *IssueApiKeyRequest) (*IssueApiKeyResponse, error)
 	// Get Issued API Key
@@ -606,14 +580,12 @@ type ApiKeysServer interface {
 	//
 	// ```http
 	// PATCH /v2alpha1/admin/issuedApiKeys/01HQZX9VYQKJB8XQZQXQZQXQXQ?update_mask=scopes
-	//
-	//	{
-	//	  "issued_api_key": {
-	//	    "key_id": "01HQZX9VYQKJB8XQZQXQZQXQXQ",
-	//	    "scopes": ["read"]
-	//	  }
-	//	}
-	//
+	// {
+	//   "issued_api_key": {
+	//     "key_id": "01HQZX9VYQKJB8XQZQXQZQXQXQ",
+	//     "scopes": ["read"]
+	//   }
+	// }
 	// ```
 	AdminUpdateIssuedApiKey(context.Context, *UpdateIssuedApiKeyRequest) (*IssuedApiKey, error)
 	// Rotate Issued API Key
@@ -623,18 +595,16 @@ type ApiKeysServer interface {
 	// recommended way to update scopes, metadata, or rotate credentials.
 	//
 	// For zero-downtime rotation, use this workflow instead:
-	//  1. IssueApiKey with new credentials
-	//  2. Deploy new secret to all services
-	//  3. Verify new secret works everywhere
-	//  4. AdminRevokeIssuedApiKey to remove the old key
+	//   1. IssueApiKey with new credentials
+	//   2. Deploy new secret to all services
+	//   3. Verify new secret works everywhere
+	//   4. AdminRevokeIssuedApiKey to remove the old key
 	//
 	// ```http
 	// POST /v2alpha1/admin/issuedApiKeys/01HQZX9VYQKJB8XQZQXQZQXQXQ:rotate
-	//
-	//	{
-	//	  "scopes": ["read"]
-	//	}
-	//
+	// {
+	//   "scopes": ["read"]
+	// }
 	// ```
 	AdminRotateIssuedApiKey(context.Context, *RotateIssuedApiKeyRequest) (*RotateIssuedApiKeyResponse, error)
 	// Revoke Issued API Key
@@ -645,11 +615,9 @@ type ApiKeysServer interface {
 	//
 	// ```http
 	// POST /v2alpha1/admin/issuedApiKeys/01HQZX9VYQKJB8XQZQXQZQXQXQ:revoke
-	//
-	//	{
-	//	  "reason": "REVOCATION_REASON_KEY_COMPROMISE"
-	//	}
-	//
+	// {
+	//   "reason": "REVOCATION_REASON_KEY_COMPROMISE"
+	// }
 	// ```
 	AdminRevokeIssuedApiKey(context.Context, *RevokeIssuedApiKeyRequest) (*emptypb.Empty, error)
 	// Import API Key
@@ -661,13 +629,11 @@ type ApiKeysServer interface {
 	//
 	// ```http
 	// POST /v2alpha1/admin/importedApiKeys
-	//
-	//	{
-	//	  "raw_key": "imported-key-EXAMPLE-not-a-real-secret",
-	//	  "name": "Example imported key",
-	//	  "actor_id": "user_123"
-	//	}
-	//
+	// {
+	//   "raw_key": "imported-key-EXAMPLE-not-a-real-secret",
+	//   "name": "Example imported key",
+	//   "actor_id": "user_123"
+	// }
 	// ```
 	AdminImportApiKey(context.Context, *ImportApiKeyRequest) (*ImportedApiKey, error)
 	// Batch Import API Keys
@@ -678,14 +644,12 @@ type ApiKeysServer interface {
 	//
 	// ```http
 	// POST /v2alpha1/admin/importedApiKeys:batchCreate
-	//
-	//	{
-	//	  "requests": [
-	//	    {"raw_key": "sk_live_abc", "name": "Stripe key", "actor_id": "user_1"},
-	//	    {"raw_key": "ghp_xyz", "name": "GitHub PAT", "actor_id": "user_2"}
-	//	  ]
-	//	}
-	//
+	// {
+	//   "requests": [
+	//     {"raw_key": "sk_live_abc", "name": "Stripe key", "actor_id": "user_1"},
+	//     {"raw_key": "ghp_xyz", "name": "GitHub PAT", "actor_id": "user_2"}
+	//   ]
+	// }
 	// ```
 	AdminBatchCreateImportedApiKeys(context.Context, *BatchCreateImportedApiKeysRequest) (*BatchCreateImportedApiKeysResponse, error)
 	// Update Imported API Key
@@ -698,14 +662,12 @@ type ApiKeysServer interface {
 	//
 	// ```http
 	// PATCH /v2alpha1/admin/importedApiKeys/{key_id}?update_mask=name
-	//
-	//	{
-	//	  "imported_api_key": {
-	//	    "key_id": "{key_id}",
-	//	    "name": "New name"
-	//	  }
-	//	}
-	//
+	// {
+	//   "imported_api_key": {
+	//     "key_id": "{key_id}",
+	//     "name": "New name"
+	//   }
+	// }
 	// ```
 	AdminUpdateImportedApiKey(context.Context, *UpdateImportedApiKeyRequest) (*ImportedApiKey, error)
 	// Get Imported API Key
@@ -743,11 +705,9 @@ type ApiKeysServer interface {
 	//
 	// ```http
 	// POST /v2alpha1/admin/importedApiKeys/9a3f051b2c7e8d4f1a6b9c0e5f2d8a3b:revoke
-	//
-	//	{
-	//	  "reason": "REVOCATION_REASON_KEY_COMPROMISE"
-	//	}
-	//
+	// {
+	//   "reason": "REVOCATION_REASON_KEY_COMPROMISE"
+	// }
 	// ```
 	AdminRevokeImportedApiKey(context.Context, *RevokeImportedApiKeyRequest) (*emptypb.Empty, error)
 	// Revoke API Key (self-service)
@@ -766,12 +726,10 @@ type ApiKeysServer interface {
 	//
 	// ```http
 	// POST /v2alpha1/apiKeys:selfRevoke
-	//
-	//	{
-	//	  "credential": "sk_live_abc123...",
-	//	  "reason": "REVOCATION_REASON_KEY_COMPROMISE"
-	//	}
-	//
+	// {
+	//   "credential": "sk_live_abc123...",
+	//   "reason": "REVOCATION_REASON_KEY_COMPROMISE"
+	// }
 	// ```
 	RevokeApiKey(context.Context, *SelfRevokeApiKeyRequest) (*SelfRevokeApiKeyResponse, error)
 	// Derive Token
@@ -782,12 +740,10 @@ type ApiKeysServer interface {
 	//
 	// ```http
 	// POST /v2alpha1/admin/apiKeys:derive
-	//
-	//	{
-	//	  "credential": "eyJhbGciOiJFZERTQSI...",
-	//	  "ttl": "1h"
-	//	}
-	//
+	// {
+	//   "credential": "eyJhbGciOiJFZERTQSI...",
+	//   "ttl": "1h"
+	// }
 	// ```
 	AdminDeriveToken(context.Context, *DeriveTokenRequest) (*DeriveTokenResponse, error)
 	// Get JWKS
@@ -815,11 +771,9 @@ type ApiKeysServer interface {
 	//
 	// ```http
 	// POST /v2alpha1/admin/apiKeys:verify
-	//
-	//	{
-	//	  "credential": "sk_live_abc123..."
-	//	}
-	//
+	// {
+	//   "credential": "sk_live_abc123..."
+	// }
 	// ```
 	AdminVerifyApiKey(context.Context, *VerifyApiKeyRequest) (*VerifyApiKeyResponse, error)
 	// Batch Verify API Keys
@@ -837,14 +791,12 @@ type ApiKeysServer interface {
 	//
 	// ```http
 	// POST /v2alpha1/admin/apiKeys:batchVerify
-	//
-	//	{
-	//	  "requests": [
-	//	    {"credential": "sk_live_abc123..."},
-	//	    {"credential": "eyJhbGciOiJFZERTQSI..."}
-	//	  ]
-	//	}
-	//
+	// {
+	//   "requests": [
+	//     {"credential": "sk_live_abc123..."},
+	//     {"credential": "eyJhbGciOiJFZERTQSI..."}
+	//   ]
+	// }
 	// ```
 	AdminBatchVerifyApiKeys(context.Context, *BatchVerifyApiKeysRequest) (*BatchVerifyApiKeysResponse, error)
 }
