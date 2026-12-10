@@ -13,15 +13,16 @@ name: klawu-talos
 
 services:
   talos-postgres:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     container_name: klawu-talos-postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: talos
+      PGDATA: /var/lib/postgresql/18/docker
       POSTGRES_USER: talos
       POSTGRES_PASSWORD: talos
     volumes:
-      - klawu-talos-postgres-data:/var/lib/postgresql/data
+      - klawu-talos-postgres-data-pg18:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U talos -d talos"]
       interval: 5s
@@ -118,3 +119,5 @@ networks:
 
 volumes:
   klawu-talos-postgres-data:
+  klawu-talos-postgres-data-pg18:
+    name: klawu-talos-postgres-data-pg18
