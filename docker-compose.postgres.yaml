@@ -20,7 +20,7 @@ services:
     environment:
       POSTGRES_DB: talos
       POSTGRES_USER: talos
-      POSTGRES_PASSWORD: talos
+      POSTGRES_PASSWORD: ${TALOS_DB_PASSWORD:?TALOS_DB_PASSWORD required in .env}
     volumes:
       - talos-postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -53,7 +53,7 @@ services:
       dockerfile: deployments/docker/Dockerfile.oss.init
     container_name: talos-migrate
     environment:
-      DB_DSN: postgres://talos:talos@talos-postgres:5432/talos?sslmode=disable
+      DB_DSN: postgres://talos:${TALOS_DB_PASSWORD:?TALOS_DB_PASSWORD required in .env}@talos-postgres:5432/talos?sslmode=disable
     depends_on:
       talos-postgres:
         condition: service_healthy
@@ -70,7 +70,7 @@ services:
       talos-migrate:
         condition: service_completed_successfully
     environment:
-      DB_DSN: postgres://talos:talos@talos-postgres:5432/talos?sslmode=disable
+      DB_DSN: postgres://talos:${TALOS_DB_PASSWORD:?TALOS_DB_PASSWORD required in .env}@talos-postgres:5432/talos?sslmode=disable
       HTTP_ADDR: "0.0.0.0:4420"
       METRICS_ADDR: "0.0.0.0:4422"
       LOG_LEVEL: info
