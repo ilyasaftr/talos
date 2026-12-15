@@ -24,7 +24,7 @@ services:
 
   # Redis cache
   redis:
-    image: redis:7-alpine
+    image: redis:8.12.2-alpine
     container_name: ory-talos-redis
     command: redis-server --appendonly yes --requirepass redis123
     ports:
@@ -61,13 +61,11 @@ services:
 
   # Prometheus for metrics
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.17.0
     container_name: ory-talos-prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
-      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
-      - '--web.console.templates=/usr/share/prometheus/consoles'
     ports:
       - "9092:9090"
     # Resolves host.docker.internal on Linux, so the talos target reaches the host's

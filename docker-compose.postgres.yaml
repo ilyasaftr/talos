@@ -35,7 +35,7 @@ services:
   # Enable with: docker compose -f docker-compose.postgres.yaml --profile redis up -d
   redis:
     profiles: ["redis"]
-    image: redis:7-alpine
+    image: redis:8.12.2-alpine
     container_name: talos-redis
     ports:
       - "6379:6379"
