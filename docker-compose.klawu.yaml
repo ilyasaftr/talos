@@ -95,7 +95,7 @@ services:
     # on-host tooling, and to the docker0 gateway (172.17.0.1) so Prometheus containers can
     # scrape via host.docker.internal (host-gateway). Other host addresses refuse the connection.
     ports:
-      - "4420-4421:4420"
+      - "127.0.0.1:4420-4421:4420"
       - "127.0.0.1:4422-4423:4422"
       - "172.17.0.1:4422-4423:4422"
     volumes:
