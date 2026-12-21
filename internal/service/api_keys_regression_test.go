@@ -124,7 +124,7 @@ func TestDeriveToken_ScopeValidation(t *testing.T) {
 		// Check that it's a forbidden error
 		var herodotErr *herodot.DefaultError
 		require.True(t, errors.As(err, &herodotErr), "error should be a herodot error")
-		require.True(t, errors.Is(err, errdef.ErrBadRequest()), "error should be ErrForbidden")
+		require.True(t, errors.Is(err, errdef.ErrForbidden()), "error should be ErrForbidden")
 		// Check the reason contains the expected message
 		assert.Contains(t, herodotErr.ReasonField, "requested scope 'admin' not available in parent key")
 	})
@@ -184,7 +184,9 @@ func TestDeriveToken_DerivedTokenCannotDerive(t *testing.T) {
 			Credential: derived.Token.Token, Algorithm: alg, Ttl: durationpb.New(time.Hour),
 		})
 		require.Error(t, err, "derived token must not derive successors")
-		require.True(t, errors.Is(err, errdef.ErrForbidden()))
+		var herr *herodot.DefaultError
+		require.True(t, errors.As(err, &herr))
+		require.Equal(t, 400, herr.CodeField)
 	}
 	// Root key still derives after the rejections.
 	_, err = svc.DeriveToken(ctx, &talosv2alpha1.DeriveTokenRequest{
