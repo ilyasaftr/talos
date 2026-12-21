@@ -3,6 +3,7 @@ package token
 import (
 	"context"
 	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/base64"
@@ -11,37 +12,35 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lestrrat-go/jwx/v3/jwa"
-	"github.com/lestrrat-go/jwx/v3/jwk"
+	"github.com/go-jose/go-jose/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// verifyJWTWithSigner is a test helper that builds a key set from the signer's public key
-// and verifies a JWT token using the standalone verifyJWTWithKeySet function.
-func verifyJWTWithSigner(t *testing.T, ctx context.Context, signer *JWTSigner, tokenString string) (*Claims, error) {
-	t.Helper()
-	pub, err := signer.PublicKey()
-	require.NoError(t, err)
-	k, err := jwk.Import(pub)
-	require.NoError(t, err)
-	require.NoError(t, k.Set(jwk.KeyIDKey, signer.KeyID()))
-	switch signer.algorithm {
-	case JWTAlgorithmEdDSA:
-		require.NoError(t, k.Set(jwk.AlgorithmKey, jwa.EdDSA()))
-	case JWTAlgorithmRS256:
-		require.NoError(t, k.Set(jwk.AlgorithmKey, jwa.RS256()))
+// keySetForSigners builds a verification key set from signers' public keys.
+func keySetForSigners(tb testing.TB, signers ...*JWTSigner) jose.JSONWebKeySet {
+	tb.Helper()
+	set := jose.JSONWebKeySet{}
+	for _, signer := range signers {
+		pub, err := signer.PublicKey()
+		require.NoError(tb, err)
+		set.Keys = append(set.Keys, jose.JSONWebKey{
+			Key: pub, KeyID: signer.KeyID(), Algorithm: JWTAlgorithmMLDSA44, Use: "sig",
+		})
 	}
-	keySet := jwk.NewSet()
-	require.NoError(t, keySet.AddKey(k))
-	return verifyJWTWithKeySet(ctx, tokenString, keySet, 0)
+	return set
 }
 
-func generateEd25519Key(t *testing.T) ed25519.PrivateKey {
+// verifyJWTWithSigner verifies a JWT using the signer's public key.
+func verifyJWTWithSigner(t *testing.T, ctx context.Context, signer *JWTSigner, tokenString string) (*Claims, error) {
 	t.Helper()
-	_, priv, err := ed25519.GenerateKey(rand.Reader)
-	require.NoError(t, err)
+	return verifyJWTWithKeySet(ctx, tokenString, keySetForSigners(t, signer), 0)
+}
 
+func generateMLDSA44Key(t *testing.T) *mldsa.PrivateKey {
+	t.Helper()
+	priv, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	require.NoError(t, err)
 	return priv
 }
 
@@ -49,14 +48,13 @@ func generateRSAKey(t *testing.T) *rsa.PrivateKey {
 	t.Helper()
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
-
 	return priv
 }
 
-func TestNewJWTSigner_EdDSA(t *testing.T) {
+func TestNewJWTSigner_MLDSA44(t *testing.T) {
 	t.Parallel()
 
-	priv := generateEd25519Key(t)
+	priv := generateMLDSA44Key(t)
 	kid := "test-key-1"
 
 	signer, err := NewJWTSigner(priv, kid)
@@ -66,17 +64,23 @@ func TestNewJWTSigner_EdDSA(t *testing.T) {
 	assert.Equal(t, kid, signer.KeyID())
 }
 
-func TestNewJWTSigner_RS256(t *testing.T) {
+func TestNewJWTSigner_RejectsClassicalKeys(t *testing.T) {
 	t.Parallel()
 
-	priv := generateRSAKey(t)
-	kid := "test-key-2"
-
-	signer, err := NewJWTSigner(priv, kid)
+	_, edPriv, err := ed25519.GenerateKey(rand.Reader)
 	require.NoError(t, err)
-	assert.NotNil(t, signer)
-	assert.Equal(t, AlgorithmJWT, signer.Algorithm())
-	assert.Equal(t, kid, signer.KeyID())
+	_, err = NewJWTSigner(edPriv, "test-key-ed")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "ML-DSA-44")
+
+	_, err = NewJWTSigner(generateRSAKey(t), "test-key-rsa")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "ML-DSA-44")
+
+	priv65, err := mldsa.GenerateKey(mldsa.MLDSA65())
+	require.NoError(t, err)
+	_, err = NewJWTSigner(priv65, "test-key-65")
+	require.Error(t, err)
 }
 
 func TestNewJWTSigner_InvalidKeyType(t *testing.T) {
@@ -115,10 +119,10 @@ func TestNewJWTSigner_InvalidKeyType(t *testing.T) {
 	}
 }
 
-func TestJWTSigner_SignAndVerify_EdDSA(t *testing.T) {
+func TestJWTSigner_SignAndVerify_MLDSA44(t *testing.T) {
 	t.Parallel()
 
-	priv := generateEd25519Key(t)
+	priv := generateMLDSA44Key(t)
 	kid := "test-key-1"
 
 	signer, err := NewJWTSigner(priv, kid)
@@ -157,10 +161,10 @@ func TestJWTSigner_SignAndVerify_EdDSA(t *testing.T) {
 	assert.Equal(t, claims.metadata, verifiedClaims.metadata)
 }
 
-func TestJWTSigner_SignAndVerify_RS256(t *testing.T) {
+func TestJWTSigner_SignAndVerify_DerivedClaims(t *testing.T) {
 	t.Parallel()
 
-	priv := generateRSAKey(t)
+	priv := generateMLDSA44Key(t)
 	kid := "test-key-2"
 
 	signer, err := NewJWTSigner(priv, kid)
@@ -199,7 +203,7 @@ func TestJWTSigner_SignAndVerify_RS256(t *testing.T) {
 func TestJWTSigner_VerifyInvalidToken(t *testing.T) {
 	t.Parallel()
 
-	priv := generateEd25519Key(t)
+	priv := generateMLDSA44Key(t)
 	signer, err := NewJWTSigner(priv, "test-kid")
 	require.NoError(t, err)
 
@@ -241,7 +245,7 @@ func TestJWTSigner_VerifyInvalidToken(t *testing.T) {
 func TestJWTSigner_VerifyExpiredToken(t *testing.T) {
 	t.Parallel()
 
-	priv := generateEd25519Key(t)
+	priv := generateMLDSA44Key(t)
 	signer, err := NewJWTSigner(priv, "test-kid")
 	require.NoError(t, err)
 
@@ -264,7 +268,7 @@ func TestJWTSigner_VerifyExpiredToken(t *testing.T) {
 	// Verification should fail due to expiration
 	_, err = verifyJWTWithSigner(t, ctx, signer, token)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "\"exp\" not satisfied")
+	assert.Contains(t, err.Error(), "token expired")
 }
 
 // Key rotation correctness is tested via TestVerifyJWT_MultipleKeys (multiple keys in key set)
@@ -273,7 +277,7 @@ func TestJWTSigner_VerifyExpiredToken(t *testing.T) {
 func TestJWTSigner_VerifyNotYetValidToken(t *testing.T) {
 	t.Parallel()
 
-	priv := generateEd25519Key(t)
+	priv := generateMLDSA44Key(t)
 	signer, err := NewJWTSigner(priv, "test-kid")
 	require.NoError(t, err)
 
@@ -296,32 +300,22 @@ func TestJWTSigner_VerifyNotYetValidToken(t *testing.T) {
 	// Verification should fail due to NotBefore
 	_, err = verifyJWTWithSigner(t, ctx, signer, token)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "\"nbf\" not satisfied")
+	assert.Contains(t, err.Error(), "token not yet valid")
 }
 
 func TestVerifyJWTWithKeySet_MultiKey(t *testing.T) {
 	t.Parallel()
 
 	// Create two different signers
-	priv1 := generateEd25519Key(t)
+	priv1 := generateMLDSA44Key(t)
 	signer1, err := NewJWTSigner(priv1, "key-1")
 	require.NoError(t, err)
 
-	priv2 := generateEd25519Key(t)
+	priv2 := generateMLDSA44Key(t)
 	signer2, err := NewJWTSigner(priv2, "key-2")
 	require.NoError(t, err)
 
-	// Build a jwk.Set from both signers' public keys
-	keySet := jwk.NewSet()
-	for _, s := range []*JWTSigner{signer1, signer2} {
-		pub, err := s.PublicKey()
-		require.NoError(t, err)
-		k, err := jwk.Import(pub)
-		require.NoError(t, err)
-		require.NoError(t, k.Set(jwk.KeyIDKey, s.KeyID()))
-		require.NoError(t, k.Set(jwk.AlgorithmKey, jwa.EdDSA()))
-		require.NoError(t, keySet.AddKey(k))
-	}
+	keySet := keySetForSigners(t, signer1, signer2)
 
 	ctx := t.Context()
 
@@ -369,18 +363,11 @@ func TestVerifyJWTWithKeySet_ClockSkew(t *testing.T) {
 
 	ctx := t.Context()
 
-	priv := generateEd25519Key(t)
+	priv := generateMLDSA44Key(t)
 	signer, err := NewJWTSigner(priv, "skew-key")
 	require.NoError(t, err)
 
-	pub, err := signer.PublicKey()
-	require.NoError(t, err)
-	k, err := jwk.Import(pub)
-	require.NoError(t, err)
-	require.NoError(t, k.Set(jwk.KeyIDKey, signer.KeyID()))
-	require.NoError(t, k.Set(jwk.AlgorithmKey, jwa.EdDSA()))
-	keySet := jwk.NewSet()
-	require.NoError(t, keySet.AddKey(k))
+	keySet := keySetForSigners(t, signer)
 
 	const skew = 5 * time.Minute
 
@@ -474,7 +461,7 @@ func TestVerifyJWTWithKeySet_UnknownKey(t *testing.T) {
 	t.Parallel()
 
 	// Create a signer
-	priv := generateEd25519Key(t)
+	priv := generateMLDSA44Key(t)
 	signer, err := NewJWTSigner(priv, "unknown-key")
 	require.NoError(t, err)
 
@@ -491,16 +478,16 @@ func TestVerifyJWTWithKeySet_UnknownKey(t *testing.T) {
 	require.NoError(t, err)
 
 	// Verify with an empty key set - should fail
-	emptyKeySet := jwk.NewSet()
+	emptyKeySet := jose.JSONWebKeySet{}
 	_, err = verifyJWTWithKeySet(ctx, token, emptyKeySet, 0)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "find key")
+	assert.Contains(t, err.Error(), "no signing key")
 }
 
 func TestJWTSigner_PublicKey(t *testing.T) {
 	t.Parallel()
 
-	priv := generateEd25519Key(t)
+	priv := generateMLDSA44Key(t)
 	signer, err := NewJWTSigner(priv, "test-kid")
 	require.NoError(t, err)
 
@@ -508,15 +495,14 @@ func TestJWTSigner_PublicKey(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotNil(t, pubKey)
 
-	// Verify it's an Ed25519 public key
-	_, ok := pubKey.(ed25519.PublicKey)
-	assert.True(t, ok, "Public key should be Ed25519PublicKey")
+	_, ok := pubKey.(*mldsa.PublicKey)
+	assert.True(t, ok, "Public key should be *mldsa.PublicKey")
 }
 
 func TestJWTSigner_SessionToken(t *testing.T) {
 	t.Parallel()
 
-	priv := generateEd25519Key(t)
+	priv := generateMLDSA44Key(t)
 	signer, err := NewJWTSigner(priv, "test-kid")
 	require.NoError(t, err)
 
@@ -553,8 +539,8 @@ func TestJWTVerify_ValidatesIssuer(t *testing.T) {
 
 	ctx := t.Context()
 
-	// Create signer with EdDSA
-	privateKey := generateEd25519Key(t)
+	// Create ML-DSA-44 signer
+	privateKey := generateMLDSA44Key(t)
 	signer, err := NewJWTSigner(privateKey, "test-key-id")
 	require.NoError(t, err)
 
@@ -571,14 +557,7 @@ func TestJWTVerify_ValidatesIssuer(t *testing.T) {
 	require.NoError(t, err)
 
 	// Build key set for standalone verification
-	pub, err := signer.PublicKey()
-	require.NoError(t, err)
-	k, err := jwk.Import(pub)
-	require.NoError(t, err)
-	require.NoError(t, k.Set(jwk.KeyIDKey, signer.KeyID()))
-	require.NoError(t, k.Set(jwk.AlgorithmKey, jwa.EdDSA()))
-	keySet := jwk.NewSet()
-	require.NoError(t, keySet.AddKey(k))
+	keySet := keySetForSigners(t, signer)
 
 	// Verify with correct expected issuer - should succeed
 	verifiedClaims, err := VerifyJWTWithKeySetAndIssuer(ctx, tokenString, keySet, []string{"https://trusted.issuer.com"}, 0)
@@ -608,19 +587,12 @@ func TestJWTVerify_RejectsTokenWithoutIssuer(t *testing.T) {
 	ctx := t.Context()
 
 	// Create signer
-	privateKey := generateEd25519Key(t)
+	privateKey := generateMLDSA44Key(t)
 	signer, err := NewJWTSigner(privateKey, "test-key-id")
 	require.NoError(t, err)
 
 	// Build key set for standalone verification
-	pub, err := signer.PublicKey()
-	require.NoError(t, err)
-	k, err := jwk.Import(pub)
-	require.NoError(t, err)
-	require.NoError(t, k.Set(jwk.KeyIDKey, signer.KeyID()))
-	require.NoError(t, k.Set(jwk.AlgorithmKey, jwa.EdDSA()))
-	keySet := jwk.NewSet()
-	require.NoError(t, keySet.AddKey(k))
+	keySet := keySetForSigners(t, signer)
 
 	// Create claims WITHOUT issuer
 	claims := NewClaims()
@@ -643,7 +615,7 @@ func TestJWTVerify_RejectsTokenWithoutIssuer(t *testing.T) {
 func TestJWTSigner_AdversarialInputs(t *testing.T) {
 	t.Parallel()
 
-	priv := generateEd25519Key(t)
+	priv := generateMLDSA44Key(t)
 	signer, err := NewJWTSigner(priv, "test-kid")
 	require.NoError(t, err)
 
@@ -686,7 +658,7 @@ func TestJWTSigner_AdversarialInputs(t *testing.T) {
 
 		// Garbage content
 		{name: "valid base64url header garbage payload", token: parts[0] + ".AAAA.AAAA"},
-		// Note: JWX library tolerates standard base64 padding in payload (strips padding before decoding).
+		// Note: go-jose tolerates standard base64 padding in payload.
 		// This is acceptable behavior since the signature still covers the original unpadded payload.
 
 		// Tampered signatures
@@ -720,11 +692,11 @@ func TestJWTSigner_CrossKeyVerification(t *testing.T) {
 	ctx := t.Context()
 
 	// Sign with key A, verify with key B — must fail.
-	privA := generateEd25519Key(t)
+	privA := generateMLDSA44Key(t)
 	signerA, err := NewJWTSigner(privA, "key-a")
 	require.NoError(t, err)
 
-	privB := generateEd25519Key(t)
+	privB := generateMLDSA44Key(t)
 	signerB, err := NewJWTSigner(privB, "key-b")
 	require.NoError(t, err)
 
@@ -776,20 +748,12 @@ func TestJWTSigner_EmitsKIDInHeader(t *testing.T) {
 		wantAlg string
 	}{
 		{
-			name: "EdDSA",
+			name: "ML-DSA-44",
 			newKey: func(t *testing.T) any {
 				t.Helper()
-				return generateEd25519Key(t)
+				return generateMLDSA44Key(t)
 			},
-			wantAlg: string(JWTAlgorithmEdDSA),
-		},
-		{
-			name: "RS256",
-			newKey: func(t *testing.T) any {
-				t.Helper()
-				return generateRSAKey(t)
-			},
-			wantAlg: string(JWTAlgorithmRS256),
+			wantAlg: JWTAlgorithmMLDSA44,
 		},
 	}
 
@@ -839,7 +803,7 @@ func TestVerifyJWTWithKeySet_RetiredKeyNotInSet(t *testing.T) {
 	ctx := t.Context()
 
 	// old key signs a token
-	privOld := generateEd25519Key(t)
+	privOld := generateMLDSA44Key(t)
 	signerOld, err := NewJWTSigner(privOld, "key-old")
 	require.NoError(t, err)
 
@@ -856,22 +820,44 @@ func TestVerifyJWTWithKeySet_RetiredKeyNotInSet(t *testing.T) {
 	require.NoError(t, err)
 
 	// Build key set with only the new key (old key has been retired)
-	privNew := generateEd25519Key(t)
+	privNew := generateMLDSA44Key(t)
 	signerNew, err := NewJWTSigner(privNew, "key-new")
 	require.NoError(t, err)
 
-	pubNew, err := signerNew.PublicKey()
-	require.NoError(t, err)
-	k, err := jwk.Import(pubNew)
-	require.NoError(t, err)
-	require.NoError(t, k.Set(jwk.KeyIDKey, signerNew.KeyID()))
-	require.NoError(t, k.Set(jwk.AlgorithmKey, jwa.EdDSA()))
-
-	newOnlySet := jwk.NewSet()
-	require.NoError(t, newOnlySet.AddKey(k))
+	newOnlySet := keySetForSigners(t, signerNew)
 
 	_, err = verifyJWTWithKeySet(ctx, tokenOld, newOnlySet, 0)
 	require.Error(t, err, "token signed by retired key must not verify against new-only key set")
+}
+
+func TestVerifyJWT_RejectsClassicalAlgHeader(t *testing.T) {
+	t.Parallel()
+
+	priv := generateMLDSA44Key(t)
+	signer, err := NewJWTSigner(priv, "test-kid")
+	require.NoError(t, err)
+	ctx := t.Context()
+	claims := &Claims{
+		tokenID: "tok_alg", subject: "user", issuer: "talos-service",
+		issuedAt: time.Now(), expiresAt: time.Now().Add(time.Hour), notBefore: time.Now(),
+	}
+	token, err := signer.Sign(ctx, claims)
+	require.NoError(t, err)
+	parts := strings.Split(token, ".")
+	require.Len(t, parts, 3)
+	// Header must advertise ML-DSA-44.
+	headerJSON, err := base64.RawURLEncoding.DecodeString(parts[0])
+	require.NoError(t, err)
+	assert.Contains(t, string(headerJSON), `"alg":"ML-DSA-44"`)
+
+	for _, alg := range []string{"EdDSA", "RS256", "HS256", "ML-DSA-65", "none"} {
+		forgedHeader := base64.RawURLEncoding.EncodeToString(
+			[]byte(`{"alg":"` + alg + `","kid":"test-kid","typ":"JWT"}`),
+		)
+		forged := forgedHeader + "." + parts[1] + "." + parts[2]
+		_, err := verifyJWTWithSigner(t, ctx, signer, forged)
+		require.Error(t, err, alg)
+	}
 }
 
 // reviewed - @aeneasr - 2026-03-25

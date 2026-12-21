@@ -108,9 +108,11 @@ func ParseQueryParams(keys [][32]byte, q url.Values) ([]Option, error) {
 	return opts, nil
 }
 
-// ParsePageToken parses a page token from the given raw string using the provided keys.
-// If decryption fails with all provided keys (including when no keys are given), it
-// falls back to using the fallbackEncryptionKey and returns an error if that also fails.
+// ParsePageToken parses a page token from the given raw string using the
+// provided keys. There is no fallback key: the previous well-known
+// zero-key fallback (removed in the PQ Phase 1 pass) let anyone forge a
+// page token, so a token that opens under none of the configured keys
+// is invalid, and no keys means no valid token.
 func ParsePageToken(keys [][32]byte, raw string) (t PageToken, err error) {
 	for i := range keys {
 		err = errors.WithStack(t.decrypt(keys[i], raw))
@@ -120,7 +122,5 @@ func ParsePageToken(keys [][32]byte, raw string) (t PageToken, err error) {
 		// either we successfully decrypted the token, or we got an error that is not ErrInvalidPaginationToken, in both cases we should return immediately
 		return t, err
 	}
-	// as a last resort, try the fallback key
-	err = t.decrypt(fallbackEncryptionKey, raw)
-	return t, errors.WithStack(err)
+	return t, errors.WithStack(ErrInvalidPaginationToken())
 }

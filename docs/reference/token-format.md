@@ -84,12 +84,12 @@ network ID in the hash input makes the same raw key resolve to a different hash 
 Derived tokens produced as JWTs follow the standard JWT format:
 
 ```text
-eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signature
+eyJhbGciOiJNTC1EU0EtNDQiLCJ0eXAiOiJKV1QifQ.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signature
 ```
 
 The `sub` claim holds the parent key's ID. Other claims include `act` (actor ID), `scp` (scopes),
-and `exp` (expiration). The signing algorithm follows the JWK key type: Ed25519 keys produce EdDSA
-signatures, RSA keys produce RS256. The `alg` header on the issued JWT reflects this choice.
+and `exp` (expiration). Derived JWTs are signed with ML-DSA-44 only; the `alg` header is always
+`ML-DSA-44`, and verification rejects every other algorithm.
 
 #### Signing key selection (`kid` hint)
 

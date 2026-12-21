@@ -2,8 +2,7 @@ package verifier_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
+	"crypto/mldsa"
 	"fmt"
 	"sync"
 	"testing"
@@ -240,7 +239,7 @@ func BenchmarkKeyGeneration(b *testing.B) {
 func BenchmarkTokenGeneration(b *testing.B) {
 	// TODO is this really needed?
 	// Setup JWT signer
-	_, privKey, err := ed25519.GenerateKey(rand.Reader)
+	privKey, err := mldsa.GenerateKey(mldsa.MLDSA44())
 	require.NoError(b, err)
 
 	kid := crypto.GenerateKeyID()

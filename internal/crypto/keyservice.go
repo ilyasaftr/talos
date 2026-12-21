@@ -2,12 +2,14 @@ package crypto
 
 import (
 	"context"
+	"crypto/mldsa"
+	"encoding/json"
 	"time"
 
 	"github.com/cockroachdb/errors"
 	"github.com/dgraph-io/ristretto/v2"
+	"github.com/go-jose/go-jose/v4"
 	"github.com/hashicorp/go-retryablehttp"
-	"github.com/lestrrat-go/jwx/v3/jwk"
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/ory/talos/internal/errdef"
@@ -38,22 +40,6 @@ func (noopKeyServiceMetrics) SetKeysLoaded(float64)         {}
 
 // NoopKeyServiceMetrics returns a no-op metrics implementation for tests.
 func NoopKeyServiceMetrics() KeyServiceMetrics { return noopKeyServiceMetrics{} }
-
-// Investigation: fetcher dedup with x/jwksx.FetcherNext
-//
-// The fetch+cache logic in KeyService overlaps significantly with
-// x/jwksx.FetcherNext (x/jwksx/fetcher_v2.go). Both use lestrrat-go/jwx/v3,
-// ristretto caching with SHA-256 keys, and x/fetcher for URL fetching.
-//
-// Key differences that prevent direct reuse today:
-//   - KeyService fetches URLs sequentially; FetcherNext uses errgroup (parallel).
-//   - KeyService always returns jwk.Set; FetcherNext returns jwk.Key or jwk.Set.
-//   - KeyService adds signing key selection (algorithm preference, "use":"sig")
-//     and RefreshKeys() for cache invalidation, which FetcherNext lacks.
-//
-// Recommended path: extract the common fetch+cache+parse loop into a shared
-// helper in x/jwksx, then have both KeyService and FetcherNext call it.
-// The signing key selection and refresh logic remain Talos-specific.
 
 // KeyService manages signing keys loaded from configuration URLs.
 // It supports loading keys from file://, https://, and base64:// URLs.
@@ -92,15 +78,22 @@ func NewKeyService(_ context.Context, provider talosconfig.ProviderInterface, ht
 }
 
 // LoadSigningKeys loads all signing keys from configured URLs.
-// Returns a jwk.Set containing all loaded keys.
+// Returns a JSONWebKeySet containing all loaded keys.
 // HTTP responses are cached by the fetcher's built-in ristretto cache keyed by sha256(url).
-func (ks *KeyService) LoadSigningKeys(ctx context.Context) (result jwk.Set, err error) {
+//
+// Every key must be an ML-DSA-44 AKP key (RFC 9964). Derived JWTs are
+// ML-DSA-44 only since the PQ Phase 1 pass, so a stale Ed25519/RSA (or
+// symmetric, or ML-DSA-65/87) key in the configured JWKS is a hard
+// error here rather than a silently unusable or classical signer:
+// rotate credentials.derived_tokens.jwt.signing_keys.urls to a fresh
+// ML-DSA-44 key (talos jwk generate ml-dsa-44) before deploying.
+func (ks *KeyService) LoadSigningKeys(ctx context.Context) (result jose.JSONWebKeySet, err error) {
 	ctx, span := tracing.Start(ctx, "keyservice.LoadSigningKeys")
 	start := time.Now()
 	defer func() {
 		duration := time.Since(start).Seconds()
-		if result != nil {
-			keyCount := result.Len()
+		if err == nil {
+			keyCount := len(result.Keys)
 			span.SetAttributes(
 				attribute.Int("key_count", keyCount),
 			)
@@ -114,45 +107,60 @@ func (ks *KeyService) LoadSigningKeys(ctx context.Context) (result jwk.Set, err 
 
 	keyURLs := ks.provider.Strings(ctx, talosconfig.KeyCredentialsDerivedTokensJWTSigningKeysURLs)
 	if len(keyURLs) == 0 {
-		return nil, errors.New("no signing key URLs configured (credentials.derived_tokens.jwt.signing_keys.urls)")
+		return jose.JSONWebKeySet{}, errors.New("no signing key URLs configured (credentials.derived_tokens.jwt.signing_keys.urls)")
 	}
 
-	keySet := jwk.NewSet()
-
+	var keySet jose.JSONWebKeySet
 	for i, keyURL := range keyURLs {
 		keyData, err := ks.fetcher.FetchContext(ctx, keyURL)
 		if err != nil {
 			// Reference the URL by index only: base64:// URLs embed the full private JWKS,
 			// and error messages flow into logs and trace span statuses.
-			return nil, errors.Wrapf(err, "fetch signing key from urls[%d]", i)
+			return jose.JSONWebKeySet{}, errors.Wrapf(err, "fetch signing key from urls[%d]", i)
 		}
 
-		fetchedSet, err := jwk.Parse(keyData.Bytes())
-		if err != nil {
-			return nil, errors.Wrapf(err, "parse signing key from urls[%d]", i)
+		var fetchedSet jose.JSONWebKeySet
+		if err := json.Unmarshal(keyData.Bytes(), &fetchedSet); err != nil {
+			return jose.JSONWebKeySet{}, errors.Wrapf(err, "parse signing key from urls[%d]", i)
 		}
-
-		for i := range fetchedSet.Len() {
-			key, ok := fetchedSet.Key(i)
-			if !ok {
-				return nil, errors.New("get key from fetched set")
+		for _, key := range fetchedSet.Keys {
+			if err := validateMLDSA44Key(key); err != nil {
+				return jose.JSONWebKeySet{}, errors.Wrapf(err, "signing key from urls[%d]", i)
 			}
-			if err := keySet.AddKey(key); err != nil {
-				return nil, errors.Wrap(err, "add key to set")
-			}
+			keySet.Keys = append(keySet.Keys, key)
 		}
 	}
 
-	if keySet.Len() == 0 {
-		return nil, errors.New("no valid signing keys loaded from configuration")
+	if len(keySet.Keys) == 0 {
+		return jose.JSONWebKeySet{}, errors.New("no valid signing keys loaded from configuration")
 	}
 
 	return keySet, nil
 }
 
+// validateMLDSA44Key rejects any key that is not ML-DSA-44.
+func validateMLDSA44Key(key jose.JSONWebKey) error {
+	if key.Algorithm != "" && key.Algorithm != string(jose.MLDSA44) {
+		return errors.Errorf("unsupported signing key algorithm %q (want ML-DSA-44); rotate the derived-token signing key", key.Algorithm)
+	}
+	switch k := key.Key.(type) {
+	case *mldsa.PublicKey:
+		if k == nil || k.Parameters() != mldsa.MLDSA44() {
+			return errors.New("signing key is not ML-DSA-44; rotate the derived-token signing key")
+		}
+	case *mldsa.PrivateKey:
+		if k == nil || k.PublicKey().Parameters() != mldsa.MLDSA44() {
+			return errors.New("signing key is not ML-DSA-44; rotate the derived-token signing key")
+		}
+	default:
+		return errors.Errorf("unsupported signing key type %T (want ML-DSA-44 AKP); rotate the derived-token signing key", key.Key)
+	}
+	return nil
+}
+
 // ListActiveSigningKeys returns all active signing keys for verification.
 // This is the main method used by verifiers to get public keys.
-func (ks *KeyService) ListActiveSigningKeys(ctx context.Context) (jwk.Set, error) {
+func (ks *KeyService) ListActiveSigningKeys(ctx context.Context) (jose.JSONWebKeySet, error) {
 	return ks.LoadSigningKeys(ctx)
 }
 
@@ -164,51 +172,38 @@ func (ks *KeyService) ListActiveSigningKeys(ctx context.Context) (jwk.Set, error
 //     whose JWK "kid" matches. If no such key exists, signing fails.
 //  2. Otherwise, return the first key marked with use="sig".
 //  3. Fallback to the first key in the set.
-func (ks *KeyService) GetActiveSigningKey(ctx context.Context) (_ jwk.Key, err error) {
+func (ks *KeyService) GetActiveSigningKey(ctx context.Context) (_ jose.JSONWebKey, err error) {
 	ctx, span := tracing.Start(ctx, "keyservice.GetActiveSigningKey")
 	defer otelx.End(span, &err)
 
 	keySet, err := ks.LoadSigningKeys(ctx)
 	if err != nil {
-		return nil, err
+		return jose.JSONWebKey{}, err
 	}
 
-	// If a signing key id hint is configured, select that exact key or fail.
 	if kidHint := ks.provider.String(ctx, talosconfig.KeyCredentialsDerivedTokensJWTSigningKeyID); kidHint != "" {
 		span.SetAttributes(attribute.String("signing_key_id_hint", kidHint))
-		key, ok := keySet.LookupKeyID(kidHint)
-		if !ok {
-			return nil, errdef.InternalError("signing key with id not found in configured JWKS").
+		keys := keySet.Key(kidHint)
+		if len(keys) == 0 {
+			return jose.JSONWebKey{}, errdef.InternalError("signing key with id not found in configured JWKS").
 				WithDetail("signing_key_id", kidHint)
 		}
 		span.SetAttributes(attribute.String("selected_kid", kidHint))
-		return key, nil
+		return keys[0], nil
 	}
 
-	// Find first key with "use": "sig" or return first key.
-	for i := range keySet.Len() {
-		key, ok := keySet.Key(i)
-		if !ok {
-			continue
-		}
-
-		// Prefer keys marked for signing.
-		if use, hasUse := key.KeyUsage(); hasUse && use == "sig" {
-			if kid, hasKID := key.KeyID(); hasKID {
-				span.SetAttributes(attribute.String("selected_kid", kid))
+	for _, key := range keySet.Keys {
+		if key.Use == "sig" {
+			if key.KeyID != "" {
+				span.SetAttributes(attribute.String("selected_kid", key.KeyID))
 			}
 			return key, nil
 		}
 	}
 
-	// Fallback: return first key.
-	key, ok := keySet.Key(0)
-	if !ok {
-		return nil, errors.New("get signing key from set")
+	key := keySet.Keys[0]
+	if key.KeyID != "" {
+		span.SetAttributes(attribute.String("selected_kid", key.KeyID))
 	}
-	if kid, hasKID := key.KeyID(); hasKID {
-		span.SetAttributes(attribute.String("selected_kid", kid))
-	}
-
 	return key, nil
 }

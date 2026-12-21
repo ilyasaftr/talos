@@ -76,10 +76,10 @@ or inject — rotating `secrets.hmac.current` rotates the pagination cursor key 
 ### JWT signing key (required for derived tokens)
 
 Derived JWTs are signed against the JWKS at `credentials.derived_tokens.jwt.signing_keys.urls`.
-Generate an Ed25519 signing key with the Talos CLI:
+Generate an ML-DSA-44 signing key with the Talos CLI:
 
 ```shell
-talos jwk generate eddsa --kid prod-signing-1 --jwks -o signing-key.jwks.json
+talos jwk generate ml-dsa-44 --kid prod-signing-1 --jwks -o signing-key.jwks.json
 ```
 
 Each entry in `signing_keys.urls` is a JWKS resource. Load the generated set with a `base64://`
@@ -92,7 +92,8 @@ echo "base64://$(base64 < signing-key.jwks.json | tr -d '\n')"
 
 Set the result as `credentials.derived_tokens.jwt.signing_keys.urls` and set
 `credentials.derived_tokens.jwt.signing_key_id` to the same `kid`, so rotation is a config swap
-instead of a JWKS-ordering side effect. RSA (`talos jwk generate rsa`) is supported for legacy
-interop.
+instead of a JWKS-ordering side effect. Derived JWTs are ML-DSA-44 only: classical Ed25519/RSA/ECDSA
+keys and symmetric keys in the JWKS are rejected at load, so rotate to a fresh ML-DSA-44 JWKS before
+deploying a build with this change.
 
 For zero-downtime rotation of any of the above, see [Secret management](secrets.md).

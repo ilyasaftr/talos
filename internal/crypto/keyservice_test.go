@@ -2,16 +2,15 @@ package crypto
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
+	"crypto/mldsa"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"testing"
 	"time"
 
+	"github.com/go-jose/go-jose/v4"
 	"github.com/gofrs/uuid"
-	"github.com/lestrrat-go/jwx/v3/jwk"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -45,9 +44,9 @@ func TestKeyService_LoadSigningKeys(t *testing.T) {
 
 	ctx := context.WithValue(t.Context(), contextx.NIDKey{}, uuid.Nil)
 
-	// Generate test Ed25519 key
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	priv, err := mldsa.GenerateKey(mldsa.MLDSA44())
 	require.NoError(t, err)
+	pub := priv.PublicKey()
 
 	jwksURL := testutil.TestSigningKeyJWKSURLWithKey(t, priv, "test-key-1")
 	ks := newTestKeyServiceWithURL(t, jwksURL)
@@ -55,19 +54,19 @@ func TestKeyService_LoadSigningKeys(t *testing.T) {
 	t.Run("LoadSigningKeys returns keys", func(t *testing.T) {
 		loaded, err := ks.LoadSigningKeys(ctx)
 		require.NoError(t, err)
-		assert.Equal(t, 1, loaded.Len())
+		assert.Len(t, loaded.Keys, 1)
 	})
 
 	t.Run("ListActiveSigningKeys returns keys", func(t *testing.T) {
 		loaded, err := ks.ListActiveSigningKeys(ctx)
 		require.NoError(t, err)
-		assert.Equal(t, 1, loaded.Len())
+		assert.Len(t, loaded.Keys, 1)
 	})
 
 	t.Run("GetActiveSigningKey returns first key", func(t *testing.T) {
 		activeKey, err := ks.GetActiveSigningKey(ctx)
 		require.NoError(t, err)
-		kid, _ := activeKey.KeyID()
+		kid := activeKey.KeyID
 		assert.Equal(t, "test-key-1", kid)
 	})
 
@@ -75,19 +74,9 @@ func TestKeyService_LoadSigningKeys(t *testing.T) {
 		activeKey, err := ks.GetActiveSigningKey(ctx)
 		require.NoError(t, err)
 
-		// Verify we can extract the public key
-		var rawKey any
-		err = jwk.Export(activeKey, &rawKey)
-		require.NoError(t, err)
-
-		// For Ed25519, rawKey should be ed25519.PrivateKey
-		privKey, ok := rawKey.(ed25519.PrivateKey)
-		require.True(t, ok, "expected ed25519.PrivateKey")
-
-		// Extract public key
-		pubKey := privKey.Public()
-		assert.NotNil(t, pubKey)
-		assert.Equal(t, pub, pubKey)
+		privKey, ok := activeKey.Key.(*mldsa.PrivateKey)
+		require.True(t, ok, "expected *mldsa.PrivateKey")
+		assert.True(t, pub.Equal(privKey.PublicKey()))
 	})
 }
 
@@ -96,32 +85,14 @@ func TestKeyServiceMultipleKeys(t *testing.T) {
 
 	ctx := context.WithValue(t.Context(), contextx.NIDKey{}, uuid.Nil)
 
-	// Create key set with multiple keys
-	keySet := jwk.NewSet()
-
-	// Add first key (no usage specified)
-	_, priv1, err := ed25519.GenerateKey(rand.Reader)
+	priv1, err := mldsa.GenerateKey(mldsa.MLDSA44())
 	require.NoError(t, err)
-	key1, err := jwk.Import(priv1)
+	priv2, err := mldsa.GenerateKey(mldsa.MLDSA44())
 	require.NoError(t, err)
-	err = key1.Set(jwk.KeyIDKey, "key-1")
-	require.NoError(t, err)
-	err = keySet.AddKey(key1)
-	require.NoError(t, err)
-
-	// Add second key (with "sig" usage)
-	_, priv2, err := ed25519.GenerateKey(rand.Reader)
-	require.NoError(t, err)
-	key2, err := jwk.Import(priv2)
-	require.NoError(t, err)
-	err = key2.Set(jwk.KeyIDKey, "key-2")
-	require.NoError(t, err)
-	err = key2.Set(jwk.KeyUsageKey, "sig")
-	require.NoError(t, err)
-	err = keySet.AddKey(key2)
-	require.NoError(t, err)
-
-	// Serialize to base64:// URL
+	keySet := jose.JSONWebKeySet{Keys: []jose.JSONWebKey{
+		{Key: priv1, KeyID: "key-1", Algorithm: string(jose.MLDSA44)},
+		{Key: priv2, KeyID: "key-2", Algorithm: string(jose.MLDSA44), Use: "sig"},
+	}}
 	data, err := json.Marshal(keySet)
 	require.NoError(t, err)
 	jwksURL := "base64://" + base64.StdEncoding.EncodeToString(data)
@@ -131,15 +102,13 @@ func TestKeyServiceMultipleKeys(t *testing.T) {
 	t.Run("GetActiveSigningKey prefers key with sig usage", func(t *testing.T) {
 		activeKey, err := ks.GetActiveSigningKey(ctx)
 		require.NoError(t, err)
-		// Should return key-2 because it has "use": "sig"
-		kid, _ := activeKey.KeyID()
-		assert.Equal(t, "key-2", kid)
+		assert.Equal(t, "key-2", activeKey.KeyID)
 	})
 
 	t.Run("ListActiveSigningKeys returns all keys", func(t *testing.T) {
 		loaded, err := ks.ListActiveSigningKeys(ctx)
 		require.NoError(t, err)
-		assert.Equal(t, 2, loaded.Len())
+		assert.Len(t, loaded.Keys, 2)
 	})
 }
 
@@ -168,7 +137,7 @@ func TestKeyService_GetActiveSigningKey_KIDHint(t *testing.T) {
 
 		active, err := ks.GetActiveSigningKey(ctx)
 		require.NoError(t, err)
-		kid, _ := active.KeyID()
+		kid := active.KeyID
 		assert.Equal(t, "key-1", kid, "kid hint must override use:sig preference")
 	})
 
@@ -202,7 +171,7 @@ func TestKeyService_GetActiveSigningKey_KIDHint(t *testing.T) {
 
 		active, err := ks.GetActiveSigningKey(ctx)
 		require.NoError(t, err)
-		kid, _ := active.KeyID()
+		kid := active.KeyID
 		assert.Equal(t, "key-2", kid)
 	})
 
@@ -217,7 +186,7 @@ func TestKeyService_GetActiveSigningKey_KIDHint(t *testing.T) {
 
 		active, err := ks.GetActiveSigningKey(ctx)
 		require.NoError(t, err)
-		kid, _ := active.KeyID()
+		kid := active.KeyID
 		assert.Equal(t, "key-1", kid)
 	})
 
@@ -233,7 +202,7 @@ func TestKeyService_GetActiveSigningKey_KIDHint(t *testing.T) {
 
 		active, err := ks.GetActiveSigningKey(ctx)
 		require.NoError(t, err)
-		kid, _ := active.KeyID()
+		kid := active.KeyID
 		assert.Equal(t, "key-2", kid, "empty kid hint should not override use:sig selection")
 	})
 }
@@ -285,7 +254,7 @@ func TestKeyService_ErrorsDoNotLeakKeyMaterial(t *testing.T) {
 	t.Run("parse failure does not leak decoded key material", func(t *testing.T) {
 		t.Parallel()
 
-		// Valid base64 but invalid JWKS so jwk.Parse fails after a successful fetch.
+		// Valid base64 but invalid JWKS so parsing fails after a successful fetch.
 		const secretJWKS = `{"keys":[{"kty":"oct","k":"SECRETKEYMATERIALAAAA"`
 		encoded := base64.StdEncoding.EncodeToString([]byte(secretJWKS))
 		ks := newTestKeyServiceWithURL(t, "base64://"+encoded)
@@ -347,28 +316,27 @@ func encodeJWKSURL(jwks string) string {
 	return "base64://" + base64.StdEncoding.EncodeToString([]byte(jwks))
 }
 
-func firstKeyID(t *testing.T, set jwk.Set) string {
+func firstKeyID(t *testing.T, set jose.JSONWebKeySet) string {
 	t.Helper()
-
-	key, ok := set.Key(0)
-	require.True(t, ok)
-	kid, _ := key.KeyID()
-	return kid
+	require.Len(t, set.Keys, 1)
+	return set.Keys[0].KeyID
 }
 
 func TestKeyService_LoadSigningKeysIsTenantScoped(t *testing.T) {
 	t.Parallel()
 
-	const tenant1JWKS = `{"keys":[{"kty":"oct","k":"GawgguFyGrWKav7AX4VKUg","kid":"tenant1-key","use":"sig","alg":"HS256"}]}`
-	const tenant2JWKS = `{"keys":[{"kty":"oct","k":"hJtXIZ2uSN5kbQfbtTNWbg","kid":"tenant2-key","use":"sig","alg":"HS256"}]}`
-
 	tenant1ID := uuid.Must(uuid.FromString("11111111-1111-1111-1111-111111111111"))
 	tenant2ID := uuid.Must(uuid.FromString("22222222-2222-2222-2222-222222222222"))
 
+	priv1, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	require.NoError(t, err)
+	priv2, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	require.NoError(t, err)
+
 	provider := &tenantSigningURLProvider{
 		urlsByNID: map[string][]string{
-			tenant1ID.String(): {encodeJWKSURL(tenant1JWKS)},
-			tenant2ID.String(): {encodeJWKSURL(tenant2JWKS)},
+			tenant1ID.String(): {testutil.TestSigningKeyJWKSURLWithKey(t, priv1, "tenant1-key")},
+			tenant2ID.String(): {testutil.TestSigningKeyJWKSURLWithKey(t, priv2, "tenant2-key")},
 		},
 	}
 
@@ -389,6 +357,44 @@ func TestKeyService_LoadSigningKeysIsTenantScoped(t *testing.T) {
 	cachedTenant1, err := ks.LoadSigningKeys(tenant1Ctx)
 	require.NoError(t, err)
 	assert.Equal(t, "tenant1-key", firstKeyID(t, cachedTenant1))
+}
+
+func TestKeyService_RejectsNonMLDSA44Keys(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.WithValue(t.Context(), contextx.NIDKey{}, uuid.Nil)
+
+	t.Run("symmetric oct key rejected", func(t *testing.T) {
+		t.Parallel()
+		ks := newTestKeyServiceWithURL(t, testutil.TestSigningKeyJWKSURLWithHMAC(t))
+		_, err := ks.LoadSigningKeys(ctx)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "ML-DSA-44")
+	})
+
+	t.Run("ML-DSA-65 key rejected", func(t *testing.T) {
+		t.Parallel()
+		priv, err := mldsa.GenerateKey(mldsa.MLDSA65())
+		require.NoError(t, err)
+		data, err := json.Marshal(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{
+			{Key: priv, KeyID: "k65", Algorithm: "ML-DSA-65", Use: "sig"},
+		}})
+		require.NoError(t, err)
+		ks := newTestKeyServiceWithURL(t, "base64://"+base64.StdEncoding.EncodeToString(data))
+		_, err = ks.LoadSigningKeys(ctx)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "ML-DSA-44")
+	})
+
+	t.Run("Ed25519 key rejected", func(t *testing.T) {
+		t.Parallel()
+		// A legacy OKP JWK as produced by the old eddsa generator.
+		const edJWKS = `{"keys":[{"kty":"OKP","crv":"Ed25519","x":"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo","kid":"legacy","use":"sig","alg":"EdDSA"}]}`
+		ks := newTestKeyServiceWithURL(t, encodeJWKSURL(edJWKS))
+		_, err := ks.LoadSigningKeys(ctx)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "ML-DSA-44")
+	})
 }
 
 // NOT reviewed - @aeneasr - 2026-03-26 - needs re-review once keyservice is changed.

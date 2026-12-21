@@ -1,18 +1,13 @@
 package verifier
 
 import (
-	"crypto/rand"
-	"crypto/rsa"
+	"crypto/mldsa"
 	"encoding/base64"
-	"encoding/json"
 	"testing"
 	"time"
 
 	stderrors "errors"
 
-	"github.com/lestrrat-go/jwx/v3/jwa"
-	"github.com/lestrrat-go/jwx/v3/jwk"
-	"github.com/lestrrat-go/jwx/v3/jwt"
 	"github.com/stretchr/testify/require"
 
 	"github.com/ory/herodot"
@@ -21,22 +16,9 @@ import (
 
 	talosconfig "github.com/ory/talos/internal/config"
 	internalcrypto "github.com/ory/talos/internal/crypto"
+	"github.com/ory/talos/internal/crypto/token"
 	"github.com/ory/talos/internal/testutil"
 )
-
-// rsaKeyToJWKSURL serializes an RSA private key into a base64:// JWKS URL.
-func rsaKeyToJWKSURL(t *testing.T, key jwk.Key) string {
-	t.Helper()
-
-	keySet := jwk.NewSet()
-	err := keySet.AddKey(key)
-	require.NoError(t, err)
-
-	data, err := json.Marshal(keySet)
-	require.NoError(t, err)
-
-	return "base64://" + base64.StdEncoding.EncodeToString(data)
-}
 
 func newKeyServiceFromURL(t *testing.T, jwksURL string) *internalcrypto.KeyService {
 	t.Helper()
@@ -55,41 +37,29 @@ func TestVerifyJWT(t *testing.T) {
 
 	ctx := t.Context()
 
-	// Generate RSA key
-	rawKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	priv, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	require.NoError(t, err)
+	signer, err := token.NewJWTSigner(priv, "test-key-1")
 	require.NoError(t, err)
 
-	key, err := jwk.Import(rawKey)
-	require.NoError(t, err)
+	jwksURL := testutil.TestSigningKeyJWKSURLWithKey(t, priv, "test-key-1")
+	v := NewVerifier(newKeyServiceFromURL(t, jwksURL))
 
-	err = key.Set(jwk.KeyIDKey, "test-key-1")
-	require.NoError(t, err)
-	err = key.Set(jwk.AlgorithmKey, jwa.RS256())
-	require.NoError(t, err)
-
-	// Setup KeyService via base64:// URL
-	jwksURL := rsaKeyToJWKSURL(t, key)
-	keyService := newKeyServiceFromURL(t, jwksURL)
-	v := NewVerifier(keyService)
+	sign := func(exp time.Time) string {
+		claims := token.NewClaims()
+		claims.SetIssuer("talos")
+		claims.SetSubject("user123")
+		claims.SetAudience([]string{"api"})
+		claims.SetIssuedAt(time.Now().Add(-time.Minute))
+		claims.SetExpiration(exp)
+		signed, err := signer.Sign(ctx, claims)
+		require.NoError(t, err)
+		return signed
+	}
 
 	t.Run("valid token", func(t *testing.T) {
 		t.Parallel()
-
-		// Create a signed token
-		tok, err := jwt.NewBuilder().
-			Issuer("talos").
-			Subject("user123").
-			Audience([]string{"api"}).
-			Expiration(time.Now().Add(time.Hour)).
-			Build()
-		require.NoError(t, err)
-
-		// Sign it
-		signed, err := jwt.Sign(tok, jwt.WithKey(jwa.RS256(), key))
-		require.NoError(t, err)
-
-		// Verify
-		claims, err := v.VerifyJWT(ctx, string(signed), []string{"talos"}, 0)
+		claims, err := v.VerifyJWT(ctx, sign(time.Now().Add(time.Hour)), []string{"talos"}, 0)
 		require.NoError(t, err)
 		sub, _ := claims.Subject()
 		require.Equal(t, "user123", sub)
@@ -97,30 +67,16 @@ func TestVerifyJWT(t *testing.T) {
 
 	t.Run("expired token", func(t *testing.T) {
 		t.Parallel()
-
-		tok, err := jwt.NewBuilder().
-			Issuer("talos").
-			Subject("user123").
-			Expiration(time.Now().Add(-time.Hour)).
-			Build()
-		require.NoError(t, err)
-
-		signed, err := jwt.Sign(tok, jwt.WithKey(jwa.RS256(), key))
-		require.NoError(t, err)
-
-		_, err = v.VerifyJWT(ctx, string(signed), []string{"talos"}, 0)
+		_, err := v.VerifyJWT(ctx, sign(time.Now().Add(-time.Hour)), []string{"talos"}, 0)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), `"exp" not satisfied`)
+		require.Contains(t, err.Error(), "token expired")
 	})
 
 	t.Run("no keys available", func(t *testing.T) {
 		t.Parallel()
 
-		// Empty JWKS — no keys
-		emptyJWKS := `{"keys":[]}`
-		emptyURL := "base64://" + base64.StdEncoding.EncodeToString([]byte(emptyJWKS))
-		emptyService := newKeyServiceFromURL(t, emptyURL)
-		emptyVerifier := NewVerifier(emptyService)
+		emptyURL := "base64://" + base64.StdEncoding.EncodeToString([]byte(`{"keys":[]}`))
+		emptyVerifier := NewVerifier(newKeyServiceFromURL(t, emptyURL))
 
 		_, err := emptyVerifier.VerifyJWT(ctx, "some.token.here", []string{"talos"}, 0)
 		require.Error(t, err)

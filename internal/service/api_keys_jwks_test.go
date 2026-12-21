@@ -90,7 +90,7 @@ func TestGetJWKS(t *testing.T) {
 		}
 	})
 
-	t.Run("success - EdDSA key format", func(t *testing.T) {
+	t.Run("success - ML-DSA-44 AKP key format", func(t *testing.T) {
 		_, v, ctx := setupTestService(t)
 		pub := newPublicForTest(t, v)
 
@@ -103,24 +103,14 @@ func TestGetJWKS(t *testing.T) {
 		firstKey, ok := keys[0].(map[string]any)
 		require.True(t, ok, "key should be a map")
 
-		// For Ed25519 keys, expect OKP key type
 		kty, ok := firstKey["kty"].(string)
 		require.True(t, ok, "kty should be a string")
-		assert.Equal(t, "OKP", kty, "Ed25519 keys should have OKP key type")
-
-		// Should have crv (curve) field for OKP keys
-		if kty == "OKP" {
-			assert.Contains(t, firstKey, "crv", "OKP keys should have curve (crv)")
-			assert.Contains(t, firstKey, "x", "OKP keys should have x coordinate")
-
-			// Verify curve is Ed25519
-			crv, ok := firstKey["crv"].(string)
-			require.True(t, ok)
-			assert.Equal(t, "Ed25519", crv, "curve should be Ed25519")
-		}
+		assert.Equal(t, "AKP", kty, "ML-DSA keys should have AKP key type (RFC 9964)")
+		assert.Equal(t, "ML-DSA-44", firstKey["alg"])
+		assert.Contains(t, firstKey, "pub", "AKP keys should have pub")
 
 		// Should NOT contain private key material
-		assert.NotContains(t, firstKey, "d", "should not expose private key material (d parameter)")
+		assert.NotContains(t, firstKey, "priv", "should not expose private seed (priv parameter)")
 	})
 
 	t.Run("success - no private key material leaked", func(t *testing.T) {
@@ -139,12 +129,8 @@ func TestGetJWKS(t *testing.T) {
 			require.True(t, ok, "key %d should be a map", i)
 
 			// RFC 7517: private key material should NEVER appear in public JWKS
+			assert.NotContains(t, key, "priv", "key %d should not contain private seed (priv)", i)
 			assert.NotContains(t, key, "d", "key %d should not contain private exponent (d)", i)
-			assert.NotContains(t, key, "p", "key %d should not contain prime factor p", i)
-			assert.NotContains(t, key, "q", "key %d should not contain prime factor q", i)
-			assert.NotContains(t, key, "dp", "key %d should not contain dp", i)
-			assert.NotContains(t, key, "dq", "key %d should not contain dq", i)
-			assert.NotContains(t, key, "qi", "key %d should not contain qi", i)
 		}
 	})
 
@@ -190,16 +176,15 @@ func TestGetJWKS(t *testing.T) {
 		firstKey, ok := keys[0].(map[string]any)
 		require.True(t, ok, "key should be a map")
 
-		// Document expected key fields for EdDSA
-		expectedFields := []string{"kty", "use", "kid", "crv", "x"}
+		// Document expected key fields for ML-DSA-44 AKP
+		expectedFields := []string{"kty", "use", "kid", "alg", "pub"}
 		for _, field := range expectedFields {
-			assert.Contains(t, firstKey, field, "EdDSA key should contain field: %s", field)
+			assert.Contains(t, firstKey, field, "AKP key should contain field: %s", field)
 		}
 
-		// Forbidden fields
-		forbiddenFields := []string{"d", "p", "q", "dp", "dq", "qi"}
+		forbiddenFields := []string{"priv", "d", "p", "q", "dp", "dq", "qi"}
 		for _, field := range forbiddenFields {
-			assert.NotContains(t, firstKey, field, "EdDSA key must not contain private field: %s", field)
+			assert.NotContains(t, firstKey, field, "AKP key must not contain private field: %s", field)
 		}
 	})
 }

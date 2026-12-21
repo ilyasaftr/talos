@@ -25,11 +25,6 @@ import (
 // and vice versa.
 const pageTokenContext = "ory/keysetpagination_v2/page_token"
 
-// fallbackEncryptionKey seals page tokens when no pagination secrets are
-// configured. It is well known, so those tokens are only obfuscated, not
-// authenticated. Configure pagination secrets to authenticate tokens.
-var fallbackEncryptionKey [32]byte
-
 type (
 	PageToken struct {
 		testNow func() time.Time
@@ -64,13 +59,15 @@ type (
 
 func (t PageToken) Columns() []Column { return t.cols }
 
-// Encrypt encrypts the page token using the first key in the provided keyset.
-// It uses a fallback key if no keys are provided.
+// Encrypt encrypts the page token using the first key in the provided
+// keyset. With no keys it cannot authenticate the token, so it returns
+// the same error token as an encryption failure instead of sealing
+// under a well-known fallback key.
 func (t PageToken) Encrypt(keys [][32]byte) string {
-	key := fallbackEncryptionKey
-	if len(keys) > 0 {
-		key = keys[0]
+	if len(keys) == 0 {
+		return "internal error: failed to generate page token"
 	}
+	key := keys[0]
 	enc, err := t.encrypt(key)
 	if err != nil {
 		// This should basically never happen, only if reading from the random source or marshaling the token fails.
@@ -205,16 +202,12 @@ func (t *PageToken) decrypt(key [32]byte, s string) error {
 		return errors.WithStack(ErrInvalidPaginationToken())
 	}
 
+	// Context-bound AEAD only. The legacy NaCl secretbox fallback was
+	// removed in the PQ Phase 1 pass (dev phase, page tokens live one
+	// hour): a token that does not open under the AEAD is invalid.
 	dec, err := openAEAD(key, raw)
 	if err != nil {
-		// Tokens issued before the switch to a context-bound AEAD are sealed
-		// with NaCl secretbox. Remove this fallback once all tokens issued by
-		// the previous version have expired.
-		var ok bool
-		dec, ok = aead.OpenLegacySecretbox(key, raw)
-		if !ok {
-			return errors.WithStack(ErrInvalidPaginationToken())
-		}
+		return errors.WithStack(ErrInvalidPaginationToken())
 	}
 
 	if err := json.Unmarshal(dec, t); err != nil {

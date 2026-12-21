@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/lestrrat-go/jwx/v3/jwk"
+	"github.com/go-jose/go-jose/v4"
 
 	"github.com/ory/herodot"
 
@@ -353,7 +353,7 @@ func (v *Verifier) getCacheTTL(ctx context.Context, expiresAt *time.Time) (time.
 // configured for the service. The set is sourced from the underlying
 // KeyService and is suitable for publishing via a JWKS endpoint after
 // stripping any private key material at the caller.
-func (v *Verifier) ListActiveSigningKeys(ctx context.Context) (jwk.Set, error) {
+func (v *Verifier) ListActiveSigningKeys(ctx context.Context) (jose.JSONWebKeySet, error) {
 	return v.keyService.ListActiveSigningKeys(ctx)
 }
 
@@ -722,10 +722,9 @@ func (v *Verifier) verifyDerivedJWT(ctx context.Context, tokenString string) (_ 
 	// (token/issuer.go). Returns an error if the iss claim is missing or doesn't match
 	// any of the allowed issuers from getTokenIssuers (current + retired).
 	//
-	// Expiry: validated by jwt.Parse with jwt.WithValidate(true) inside verifyJWTWithKeySet
-	// (token/jwt.go). The lestrrat-go/jwx library checks exp and nbf, applying the
-	// configured clock skew as acceptable leeway so minor clock drift between nodes
-	// does not cause spurious "not yet valid" rejections.
+	// Expiry: validated inside verifyJWTWithKeySet (token/jwt.go), which checks
+	// exp strictly and applies the configured clock skew to nbf/iat so minor
+	// clock drift between nodes does not cause spurious rejections.
 
 	issuers, err := v.getTokenIssuers(ctx)
 	if err != nil {

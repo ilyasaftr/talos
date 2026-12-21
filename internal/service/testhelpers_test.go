@@ -2,7 +2,10 @@ package service_test
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"maps"
+	"strings"
 	"testing"
 	"time"
 
@@ -146,4 +149,16 @@ func setupTestAdminWithPublicPrefix(t *testing.T, publicPrefix string) (*service
 	svc := service.NewAdminFromProvider(driver, provider, events.NewNoopEmitter(), keyService, cache.NewNoopCache[db.IssuedApiKey](), pv, metrics.New(prometheus.NewRegistry()), tracker)
 
 	return svc, ctx
+}
+
+// decodeJWTClaims returns the unverified JWT payload claims for assertions.
+func decodeJWTClaims(t *testing.T, token string) map[string]any {
+	t.Helper()
+	parts := strings.Split(token, ".")
+	require.Len(t, parts, 3, "JWT must have three parts")
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	require.NoError(t, err)
+	claims := map[string]any{}
+	require.NoError(t, json.Unmarshal(payload, &claims))
+	return claims
 }

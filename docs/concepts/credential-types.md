@@ -104,9 +104,10 @@ Ory Talos resolves the signing setup at derive time. The request's `algorithm` f
 macaroon. For JWTs, Talos selects the active signing key from the configured JWKS: if
 `credentials.derived_tokens.jwt.signing_key_id` is set, Talos uses the key whose `kid` matches and
 fails if none does; otherwise it uses the first key marked `use: sig`, or the first key in the set.
-The selected key's type sets the algorithm: an Ed25519 key signs with EdDSA, an RSA key with RS256.
-Verifiers fetch the public keys from `GET /v2alpha1/derivedKeys/jwks.json`. The claims carry the
-parent key ID, actor ID, scopes, and expiration, plus any custom claims you supply.
+Derived JWTs are signed with ML-DSA-44 only. The configured JWKS must contain ML-DSA-44 AKP keys;
+classical or symmetric keys are rejected at load. Verifiers fetch the public keys from
+`GET /v2alpha1/derivedKeys/jwks.json`. The claims carry the parent key ID, actor ID, scopes, and
+expiration, plus any custom claims you supply.
 
 ## Derived macaroons
 

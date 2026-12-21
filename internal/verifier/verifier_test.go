@@ -2,7 +2,7 @@ package verifier
 
 import (
 	"context"
-	"crypto/ed25519"
+	"crypto/mldsa"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -207,7 +207,7 @@ func newVerifierTestProvider(t *testing.T, secret string) *config.Provider {
 	}))
 }
 
-func newDeterministicEdDSAKeyService(t *testing.T) (*crypto.KeyService, ed25519.PrivateKey, string) {
+func newDeterministicMLDSAKeyService(t *testing.T) (*crypto.KeyService, *mldsa.PrivateKey, string) {
 	t.Helper()
 
 	seed := [32]byte{
@@ -216,7 +216,8 @@ func newDeterministicEdDSAKeyService(t *testing.T) (*crypto.KeyService, ed25519.
 		17, 18, 19, 20, 21, 22, 23, 24,
 		25, 26, 27, 28, 29, 30, 31, 32,
 	}
-	privateKey := ed25519.NewKeyFromSeed(seed[:])
+	privateKey, err := mldsa.NewPrivateKey(mldsa.MLDSA44(), seed[:])
+	require.NoError(t, err)
 	keyID := "test-signing-key-1"
 
 	jwksURL := testutil.TestSigningKeyJWKSURLWithKey(t, privateKey, keyID)
@@ -934,7 +935,7 @@ func TestVerifyAPIKey_AllCredentialTypesUseCaching(t *testing.T) {
 	require.NoError(t, provider.Set(ctx, config.KeyCredentialsIssuer, "talos-service"))
 	require.NoError(t, provider.Set(ctx, config.KeyCredentialsDerivedTokensMacaroonPrefixCurrent, "mc"))
 
-	keyService, privateKey, signingKeyID := newDeterministicEdDSAKeyService(t)
+	keyService, privateKey, signingKeyID := newDeterministicMLDSAKeyService(t)
 	testCacheInst := newTestCache()
 
 	tracker := lastused.New(ctx, driver, lastused.Config{
@@ -1506,7 +1507,7 @@ func TestVerifyAPIKey_IPRejected_RecordedAsFailure(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	keyService, _, _ := newDeterministicEdDSAKeyService(t)
+	keyService, _, _ := newDeterministicMLDSAKeyService(t)
 
 	driver, err := testutil.InitDriver(t, "")
 	require.NoError(t, err)
@@ -1596,7 +1597,7 @@ func TestVerifyAPIKey_CrossTenantTokenReplay(t *testing.T) {
 	ctx := t.Context()
 
 	// Create a deterministic key service and driver.
-	keyService, privateKey, signingKeyID := newDeterministicEdDSAKeyService(t)
+	keyService, privateKey, signingKeyID := newDeterministicMLDSAKeyService(t)
 
 	driver, err := testutil.InitDriver(t, "")
 	require.NoError(t, err)
@@ -1665,7 +1666,7 @@ func TestVerifyAPIKey_SignatureManipulation(t *testing.T) {
 
 	ctx := t.Context()
 
-	keyService, privateKey, signingKeyID := newDeterministicEdDSAKeyService(t)
+	keyService, privateKey, signingKeyID := newDeterministicMLDSAKeyService(t)
 
 	driver, err := testutil.InitDriver(t, "")
 	require.NoError(t, err)
@@ -1735,7 +1736,7 @@ func TestVerifyAPIKey_IPRestriction_AllCredentialTypes(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	keyService, privateKey, signingKeyID := newDeterministicEdDSAKeyService(t)
+	keyService, privateKey, signingKeyID := newDeterministicMLDSAKeyService(t)
 
 	driver, err := testutil.InitDriver(t, "")
 	require.NoError(t, err)
@@ -2114,7 +2115,7 @@ func mustCreateDerivedParentKey(ctx context.Context, t *testing.T, driver *sqlit
 // "talos-service" and whose retired-issuer list contains retiredIssuer with the
 // given expiry. It returns the verifier and the signing material so the caller
 // can mint a JWT under the retired issuer.
-func newRetiredIssuerVerifier(ctx context.Context, t *testing.T, retiredIssuer, expiresAt string) (*Verifier, *sqlite.Driver, ed25519.PrivateKey, string) {
+func newRetiredIssuerVerifier(ctx context.Context, t *testing.T, retiredIssuer, expiresAt string) (*Verifier, *sqlite.Driver, *mldsa.PrivateKey, string) {
 	t.Helper()
 	return newRetiredIssuerVerifierWithRetired(ctx, t, []map[string]any{
 		{"value": retiredIssuer, "expires_at": expiresAt},
@@ -2127,10 +2128,10 @@ func newRetiredIssuerVerifier(ctx context.Context, t *testing.T, retiredIssuer, 
 // the legacy bare-string shape ([]any{"issuer"}). The current issuer stays
 // "talos-service"; tokens are minted under a different, retired issuer so
 // verification depends entirely on the retired-issuer list.
-func newRetiredIssuerVerifierWithRetired(ctx context.Context, t *testing.T, retired any) (*Verifier, *sqlite.Driver, ed25519.PrivateKey, string) {
+func newRetiredIssuerVerifierWithRetired(ctx context.Context, t *testing.T, retired any) (*Verifier, *sqlite.Driver, *mldsa.PrivateKey, string) {
 	t.Helper()
 
-	keyService, privateKey, signingKeyID := newDeterministicEdDSAKeyService(t)
+	keyService, privateKey, signingKeyID := newDeterministicMLDSAKeyService(t)
 
 	driver, err := testutil.InitDriver(t, "")
 	require.NoError(t, err)
@@ -2291,7 +2292,7 @@ func TestVerifyDerivedJWT_IssuerLookupFailsClosed(t *testing.T) {
 
 	ctx := t.Context()
 
-	keyService, privateKey, signingKeyID := newDeterministicEdDSAKeyService(t)
+	keyService, privateKey, signingKeyID := newDeterministicMLDSAKeyService(t)
 
 	driver, err := testutil.InitDriver(t, "")
 	require.NoError(t, err)
@@ -2409,7 +2410,7 @@ func TestVerifyAPIKey_MacaroonNIDMismatch(t *testing.T) {
 
 	ctx := t.Context()
 
-	keyService, privateKey, signingKeyID := newDeterministicEdDSAKeyService(t)
+	keyService, privateKey, signingKeyID := newDeterministicMLDSAKeyService(t)
 
 	driver, err := testutil.InitDriver(t, "")
 	require.NoError(t, err)

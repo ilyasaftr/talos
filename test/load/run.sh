@@ -150,7 +150,7 @@ fi
 
 # 3. Generate signing keys
 log "Generating JWKS..."
-"$BINARY" jwk generate eddsa --output "${TEST_DIR}/jwks.json"
+"$BINARY" jwk generate ml-dsa-44 --output "${TEST_DIR}/jwks.json"
 
 # 4. Write per-tenant config files
 log "Writing tenant configs..."

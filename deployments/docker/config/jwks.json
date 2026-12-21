@@ -1,13 +1,12 @@
 {
   "keys": [
     {
-      "alg": "EdDSA",
-      "crv": "Ed25519",
-      "d": "9wU3_WztvlwMx4Hi_7glIWncOW6UHGb9jlCt6DfEFkc",
-      "kid": "docker-dev-001",
-      "kty": "OKP",
       "use": "sig",
-      "x": "4kSA7m5NcbqCP-ffO_4hP3kl4pt4g--3QCmsBl3oNeU"
+      "kty": "AKP",
+      "kid": "docker-dev-001",
+      "alg": "ML-DSA-44",
+      "pub": "YYBScDJ-d89IzE8toCwmSRx-Sm0Elgjkml1o0M2XoBEV87i8hcJjj5akV1zy8_uTos5mXpAoCd35ltHCkwJJsO6IY9jOW_I6pmoQmPnjZD3Ezh8GIdKffhKmTVqTDdo1_2go5qm0MIFX_NwdNgtSe9P_IztBTxu1lUHxKknEYOXi7Cgul1d3f49bs8nP4sSGsR1MShVrK-HxbRdLxi2BefeZrw-2C0Kh5IHdYkHU7_2T0D7iRTOqngTbZNSpGyidpTFFoImOBmlynA1mZM1xDbi-52jVn4U_yFayh_SsRXrfm0tzw0xz45wkQp7YnP1Q28Q9VnIv9XZv5k6w5_rG4CvW0o3n2TDQn8L3zXQKRGEuO_7LigxxltQJDHpVvIkdfdht7t8aD_SNcmTcVhmCVtmutJRP-JR1-AAP-p1J_abVe1OMbx0ZUK3CTQflGBwQL1atN2hLxW5zZqGbNriJ9W2JlKYHX0lm0e0YrA-3WynfbzLfa04JBZSbiUXCi5SMCXFRR4MSC0bdPh2seMyLPpQBSflCxTQEixt9-u9AVMwaNZq4QUtS_sJal4xfOpTvSfJdenhc6f5jU45FI-dOnkniTlf5s2tWoYxf7XFk3e4VJApUz7IEKNpi0UjD_qgNrloWD-uq7dt8jWUBumlV4O8YsUTkPqWjiK9N5eEPGpNTOsdyRTc_Dfwdj9XjvSHXiPXjfnTNOCcGOVStVu3U961qk5CTJkp6szoruUF6vmGlIc-3h0RSqBJf-CPKI8VByzsnCleye3T-RNiQj0z_1dGZNvIeEHNPhZ6WZmqmz0WMVcjkWOrOWE-BlM800Ndwsd1yMhTeS6-xfZv3agGYZle9hdpM5ypOWpBSecdI2pwsy_1M8wsPJpkfXm_qIzN75lkKJmpmEB8V1wTtHhpaUo3In2Sq4W3PIquDJS2WD749v__-PioeTFbSOiK3bO4PEbOUbngm2uUszgilHQnk5DaiXyMrICUxlF8WwRc15dEEEwx3sTI86kU99HmPW5iWevReSidBhWm3jltVeDDsZUWV97SvwvtAKUCWB2wKT1pGkIiLnJOhJMecfWpHhbGeGY1_MJu57B3BtRjerqGFjSJerEnBt96tafWj6qcfn_1DZJszHpvMMhVD3z41jKh2freHGIrR4qkPsVtJno5AoomAi0nO_V_Old9PrDAds3eqg0P7ddRUJX3faym270yJiKZOA3BSDseXo8mByeQqy6p8upHV-1GRzOoYFC9_REqPm5FwSwbbzawv3RyqFsnlEwXQX0djwT9QwqXZbByTlYDcpwLMkH5JRUAMVQNOtWrEzE0v1OrTKOoFn5N0nBRXwAItzeAEdaLMFIM_feJvjx1IF_HJBfC-cFsLnN9MDsPNZ6QqYgxA6GgRsfK9u4SpybQbbZZ5SNSJ3o0W11F474dAmTthfq9johz1NMQOlFQ5yyQ4jNJL49KyzCb08Ui8boDKSle74EuAhyzWHKlvjQGk-BiTgoRoLTM1jwfdT5tRvtbpz2xWZkT5x7jREl4DLAgrMSH30_Wn77xT5tHbHAvFe1CR41GYEfVMSEHSqkI6SfNRCN8VxuRU-0gg43FS6yGDSPYsl9jSpUwDCNPg2_edh6twr1gYg5l--ycHJRrv4fCO1eJqdhMTi47CN2n0T6kCcSFKcYD6KcOYmlL_xHP4tVp1d6xSBjSUT__Og1Hv5eTx4KhslWJjRZHA4zamtMpJBOEZ27qzModIGpPVAw",
+      "priv": "hT_tYVDQwCtixrXS16uL4EpJ5yQT3sNV8RzZOJ6wP2o"
     }
   ]
 }

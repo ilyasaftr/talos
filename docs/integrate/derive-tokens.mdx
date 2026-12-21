@@ -17,11 +17,10 @@ Derive tokens when you want to:
   drops scopes, shortens the TTL, and attaches application-specific `custom_claims` (for example,
   `tenant` or `role`). Scopes never exceed the parent's, and the derived TTL is capped at the
   parent's remaining lifetime.
-- **Verify tokens at the edge or inside your own services.** Ory Talos signs JWTs with EdDSA or
-  RS256 and publishes the public keys at `GET /v2alpha1/derivedKeys/jwks.json`. Any service that
-  holds that JWKS verifies a JWT locally, without calling Ory Talos on every request, which keeps
-  verification resilient to database outages. Macaroons are HMAC-bound and require verification by
-  Ory Talos.
+- **Verify tokens at the edge or inside your own services.** Ory Talos signs JWTs with ML-DSA-44 and
+  publishes the public keys at `GET /v2alpha1/derivedKeys/jwks.json`. Any service that holds that
+  JWKS verifies a JWT locally, without calling Ory Talos on every request, which keeps verification
+  resilient to database outages. Macaroons are HMAC-bound and require verification by Ory Talos.
 - **Pick the right algorithm for the job.** Use `TOKEN_ALGORITHM_JWT` when third parties or your own
   edge verify the token using the JWKS. Use `TOKEN_ALGORITHM_MACAROON` for contextual attenuation
   (third-party caveats) when third-party verification isn't required. For format details, see

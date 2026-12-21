@@ -1,8 +1,7 @@
 package api_test
 
 import (
-	"crypto/ed25519"
-	"crypto/rand"
+	"crypto/mldsa"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
@@ -82,10 +81,10 @@ func (s *APIKeyE2ETestSuite) TestGetJWKS() {
 			s.NotEmpty(key.Kid, "kid should not be empty")
 			s.NotEmpty(key.Kty, "kty should not be empty")
 
-			// Public key material should be present.
-			// For EdDSA: x field, for RSA: n and e fields.
-			hasPublicKey := key.X != nil || (key.N != nil && key.E != nil)
-			s.True(hasPublicKey, "Key should have public key material")
+			s.Equal("AKP", key.Kty)
+			s.Equal("ML-DSA-44", key.GetAlg())
+			s.NotNil(key.Pub, "Key should have AKP public key material")
+			s.NotContains(key.AdditionalProperties, "priv", "JWKS must not expose private seed")
 		}
 	})
 
@@ -732,7 +731,7 @@ func (s *APIKeyE2ETestSuite) TestJWKRotationInvalidatesDerivedTokens() {
 
 		// Graceful rotation: add a new key with a different kid but keep the old one.
 		// Production keys use UUID-based kids so they never collide.
-		_, newPriv, err := ed25519.GenerateKey(rand.Reader)
+		newPriv, err := mldsa.GenerateKey(mldsa.MLDSA44())
 		s.Require().NoError(err)
 		newKeyURL := testutil.TestSigningKeyJWKSURLWithKey(s.T(), newPriv, "test-signing-key-2")
 		gracefulURLs := append([]string{newKeyURL}, currentURLs...)

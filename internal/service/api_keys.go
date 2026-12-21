@@ -17,7 +17,6 @@ import (
 
 	"buf.build/go/protovalidate"
 	"github.com/cockroachdb/errors"
-	"github.com/lestrrat-go/jwx/v3/jwk"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/structpb"
@@ -1027,10 +1026,10 @@ func (s *Admin) DeriveToken(ctx context.Context, req *talosv2alpha1.DeriveTokenR
 		if err != nil {
 			return nil, errdef.InternalError("get signing key").WithWrap(errors.WithStack(err))
 		}
-		if err := jwk.Export(jwkKey, &privateKey); err != nil {
-			return nil, errdef.InternalError("extract private key from JWK").WithWrap(errors.WithStack(err))
-		}
-		kid, _ = jwkKey.KeyID()
+		// KeyService guarantees ML-DSA-44; NewJWTSigner re-checks the
+		// private-key type, so a public-only key fails closed there.
+		privateKey = jwkKey.Key
+		kid = jwkKey.KeyID
 	}
 
 	parentScopes, err := sqlutil.UnmarshalScopes(key.Scopes)

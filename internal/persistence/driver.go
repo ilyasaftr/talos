@@ -121,7 +121,7 @@ type Persister interface {
 	DeleteImportedAPIKey(ctx context.Context, keyID string) error
 
 	// NOTE: Signing key operations removed - keys are now loaded from configuration
-	// See internal/crypto/keyservice.go for config-based key loading via ory/x/fetcher and lestrrat-go/jwx/v3.
+	// See internal/crypto/keyservice.go for config-based ML-DSA-44 key loading via ory/x/fetcher and go-jose.
 
 	// Initialization and lifecycle
 

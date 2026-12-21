@@ -219,7 +219,7 @@ type TokenAlgorithm int32
 
 const (
 	TokenAlgorithm_TOKEN_ALGORITHM_UNSPECIFIED TokenAlgorithm = 0
-	TokenAlgorithm_TOKEN_ALGORITHM_JWT         TokenAlgorithm = 1 // JWT with EdDSA (self-contained, signed)
+	TokenAlgorithm_TOKEN_ALGORITHM_JWT         TokenAlgorithm = 1 // JWT with ML-DSA-44 (self-contained, signed)
 	TokenAlgorithm_TOKEN_ALGORITHM_MACAROON    TokenAlgorithm = 2 // Macaroon with HMAC (self-contained, caveat-based)
 )
 
@@ -2398,8 +2398,8 @@ type GetJWKSResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// jwks is a JSON Web Key Set (RFC 7517). Always contains a single top-level
 	// field "keys" whose value is an array of JWK objects. Each JWK has at
-	// minimum a "kty" (key type), "kid" (key ID), and key-type-specific
-	// material (e.g., "x" and "crv" for OKP/Ed25519, "n" and "e" for RSA).
+	// minimum a "kty" (key type), "kid" (key ID), "alg" ("ML-DSA-44"), and
+	// the AKP public key material in "pub" (RFC 9964).
 	Jwks          *structpb.Struct `protobuf:"bytes,1,opt,name=jwks,proto3" json:"jwks,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

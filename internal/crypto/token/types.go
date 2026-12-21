@@ -4,8 +4,6 @@ import (
 	"context"
 	"crypto"
 	"time"
-
-	"github.com/lestrrat-go/jwx/v3/jwt"
 )
 
 // Algorithm represents a token signing algorithm
@@ -13,7 +11,7 @@ type Algorithm string
 
 // Token algorithm constants
 const (
-	AlgorithmJWT      Algorithm = "jwt"      // JWT with RS256 or EdDSA (self-contained, signed)
+	AlgorithmJWT      Algorithm = "jwt"      // JWT with ML-DSA-44 (self-contained, signed)
 	AlgorithmMacaroon Algorithm = "macaroon" // Macaroon (HMAC-based, with caveats)
 )
 
@@ -29,8 +27,8 @@ const (
 	TokenTypeDerived TokenType = "derived" // Short-lived, derived from issued key
 )
 
-// Claims represents the claims embedded in a token.
-// Implements jwt.Token so it can be passed directly to jwt.Sign/jwt.Parse.
+// Claims represents the claims embedded in a token. It marshals to the
+// JWT claim JSON directly (see claims_token.go).
 //
 // IMPORTANT: Network ID (NID) is stored in claims for defense-in-depth validation.
 // The context-derived NID (from hostname middleware) remains the source of truth.
@@ -57,36 +55,32 @@ type Claims struct {
 	visibility   string         // Key visibility ("public" or "secret")
 	allowedCidrs []string       // Allowed CIDR ranges (inherited from parent key for IP restriction)
 	customClaims map[string]any // User-defined top-level JWT claims (cannot override reserved names)
-
-	options jwt.TokenOptionSet // Per-token options for jwt.Token interface
 }
-
-var _ jwt.Token = (*Claims)(nil)
 
 // NewClaims creates a new empty Claims instance.
 func NewClaims() *Claims {
 	return &Claims{}
 }
 
-// JwtID returns the token ID (jti claim). Implements jwt.Token.
+// JwtID returns the token ID (jti claim).
 func (c *Claims) JwtID() (string, bool) { return c.tokenID, c.tokenID != "" }
 
-// Subject returns the subject (sub claim). Implements jwt.Token.
+// Subject returns the subject (sub claim).
 func (c *Claims) Subject() (string, bool) { return c.subject, c.subject != "" }
 
-// Issuer returns the issuer (iss claim). Implements jwt.Token.
+// Issuer returns the issuer (iss claim).
 func (c *Claims) Issuer() (string, bool) { return c.issuer, c.issuer != "" }
 
-// Audience returns the audience (aud claim). Implements jwt.Token.
+// Audience returns the audience (aud claim).
 func (c *Claims) Audience() ([]string, bool) { return c.audience, c.audience != nil }
 
-// IssuedAt returns the issued-at time (iat claim). Implements jwt.Token.
+// IssuedAt returns the issued-at time (iat claim).
 func (c *Claims) IssuedAt() (time.Time, bool) { return c.issuedAt, !c.issuedAt.IsZero() }
 
-// Expiration returns the expiration time (exp claim). Implements jwt.Token.
+// Expiration returns the expiration time (exp claim).
 func (c *Claims) Expiration() (time.Time, bool) { return c.expiresAt, !c.expiresAt.IsZero() }
 
-// NotBefore returns the not-before time (nbf claim). Implements jwt.Token.
+// NotBefore returns the not-before time (nbf claim).
 func (c *Claims) NotBefore() (time.Time, bool) { return c.notBefore, !c.notBefore.IsZero() }
 
 // GetTokenType returns the token type (issued or derived).

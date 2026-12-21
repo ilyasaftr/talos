@@ -8,91 +8,60 @@
 package jwkgen
 
 import (
-	"crypto/ed25519"
+	"crypto"
+	"crypto/mldsa"
 	"crypto/rand"
-	"crypto/rsa"
+	"encoding/base64"
 	"encoding/json"
 	"time"
 
 	"github.com/cockroachdb/errors"
+	"github.com/go-jose/go-jose/v4"
 	"github.com/gofrs/uuid"
-	"github.com/lestrrat-go/jwx/v3/jwa"
-	"github.com/lestrrat-go/jwx/v3/jwk"
-
-	"github.com/ory/x/randx"
 )
 
-// GenerateSigningKeyJWKS generates a new signing key and returns it as a JWKS
-// JSON string containing the private key material, along with the assigned
-// key ID. The key includes the "sig" usage, the specified algorithm, and the
+// GenerateSigningKeyJWKS generates a new ML-DSA-44 signing key and
+// returns it as a JWKS JSON string containing the private key material
+// (AKP JWK per RFC 9964), along with the assigned key ID. The key
+// includes the "sig" usage, the "ML-DSA-44" algorithm, and the
 // returned key ID.
 //
-// If alg is empty, EdDSA is used. Supported values: "EdDSA", "RS256".
+// Derived JWTs are ML-DSA-44 only since the PQ Phase 1 pass, so alg
+// must be empty or "ML-DSA-44"; EdDSA/RS256 generation was removed.
 //
 // If kid is empty, the key ID is derived from the key's RFC 7638 JWK
-// thumbprint (SHA-256, base64url without padding), so any standards-compliant
-// consumer can recompute it. If kid is non-empty, it is used verbatim with no
-// format validation, matching talos's lookup rules.
+// thumbprint (SHA-256, base64url without padding; for AKP keys the
+// thumbprint input is {"alg","kty","pub"} per RFC 9964), so any
+// standards-compliant consumer can recompute it. If kid is non-empty,
+// it is used verbatim with no format validation, matching talos's
+// lookup rules.
 func GenerateSigningKeyJWKS(alg, kid string) (jwks, assignedKid string, err error) {
-	if alg == "" {
-		alg = "EdDSA"
+	if alg != "" && alg != string(jose.MLDSA44) {
+		return "", "", errors.Errorf("unsupported signing algorithm: %s (must be ML-DSA-44)", alg)
 	}
 
-	var (
-		rawKey any
-		sigAlg jwa.SignatureAlgorithm
-	)
-	switch alg {
-	case "EdDSA":
-		_, priv, err := ed25519.GenerateKey(rand.Reader)
-		if err != nil {
-			return "", "", errors.Wrap(err, "generate Ed25519 key pair")
-		}
-		rawKey = priv
-		sigAlg = jwa.EdDSA()
-	case "RS256":
-		priv, err := rsa.GenerateKey(rand.Reader, 2048)
-		if err != nil {
-			return "", "", errors.Wrap(err, "generate RSA key pair")
-		}
-		rawKey = priv
-		sigAlg = jwa.RS256()
-	default:
-		return "", "", errors.Errorf("unsupported signing algorithm: %s (must be EdDSA or RS256)", alg)
-	}
-
-	key, err := jwk.Import(rawKey)
+	priv, err := mldsa.GenerateKey(mldsa.MLDSA44())
 	if err != nil {
-		return "", "", errors.Wrap(err, "import key as JWK")
+		return "", "", errors.Wrap(err, "generate ML-DSA-44 key pair")
+	}
+
+	key := jose.JSONWebKey{
+		Key:       priv,
+		Algorithm: string(jose.MLDSA44),
+		Use:       "sig",
 	}
 
 	finalKid := kid
 	if finalKid == "" {
-		// AssignKeyID sets "kid" to the RFC 7638 thumbprint (SHA-256,
-		// base64url without padding) when the key has none.
-		if err := jwk.AssignKeyID(key); err != nil {
-			return "", "", errors.Wrap(err, "assign thumbprint key ID")
+		tp, err := key.Thumbprint(crypto.SHA256)
+		if err != nil {
+			return "", "", errors.Wrap(err, "compute thumbprint key ID")
 		}
-		var ok bool
-		if finalKid, ok = key.KeyID(); !ok {
-			return "", "", errors.New("key ID was not assigned")
-		}
-	} else if err := key.Set(jwk.KeyIDKey, finalKid); err != nil {
-		return "", "", errors.Wrap(err, "set key ID")
+		finalKid = base64.RawURLEncoding.EncodeToString(tp)
 	}
-	if err := key.Set(jwk.AlgorithmKey, sigAlg); err != nil {
-		return "", "", errors.Wrap(err, "set algorithm")
-	}
-	if err := key.Set(jwk.KeyUsageKey, "sig"); err != nil {
-		return "", "", errors.Wrap(err, "set key usage")
-	}
+	key.KeyID = finalKid
 
-	keySet := jwk.NewSet()
-	if err := keySet.AddKey(key); err != nil {
-		return "", "", errors.Wrap(err, "add key to set")
-	}
-
-	data, err := json.Marshal(keySet)
+	data, err := json.Marshal(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{key}})
 	if err != nil {
 		return "", "", errors.Wrap(err, "marshal JWKS")
 	}
@@ -130,12 +99,21 @@ type HMACSecret struct {
 	CreatedAt string `json:"created_at"`
 }
 
-// GenerateHMACSecret generates a new HMAC secret with a UUID identifier and
-// a 32-character alphanumeric random secret.
+// GenerateHMACSecret generates a new HMAC secret with a UUID identifier
+// and 32 random bytes (256 bits), base64url-encoded without padding.
+// The previous 32-character alphanumeric secret carried only ~165 bits;
+// the HMAC secret seeds API-key checksums, macaroons, and pagination
+// keys, so it gets full 256-bit entropy (128 bits against Grover).
 func GenerateHMACSecret() HMACSecret {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		// crypto/rand failure is unrecoverable; a weak secret must
+		// never be issued silently.
+		panic(errors.Wrap(err, "generate HMAC secret"))
+	}
 	return HMACSecret{
 		ID:        uuid.Must(uuid.NewV4()).String(),
-		Secret:    randx.MustString(32, randx.AlphaLowerNum),
+		Secret:    base64.RawURLEncoding.EncodeToString(raw),
 		CreatedAt: time.Now().UTC().Format(time.RFC3339),
 	}
 }

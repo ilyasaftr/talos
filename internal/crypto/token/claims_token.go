@@ -7,15 +7,21 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/lestrrat-go/jwx/v3/jwt"
 )
 
 // Claims uses a map-based storage with typed accessors. While verbose, each
 // accessor is trivially correct (item 16 of the verifier-crypto plan rejected
 // a field-descriptor refactor because the current approach is repetitive but safe).
 
-// Custom claim keys used in JWT serialization.
+// Claim keys used in JWT serialization.
 const (
+	claimKeyID           = "jti"
+	claimKeySubject      = "sub"
+	claimKeyIssuer       = "iss"
+	claimKeyAudience     = "aud"
+	claimKeyIssuedAt     = "iat"
+	claimKeyExpiration   = "exp"
+	claimKeyNotBefore    = "nbf"
 	claimKeyTokenType    = "tty"
 	claimKeyAPIKeyID     = "akid"
 	claimKeyParentID     = "pid"
@@ -34,11 +40,6 @@ var (
 	errUnknownClaim     = errors.New("unknown claim")
 	errUnsupportedTime  = errors.New("unsupported time type")
 )
-
-// Options returns per-token options.
-func (c *Claims) Options() *jwt.TokenOptionSet {
-	return &c.options
-}
 
 // Get retrieves the value of the named claim into dst.
 func (c *Claims) Get(name string, dst any) error {
@@ -95,25 +96,25 @@ func (c *Claims) Has(name string) bool {
 func (c *Claims) Keys() []string {
 	keys := make([]string, 0, 14)
 	if c.tokenID != "" {
-		keys = append(keys, jwt.JwtIDKey)
+		keys = append(keys, claimKeyID)
 	}
 	if c.subject != "" {
-		keys = append(keys, jwt.SubjectKey)
+		keys = append(keys, claimKeySubject)
 	}
 	if c.issuer != "" {
-		keys = append(keys, jwt.IssuerKey)
+		keys = append(keys, claimKeyIssuer)
 	}
 	if c.audience != nil {
-		keys = append(keys, jwt.AudienceKey)
+		keys = append(keys, claimKeyAudience)
 	}
 	if !c.issuedAt.IsZero() {
-		keys = append(keys, jwt.IssuedAtKey)
+		keys = append(keys, claimKeyIssuedAt)
 	}
 	if !c.expiresAt.IsZero() {
-		keys = append(keys, jwt.ExpirationKey)
+		keys = append(keys, claimKeyExpiration)
 	}
 	if !c.notBefore.IsZero() {
-		keys = append(keys, jwt.NotBeforeKey)
+		keys = append(keys, claimKeyNotBefore)
 	}
 	if c.actorID != "" {
 		keys = append(keys, claimKeyActorID)
@@ -143,37 +144,37 @@ func (c *Claims) Keys() []string {
 // getClaim returns the value and presence of the named claim.
 func (c *Claims) getClaim(name string) (any, bool) {
 	switch name {
-	case jwt.JwtIDKey:
+	case claimKeyID:
 		if c.tokenID == "" {
 			return nil, false
 		}
 		return c.tokenID, true
-	case jwt.SubjectKey:
+	case claimKeySubject:
 		if c.subject == "" {
 			return nil, false
 		}
 		return c.subject, true
-	case jwt.IssuerKey:
+	case claimKeyIssuer:
 		if c.issuer == "" {
 			return nil, false
 		}
 		return c.issuer, true
-	case jwt.AudienceKey:
+	case claimKeyAudience:
 		if c.audience == nil {
 			return nil, false
 		}
 		return c.audience, true
-	case jwt.IssuedAtKey:
+	case claimKeyIssuedAt:
 		if c.issuedAt.IsZero() {
 			return nil, false
 		}
 		return c.issuedAt, true
-	case jwt.ExpirationKey:
+	case claimKeyExpiration:
 		if c.expiresAt.IsZero() {
 			return nil, false
 		}
 		return c.expiresAt, true
-	case jwt.NotBeforeKey:
+	case claimKeyNotBefore:
 		if c.notBefore.IsZero() {
 			return nil, false
 		}
@@ -235,43 +236,43 @@ func (c *Claims) getClaim(name string) (any, bool) {
 // Set assigns a value to the named claim with type coercion.
 func (c *Claims) Set(name string, value any) error {
 	switch name {
-	case jwt.JwtIDKey:
+	case claimKeyID:
 		v, err := assertType[string](name, value)
 		if err != nil {
 			return err
 		}
 		c.tokenID = v
-	case jwt.SubjectKey:
+	case claimKeySubject:
 		v, err := assertType[string](name, value)
 		if err != nil {
 			return err
 		}
 		c.subject = v
-	case jwt.IssuerKey:
+	case claimKeyIssuer:
 		v, err := assertType[string](name, value)
 		if err != nil {
 			return err
 		}
 		c.issuer = v
-	case jwt.AudienceKey:
+	case claimKeyAudience:
 		aud, err := coerceStringSlice(name, value, true)
 		if err != nil {
 			return err
 		}
 		c.audience = aud
-	case jwt.IssuedAtKey:
+	case claimKeyIssuedAt:
 		t, err := acceptTime(value)
 		if err != nil {
 			return errors.Wrapf(err, "invalid value for %s", name)
 		}
 		c.issuedAt = t
-	case jwt.ExpirationKey:
+	case claimKeyExpiration:
 		t, err := acceptTime(value)
 		if err != nil {
 			return errors.Wrapf(err, "invalid value for %s", name)
 		}
 		c.expiresAt = t
-	case jwt.NotBeforeKey:
+	case claimKeyNotBefore:
 		t, err := acceptTime(value)
 		if err != nil {
 			return errors.Wrapf(err, "invalid value for %s", name)
@@ -343,19 +344,19 @@ func (c *Claims) Set(name string, value any) error {
 // Remove zeros out the named claim.
 func (c *Claims) Remove(name string) error {
 	switch name {
-	case jwt.JwtIDKey:
+	case claimKeyID:
 		c.tokenID = ""
-	case jwt.SubjectKey:
+	case claimKeySubject:
 		c.subject = ""
-	case jwt.IssuerKey:
+	case claimKeyIssuer:
 		c.issuer = ""
-	case jwt.AudienceKey:
+	case claimKeyAudience:
 		c.audience = nil
-	case jwt.IssuedAtKey:
+	case claimKeyIssuedAt:
 		c.issuedAt = time.Time{}
-	case jwt.ExpirationKey:
+	case claimKeyExpiration:
 		c.expiresAt = time.Time{}
-	case jwt.NotBeforeKey:
+	case claimKeyNotBefore:
 		c.notBefore = time.Time{}
 	case claimKeyTokenType:
 		c.tokenType = ""
@@ -445,7 +446,7 @@ func deepCopyValue(v any) any {
 }
 
 // Clone returns a deep copy.
-func (c *Claims) Clone() (jwt.Token, error) {
+func (c *Claims) Clone() (*Claims, error) {
 	out := &Claims{
 		tokenID:    c.tokenID,
 		subject:    c.subject,
@@ -459,7 +460,6 @@ func (c *Claims) Clone() (jwt.Token, error) {
 		actorID:    c.actorID,
 		networkID:  c.networkID,
 		visibility: c.visibility,
-		options:    c.options,
 	}
 	if c.audience != nil {
 		out.audience = make([]string, len(c.audience))
@@ -493,29 +493,25 @@ func (c *Claims) Clone() (jwt.Token, error) {
 func (c Claims) MarshalJSON() ([]byte, error) {
 	m := make(map[string]any, 14)
 	if c.tokenID != "" {
-		m[jwt.JwtIDKey] = c.tokenID
+		m[claimKeyID] = c.tokenID
 	}
 	if c.subject != "" {
-		m[jwt.SubjectKey] = c.subject
+		m[claimKeySubject] = c.subject
 	}
 	if c.issuer != "" {
-		m[jwt.IssuerKey] = c.issuer
+		m[claimKeyIssuer] = c.issuer
 	}
 	if len(c.audience) > 0 {
-		if c.options.IsEnabled(jwt.FlattenAudience) && len(c.audience) == 1 {
-			m[jwt.AudienceKey] = c.audience[0]
-		} else {
-			m[jwt.AudienceKey] = c.audience
-		}
+		m[claimKeyAudience] = c.audience
 	}
 	if !c.issuedAt.IsZero() {
-		m[jwt.IssuedAtKey] = c.issuedAt.Unix()
+		m[claimKeyIssuedAt] = c.issuedAt.Unix()
 	}
 	if !c.expiresAt.IsZero() {
-		m[jwt.ExpirationKey] = c.expiresAt.Unix()
+		m[claimKeyExpiration] = c.expiresAt.Unix()
 	}
 	if !c.notBefore.IsZero() {
-		m[jwt.NotBeforeKey] = c.notBefore.Unix()
+		m[claimKeyNotBefore] = c.notBefore.Unix()
 	}
 	if c.actorID != "" {
 		m[claimKeyActorID] = c.actorID
@@ -576,25 +572,25 @@ func (c *Claims) UnmarshalJSON(data []byte) error {
 
 	for key, rawVal := range raw {
 		switch key {
-		case jwt.JwtIDKey:
+		case claimKeyID:
 			var s string
 			if err := json.Unmarshal(rawVal, &s); err != nil {
 				return errors.Wrapf(err, "unmarshal %s", key)
 			}
 			c.tokenID = s
-		case jwt.SubjectKey:
+		case claimKeySubject:
 			var s string
 			if err := json.Unmarshal(rawVal, &s); err != nil {
 				return errors.Wrapf(err, "unmarshal %s", key)
 			}
 			c.subject = s
-		case jwt.IssuerKey:
+		case claimKeyIssuer:
 			var s string
 			if err := json.Unmarshal(rawVal, &s); err != nil {
 				return errors.Wrapf(err, "unmarshal %s", key)
 			}
 			c.issuer = s
-		case jwt.AudienceKey:
+		case claimKeyAudience:
 			// audience can be string or []string
 			var aud []string
 			if err := json.Unmarshal(rawVal, &aud); err != nil {
@@ -605,19 +601,19 @@ func (c *Claims) UnmarshalJSON(data []byte) error {
 				aud = []string{single}
 			}
 			c.audience = aud
-		case jwt.IssuedAtKey:
+		case claimKeyIssuedAt:
 			t, err := unmarshalTime(rawVal)
 			if err != nil {
 				return errors.Wrapf(err, "unmarshal %s", key)
 			}
 			c.issuedAt = t
-		case jwt.ExpirationKey:
+		case claimKeyExpiration:
 			t, err := unmarshalTime(rawVal)
 			if err != nil {
 				return errors.Wrapf(err, "unmarshal %s", key)
 			}
 			c.expiresAt = t
-		case jwt.NotBeforeKey:
+		case claimKeyNotBefore:
 			t, err := unmarshalTime(rawVal)
 			if err != nil {
 				return errors.Wrapf(err, "unmarshal %s", key)

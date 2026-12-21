@@ -21,7 +21,7 @@ Generate a new cryptographic key in JWK format for signing or encryption.
 ### Options
 
 ```
-  -h, --help   help for generate
+  -h, --help[=true|false]   help for generate
 ```
 
 ### Options inherited from parent commands
@@ -34,7 +34,5 @@ Generate a new cryptographic key in JWK format for signing or encryption.
 ### See also
 
 - [talos jwk](talos-jwk) Generate JSON Web Keys (JWK/JWKS)
-- [talos jwk generate ecdsa](talos-jwk-generate-ecdsa) - Generate an ECDSA key pair
-- [talos jwk generate eddsa](talos-jwk-generate-eddsa) - Generate an EdDSA (Ed25519) key pair
 - [talos jwk generate hmac](talos-jwk-generate-hmac) - Generate an HMAC secret key
-- [talos jwk generate rsa](talos-jwk-generate-rsa) - Generate an RSA key pair
+- [talos jwk generate ml-dsa-44](talos-jwk-generate-ml-dsa-44) - Generate an ML-DSA-44 key pair

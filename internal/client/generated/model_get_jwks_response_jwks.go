@@ -20,7 +20,7 @@ var _ MappedNullable = &GetJWKSResponseJwks{}
 
 // GetJWKSResponseJwks A JSON Web Key Set (RFC 7517). Contains a single field `keys`, an array of JWK objects.
 type GetJWKSResponseJwks struct {
-	// Array of JWK objects. Each key has at minimum `kty` (key type) and `kid` (key ID) plus key-type-specific material (e.g. `x`/`crv` for OKP/Ed25519, `n`/`e` for RSA).
+	// Array of JWK objects. Each key is an ML-DSA-44 AKP JWK (RFC 9964) with `kty`, `kid`, `alg`, `use`, and public key material in `pub`.
 	Keys                 []GetJWKSResponseJwksKeysInner `json:"keys"`
 	AdditionalProperties map[string]interface{}
 }

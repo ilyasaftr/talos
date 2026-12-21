@@ -8,7 +8,6 @@ import (
 
 	"buf.build/go/protovalidate"
 	"github.com/cockroachdb/errors"
-	"github.com/lestrrat-go/jwx/v3/jwa"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc"
@@ -335,31 +334,15 @@ func (s *Public) GetJwks(ctx context.Context, _ *talosv2alpha1.GetJWKSRequest) (
 		return nil, errdef.InternalError("list signing keys").WithWrap(errors.WithStack(err))
 	}
 
-	if keySet.Len() == 0 {
+	if len(keySet.Keys) == 0 {
 		return nil, errdef.InternalError("no active signing keys found")
 	}
 
-	jwks := make([]any, 0, keySet.Len())
-	for i := range keySet.Len() {
-		jwkKey, ok := keySet.Key(i)
-		if !ok {
-			continue
-		}
-
-		// Symmetric keys (HMAC) must never appear in the public JWKS endpoint
-		// because they have no public/private distinction — exposing them leaks
-		// the secret material.
-		if jwkKey.KeyType() == jwa.OctetSeq() {
-			continue
-		}
-
-		publicJWK, err := jwkKey.PublicKey()
-		if err != nil {
-			continue
-		}
-
-		// Marshal to JSON and unmarshal to normalize types (jwa.KeyType -> string, etc.)
-		jsonBytes, err := json.Marshal(publicJWK)
+	// KeyService only loads ML-DSA-44 AKP keys, so there is no symmetric
+	// key material to filter here; Public() strips the private seed.
+	jwks := make([]any, 0, len(keySet.Keys))
+	for _, jwkKey := range keySet.Keys {
+		jsonBytes, err := json.Marshal(jwkKey.Public())
 		if err != nil {
 			continue
 		}
