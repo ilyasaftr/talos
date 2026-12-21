@@ -161,3 +161,38 @@ func TestDeriveToken_ScopeValidation(t *testing.T) {
 }
 
 // reviewed - @aeneasr - 2026-03-26
+
+// TestDeriveToken_DerivedTokenCannotDerive verifies a derived token cannot
+// mint successors, for both JWT and macaroon derived tokens, while the root
+// key still can.
+func TestDeriveToken_DerivedTokenCannotDerive(t *testing.T) {
+	t.Parallel()
+	svc, _, ctx := setupTestService(t)
+	createResp, err := svc.IssueApiKey(ctx, &talosv2alpha1.IssueApiKeyRequest{
+		Name: "root-key", ActorId: "test-org", Scopes: []string{"read"},
+	})
+	require.NoError(t, err)
+	for _, alg := range []talosv2alpha1.TokenAlgorithm{
+		talosv2alpha1.TokenAlgorithm_TOKEN_ALGORITHM_JWT,
+		talosv2alpha1.TokenAlgorithm_TOKEN_ALGORITHM_MACAROON,
+	} {
+		derived, err := svc.DeriveToken(ctx, &talosv2alpha1.DeriveTokenRequest{
+			Credential: createResp.Secret, Algorithm: alg, Ttl: durationpb.New(time.Hour),
+		})
+		require.NoError(t, err)
+		_, err = svc.DeriveToken(ctx, &talosv2alpha1.DeriveTokenRequest{
+			Credential: derived.Token.Token, Algorithm: alg, Ttl: durationpb.New(time.Hour),
+		})
+		require.Error(t, err, "derived token must not derive successors")
+		var herr *herodot.DefaultError
+		require.True(t, errors.As(err, &herr))
+		require.Equal(t, 400, herr.CodeField)
+	}
+	// Root key still derives after the rejections.
+	_, err = svc.DeriveToken(ctx, &talosv2alpha1.DeriveTokenRequest{
+		Credential: createResp.Secret,
+		Algorithm:  talosv2alpha1.TokenAlgorithm_TOKEN_ALGORITHM_JWT,
+		Ttl:        durationpb.New(time.Hour),
+	})
+	require.NoError(t, err)
+}
