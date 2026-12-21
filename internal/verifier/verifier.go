@@ -561,6 +561,18 @@ func (v *Verifier) VerifyAPIKey(ctx context.Context, credential string) (_ *db.I
 	return dbKey, dbCacheStatus, nil
 }
 
+// VerifyParentAPIKey verifies a credential presented as the parent for token
+// derivation. Derived tokens (JWT or macaroon) are rejected: only issued or
+// imported root credentials may mint derived tokens, so a leaked derived
+// token cannot re-mint successors and outlive parent revocation.
+func (v *Verifier) VerifyParentAPIKey(ctx context.Context, credential string) (*db.IssuedApiKey, cachecontrol.CacheStatus, error) {
+	route := crypto.RouteCredential(credential, v.getMacaroonPrefixes(ctx))
+	if route.Type == crypto.CredentialTypeDerivedJWT || route.Type == crypto.CredentialTypeDerivedMacaroon {
+		return nil, "", errdef.ErrForbidden().WithReasonf("derived tokens cannot derive new tokens")
+	}
+	return v.VerifyAPIKey(ctx, credential)
+}
+
 // verifyAPIKey verifies a generated API key using allowlist approach.
 // Returns the db.IssuedApiKey and any error.
 func (v *Verifier) verifyAPIKey(ctx context.Context, fullKey string) (_ *db.IssuedApiKey, err error) {
