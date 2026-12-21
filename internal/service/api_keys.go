@@ -973,7 +973,7 @@ func (s *Admin) DeriveToken(ctx context.Context, req *talosv2alpha1.DeriveTokenR
 	// Verify the API key token (works with JWT or opaque v1)
 	key, _, err := s.apiKeyVerifier.VerifyParentAPIKey(cachecontrol.WithCacheControl(ctx, cachecontrol.CacheControl{NoCache: true}), req.Credential)
 	if err != nil {
-		if errors.Is(err, errdef.ErrForbidden()) {
+		if errors.Is(err, errdef.ErrBadRequest()) {
 			return nil, err
 		}
 		if errors.Is(err, errdef.ErrAPIKeyRevoked()) {

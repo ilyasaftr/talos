@@ -124,7 +124,7 @@ func TestDeriveToken_ScopeValidation(t *testing.T) {
 		// Check that it's a forbidden error
 		var herodotErr *herodot.DefaultError
 		require.True(t, errors.As(err, &herodotErr), "error should be a herodot error")
-		require.True(t, errors.Is(err, errdef.ErrForbidden()), "error should be ErrForbidden")
+		require.True(t, errors.Is(err, errdef.ErrBadRequest()), "error should be ErrForbidden")
 		// Check the reason contains the expected message
 		assert.Contains(t, herodotErr.ReasonField, "requested scope 'admin' not available in parent key")
 	})

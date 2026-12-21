@@ -568,7 +568,7 @@ func (v *Verifier) VerifyAPIKey(ctx context.Context, credential string) (_ *db.I
 func (v *Verifier) VerifyParentAPIKey(ctx context.Context, credential string) (*db.IssuedApiKey, cachecontrol.CacheStatus, error) {
 	route := crypto.RouteCredential(credential, v.getMacaroonPrefixes(ctx))
 	if route.Type == crypto.CredentialTypeDerivedJWT || route.Type == crypto.CredentialTypeDerivedMacaroon {
-		return nil, "", errdef.ErrForbidden().WithReasonf("derived tokens cannot derive new tokens")
+		return nil, "", errdef.ErrBadRequest().WithReasonf("derived tokens cannot derive new tokens")
 	}
 	return v.VerifyAPIKey(ctx, credential)
 }
