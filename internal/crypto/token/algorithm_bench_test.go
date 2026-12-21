@@ -1,12 +1,10 @@
 package token
 
 import (
-	"crypto/ed25519"
+	"crypto/mldsa"
 	"testing"
 	"time"
 
-	"github.com/lestrrat-go/jwx/v3/jwa"
-	"github.com/lestrrat-go/jwx/v3/jwk"
 	"github.com/stretchr/testify/require"
 
 	"github.com/ory/talos/internal/crypto"
@@ -40,8 +38,8 @@ func setupBenchClaims(_ *testing.B) *Claims {
 
 // JWT Signing Benchmarks
 
-func BenchmarkJWT_Sign_EdDSA(b *testing.B) {
-	_, privateKey, err := ed25519.GenerateKey(nil)
+func BenchmarkJWT_Sign_MLDSA44(b *testing.B) {
+	privateKey, err := mldsa.GenerateKey(mldsa.MLDSA44())
 	require.NoError(b, err)
 
 	signer, err := NewJWTSigner(privateKey, "test-key")
@@ -60,20 +58,14 @@ func BenchmarkJWT_Sign_EdDSA(b *testing.B) {
 	}
 }
 
-func BenchmarkJWT_Verify_EdDSA(b *testing.B) {
-	_, privateKey, err := ed25519.GenerateKey(nil)
+func BenchmarkJWT_Verify_MLDSA44(b *testing.B) {
+	privateKey, err := mldsa.GenerateKey(mldsa.MLDSA44())
 	require.NoError(b, err)
 
 	signer, err := NewJWTSigner(privateKey, "test-key")
 	require.NoError(b, err)
 
-	// Build key set for standalone verification
-	pub, _ := signer.PublicKey()
-	k, _ := jwk.Import(pub)
-	_ = k.Set(jwk.KeyIDKey, signer.KeyID())
-	_ = k.Set(jwk.AlgorithmKey, jwa.EdDSA())
-	keySet := jwk.NewSet()
-	_ = keySet.AddKey(k)
+	keySet := keySetForSigners(b, signer)
 
 	claims := setupBenchClaims(b)
 	ctx := b.Context()
@@ -135,8 +127,8 @@ func BenchmarkMacaroon_Verify(b *testing.B) {
 
 // Parallel benchmarks for realistic workloads
 
-func BenchmarkJWT_Sign_EdDSA_Parallel(b *testing.B) {
-	_, privateKey, err := ed25519.GenerateKey(nil)
+func BenchmarkJWT_Sign_MLDSA44_Parallel(b *testing.B) {
+	privateKey, err := mldsa.GenerateKey(mldsa.MLDSA44())
 	require.NoError(b, err)
 
 	signer, err := NewJWTSigner(privateKey, "test-key")
@@ -157,20 +149,14 @@ func BenchmarkJWT_Sign_EdDSA_Parallel(b *testing.B) {
 	})
 }
 
-func BenchmarkJWT_Verify_EdDSA_Parallel(b *testing.B) {
-	_, privateKey, err := ed25519.GenerateKey(nil)
+func BenchmarkJWT_Verify_MLDSA44_Parallel(b *testing.B) {
+	privateKey, err := mldsa.GenerateKey(mldsa.MLDSA44())
 	require.NoError(b, err)
 
 	signer, err := NewJWTSigner(privateKey, "test-key")
 	require.NoError(b, err)
 
-	// Build key set for standalone verification
-	pub, _ := signer.PublicKey()
-	k, _ := jwk.Import(pub)
-	_ = k.Set(jwk.KeyIDKey, signer.KeyID())
-	_ = k.Set(jwk.AlgorithmKey, jwa.EdDSA())
-	keySet := jwk.NewSet()
-	_ = keySet.AddKey(k)
+	keySet := keySetForSigners(b, signer)
 
 	claims := setupBenchClaims(b)
 	ctx := b.Context()
@@ -237,7 +223,7 @@ func BenchmarkMacaroon_Verify_Parallel(b *testing.B) {
 // Token size benchmarks
 
 func BenchmarkTokenSize_JWT(b *testing.B) {
-	_, privateKey, err := ed25519.GenerateKey(nil)
+	privateKey, err := mldsa.GenerateKey(mldsa.MLDSA44())
 	require.NoError(b, err)
 
 	signer, err := NewJWTSigner(privateKey, "test-key")

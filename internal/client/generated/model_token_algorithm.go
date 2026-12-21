@@ -15,7 +15,7 @@ import (
 	"fmt"
 )
 
-// TokenAlgorithm - TOKEN_ALGORITHM_JWT: JWT with EdDSA (self-contained, signed)  - TOKEN_ALGORITHM_MACAROON: Macaroon with HMAC (self-contained, caveat-based)
+// TokenAlgorithm - TOKEN_ALGORITHM_JWT: JWT with ML-DSA-44 (self-contained, signed)  - TOKEN_ALGORITHM_MACAROON: Macaroon with HMAC (self-contained, caveat-based)
 type TokenAlgorithm string
 
 // List of TokenAlgorithm

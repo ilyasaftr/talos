@@ -2,14 +2,10 @@ package token
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
-	"crypto/rsa"
+	"crypto/mldsa"
 	"testing"
 	"time"
 
-	"github.com/lestrrat-go/jwx/v3/jwa"
-	"github.com/lestrrat-go/jwx/v3/jwk"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -26,19 +22,7 @@ type SignerTestCase struct {
 // buildJWTVerifyFunc returns a verify function for a JWTSigner using standalone verification.
 func buildJWTVerifyFunc(t *testing.T, signer *JWTSigner) func(ctx context.Context, _ *testing.T, tokenString string) (*Claims, error) {
 	t.Helper()
-	pub, err := signer.PublicKey()
-	require.NoError(t, err)
-	k, err := jwk.Import(pub)
-	require.NoError(t, err)
-	require.NoError(t, k.Set(jwk.KeyIDKey, signer.KeyID()))
-	switch signer.algorithm {
-	case JWTAlgorithmEdDSA:
-		require.NoError(t, k.Set(jwk.AlgorithmKey, jwa.EdDSA()))
-	case JWTAlgorithmRS256:
-		require.NoError(t, k.Set(jwk.AlgorithmKey, jwa.RS256()))
-	}
-	keySet := jwk.NewSet()
-	require.NoError(t, keySet.AddKey(k))
+	keySet := keySetForSigners(t, signer)
 	return func(ctx context.Context, _ *testing.T, tokenString string) (*Claims, error) {
 		return verifyJWTWithKeySet(ctx, tokenString, keySet, 0)
 	}
@@ -55,40 +39,21 @@ func buildMacaroonVerifyFunc(t *testing.T, hmacSecret []byte, prefix string) fun
 // getFullSignerTestCases returns test cases with proper verify functions.
 func getFullSignerTestCases(t *testing.T) []SignerTestCase {
 	t.Helper()
-	edKey := func() ed25519.PrivateKey {
-		_, priv, err := ed25519.GenerateKey(rand.Reader)
-		require.NoError(t, err)
-		return priv
-	}
-	rsaKey := func() *rsa.PrivateKey {
-		priv, err := rsa.GenerateKey(rand.Reader, 2048)
-		require.NoError(t, err)
-		return priv
-	}
-
-	edPriv := edKey()
-	rsaPriv := rsaKey()
+	priv, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	require.NoError(t, err)
 	macSecret := []byte("signer-test-hmac-secret-must-be-32-bytes!!")
 
-	edSigner, err := NewJWTSigner(edPriv, "test-key-ed25519")
-	require.NoError(t, err)
-	rsaSigner, err := NewJWTSigner(rsaPriv, "test-key-rsa")
+	jwtSigner, err := NewJWTSigner(priv, "test-key-mldsa44")
 	require.NoError(t, err)
 	macSigner, err := NewMacaroonSigner(macSecret, "https://test.example.com", "mc")
 	require.NoError(t, err)
 
 	return []SignerTestCase{
 		{
-			Name:         "JWT_EdDSA",
+			Name:         "JWT_MLDSA44",
 			Issuer:       "test-issuer",
-			CreateSigner: func(_ *testing.T) Signer { return edSigner },
-			Verify:       buildJWTVerifyFunc(t, edSigner),
-		},
-		{
-			Name:         "JWT_RS256",
-			Issuer:       "test-issuer",
-			CreateSigner: func(_ *testing.T) Signer { return rsaSigner },
-			Verify:       buildJWTVerifyFunc(t, rsaSigner),
+			CreateSigner: func(_ *testing.T) Signer { return jwtSigner },
+			Verify:       buildJWTVerifyFunc(t, jwtSigner),
 		},
 		{
 			Name:         "Macaroon_v2",
@@ -448,11 +413,8 @@ func TestSigner_PublicKeyAndKeyID(t *testing.T) {
 
 // Benchmark all signers
 func BenchmarkSigner_Sign(b *testing.B) {
-	_, edPriv, _ := ed25519.GenerateKey(rand.Reader)
-	edSigner, _ := NewJWTSigner(edPriv, "bench-ed25519")
-
-	rsaPriv, _ := rsa.GenerateKey(rand.Reader, 2048)
-	rsaSigner, _ := NewJWTSigner(rsaPriv, "bench-rsa")
+	priv, _ := mldsa.GenerateKey(mldsa.MLDSA44())
+	jwtSigner, _ := NewJWTSigner(priv, "bench-mldsa44")
 
 	macSecret := []byte("bench-signer-hmac-secret-must-be-32-bytes!!")
 	macSigner, _ := NewMacaroonSigner(macSecret, "https://bench.example.com", "mc")
@@ -461,8 +423,7 @@ func BenchmarkSigner_Sign(b *testing.B) {
 		name   string
 		signer Signer
 	}{
-		{"JWT_EdDSA", edSigner},
-		{"JWT_RS256", rsaSigner},
+		{"JWT_MLDSA44", jwtSigner},
 		{"Macaroon_v2", macSigner},
 	}
 
@@ -492,23 +453,9 @@ func BenchmarkSigner_Sign(b *testing.B) {
 }
 
 func BenchmarkSigner_Verify(b *testing.B) {
-	_, edPriv, _ := ed25519.GenerateKey(rand.Reader)
-	edSigner, _ := NewJWTSigner(edPriv, "bench-ed25519")
-	edPub, _ := edSigner.PublicKey()
-	edJWK, _ := jwk.Import(edPub)
-	_ = edJWK.Set(jwk.KeyIDKey, edSigner.KeyID())
-	_ = edJWK.Set(jwk.AlgorithmKey, jwa.EdDSA())
-	edKeySet := jwk.NewSet()
-	_ = edKeySet.AddKey(edJWK)
-
-	rsaPriv, _ := rsa.GenerateKey(rand.Reader, 2048)
-	rsaSigner, _ := NewJWTSigner(rsaPriv, "bench-rsa")
-	rsaPub, _ := rsaSigner.PublicKey()
-	rsaJWK, _ := jwk.Import(rsaPub)
-	_ = rsaJWK.Set(jwk.KeyIDKey, rsaSigner.KeyID())
-	_ = rsaJWK.Set(jwk.AlgorithmKey, jwa.RS256())
-	rsaKeySet := jwk.NewSet()
-	_ = rsaKeySet.AddKey(rsaJWK)
+	priv, _ := mldsa.GenerateKey(mldsa.MLDSA44())
+	jwtSigner, _ := NewJWTSigner(priv, "bench-mldsa44")
+	jwtKeySet := keySetForSigners(b, jwtSigner)
 
 	macSecret := []byte("bench-signer-hmac-secret-must-be-32-bytes!!")
 	macSigner, _ := NewMacaroonSigner(macSecret, "https://bench.example.com", "mc")
@@ -521,11 +468,8 @@ func BenchmarkSigner_Verify(b *testing.B) {
 	}
 
 	cases := []benchCase{
-		{"JWT_EdDSA", edSigner, func(ctx context.Context, token string) (*Claims, error) {
-			return verifyJWTWithKeySet(ctx, token, edKeySet, 0)
-		}},
-		{"JWT_RS256", rsaSigner, func(ctx context.Context, token string) (*Claims, error) {
-			return verifyJWTWithKeySet(ctx, token, rsaKeySet, 0)
+		{"JWT_MLDSA44", jwtSigner, func(ctx context.Context, token string) (*Claims, error) {
+			return verifyJWTWithKeySet(ctx, token, jwtKeySet, 0)
 		}},
 		{"Macaroon_v2", macSigner, func(ctx context.Context, token string) (*Claims, error) {
 			return VerifyMacaroonWithSecrets(ctx, token, macSecrets, []string{"https://bench.example.com"}, []string{"mc"}, testClockSkew)

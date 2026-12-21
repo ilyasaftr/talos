@@ -16,13 +16,14 @@ Generate JSON Web Keys (JWK/JWKS)
 
 ### Synopsis
 
-Generate cryptographic keys in JSON Web Key (JWK) format. Supports EdDSA (Ed25519), ECDSA (P-256,
-P-384, P-521), RSA, and HMAC algorithms.
+Generate cryptographic keys in JSON Web Key (JWK) format. Supports ML-DSA-44 (derived-token signing)
+and HMAC algorithms. Classical EdDSA/ECDSA/RSA generation was removed in the PQ Phase 1 pass:
+derived JWTs are ML-DSA-44 only.
 
 ### Options
 
 ```
-  -h, --help   help for jwk
+  -h, --help[=true|false]   help for jwk
 ```
 
 ### Options inherited from parent commands

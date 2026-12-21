@@ -122,8 +122,7 @@ func TestClaims_NetworkID_Clone(t *testing.T) {
 	cloned, err := claims.Clone()
 	require.NoError(t, err)
 
-	clonedClaims, ok := cloned.(*Claims)
-	require.True(t, ok)
+	clonedClaims := cloned
 	assert.Equal(t, "network-123", clonedClaims.GetNetworkID())
 
 	// Modifying clone should not affect original
@@ -366,8 +365,7 @@ func TestClaims_Visibility_Clone(t *testing.T) {
 	cloned, err := claims.Clone()
 	require.NoError(t, err)
 
-	clonedClaims, ok := cloned.(*Claims)
-	require.True(t, ok)
+	clonedClaims := cloned
 	assert.Equal(t, "public", clonedClaims.GetVisibility())
 
 	// Modifying clone should not affect original

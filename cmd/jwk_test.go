@@ -2,235 +2,114 @@ package cmd
 
 import (
 	"crypto"
+	"crypto/mldsa"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/lestrrat-go/jwx/v3/jwa"
-	"github.com/lestrrat-go/jwx/v3/jwk"
+	"github.com/go-jose/go-jose/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/ory/x/cmdx"
 )
 
-// parseJWKFromFile reads and parses a JWK from the given file path.
-func parseJWKFromFile(t *testing.T, outputFile string) jwk.Key {
+func parseJWKFromFile(t *testing.T, outputFile string) (jose.JSONWebKey, map[string]any) {
 	t.Helper()
-
 	data, err := os.ReadFile(outputFile)
 	require.NoError(t, err)
-
-	key, err := jwk.ParseKey(data)
-	require.NoError(t, err)
-
-	return key
+	var key jose.JSONWebKey
+	require.NoError(t, json.Unmarshal(data, &key))
+	raw := map[string]any{}
+	require.NoError(t, json.Unmarshal(data, &raw))
+	return key, raw
 }
 
-// parseJWKSFromFile reads and parses a JWKS from the given file path, returning the first key.
-func parseJWKSFromFile(t *testing.T, outputFile string) jwk.Key {
+func parseJWKSFromFile(t *testing.T, outputFile string) (jose.JSONWebKey, map[string]any) {
 	t.Helper()
-
 	data, err := os.ReadFile(outputFile)
 	require.NoError(t, err)
-
-	set, err := jwk.Parse(data)
-	require.NoError(t, err)
-	assert.Equal(t, 1, set.Len(), "JWKS should contain 1 key")
-
-	key, ok := set.Key(0)
+	var set jose.JSONWebKeySet
+	require.NoError(t, json.Unmarshal(data, &set))
+	require.Len(t, set.Keys, 1)
+	raw := map[string]any{}
+	require.NoError(t, json.Unmarshal(data, &raw))
+	keys, ok := raw["keys"].([]any)
 	require.True(t, ok)
-
-	return key
+	require.Len(t, keys, 1)
+	first, ok := keys[0].(map[string]any)
+	require.True(t, ok)
+	return set.Keys[0], first
 }
 
-// assertJWKFile parses a JWK from file and asserts its key type, algorithm, and key ID.
-func assertJWKFile(t *testing.T, outputFile string, keyType jwa.KeyType, alg, kid string) jwk.Key {
+func assertJWKFile(t *testing.T, outputFile, kty, alg, kid string) (jose.JSONWebKey, map[string]any) {
 	t.Helper()
-	key := parseJWKFromFile(t, outputFile)
-	assert.Equal(t, keyType, key.KeyType())
-	var gotAlg jwa.SignatureAlgorithm
-	require.NoError(t, key.Get(jwk.AlgorithmKey, &gotAlg))
-	assert.Equal(t, alg, gotAlg.String())
-	var gotKID string
-	require.NoError(t, key.Get(jwk.KeyIDKey, &gotKID))
-	assert.Equal(t, kid, gotKID)
-	return key
+	key, raw := parseJWKFromFile(t, outputFile)
+	assert.Equal(t, kty, raw["kty"])
+	assert.Equal(t, alg, key.Algorithm)
+	assert.Equal(t, kid, key.KeyID)
+	return key, raw
 }
 
-func TestJWKGenerateEdDSA(t *testing.T) {
+func TestJWKGenerateMLDSA44(t *testing.T) {
 	t.Parallel()
 
-	// Test basic EdDSA generation with multiple flags in one key generation
-	t.Run("generate EdDSA key with all flags", func(t *testing.T) {
+	t.Run("generate ML-DSA-44 key with all flags", func(t *testing.T) {
 		t.Parallel()
-
 		outputFile := filepath.Join(t.TempDir(), "key.json")
 		_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil,
-			"jwk", "generate", "eddsa", "--kid", "test-key-1", "--use", "sig", "--output", outputFile)
+			"jwk", "generate", "ml-dsa-44", "--kid", "test-key-1", "--use", "sig", "--output", outputFile)
 		require.NoError(t, err)
-
-		key := assertJWKFile(t, outputFile, jwa.OKP(), jwa.EdDSA().String(), "test-key-1")
-
-		// Verify sig usage
-		var use string
-		require.NoError(t, key.Get(jwk.KeyUsageKey, &use))
-		assert.Equal(t, "sig", use)
+		key, raw := assertJWKFile(t, outputFile, "AKP", "ML-DSA-44", "test-key-1")
+		assert.Equal(t, "sig", key.Use)
+		assert.Contains(t, raw, "pub")
+		assert.Contains(t, raw, "priv")
+		priv, ok := key.Key.(*mldsa.PrivateKey)
+		require.True(t, ok)
+		assert.Equal(t, mldsa.MLDSA44(), priv.PublicKey().Parameters())
 	})
 
-	t.Run("generate EdDSA public key only", func(t *testing.T) {
+	t.Run("generate ML-DSA-44 public key only", func(t *testing.T) {
 		t.Parallel()
-
 		outputFile := filepath.Join(t.TempDir(), "key.json")
 		_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil,
-			"jwk", "generate", "eddsa", "--public-only", "--output", outputFile)
+			"jwk", "generate", "ml-dsa-44", "--public-only", "--output", outputFile)
 		require.NoError(t, err)
-
-		key := parseJWKFromFile(t, outputFile)
-		assert.Equal(t, jwa.OKP(), key.KeyType())
-		var dKey any
-		hasPrivate := key.Get("d", &dKey) == nil
-		assert.False(t, hasPrivate, "public key should not have 'd' field")
+		key, raw := parseJWKFromFile(t, outputFile)
+		assert.Equal(t, "AKP", raw["kty"])
+		assert.Contains(t, raw, "pub")
+		assert.NotContains(t, raw, "priv", "public key should not have priv field")
+		_, ok := key.Key.(*mldsa.PublicKey)
+		assert.True(t, ok)
 	})
 
-	t.Run("generate EdDSA key as JWKS", func(t *testing.T) {
+	t.Run("generate ML-DSA-44 key as JWKS", func(t *testing.T) {
 		t.Parallel()
-
 		outputFile := filepath.Join(t.TempDir(), "key.json")
 		_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil,
-			"jwk", "generate", "eddsa", "--jwks", "--output", outputFile)
+			"jwk", "generate", "ml-dsa-44", "--jwks", "--output", outputFile)
 		require.NoError(t, err)
-
-		key := parseJWKSFromFile(t, outputFile)
-		assert.Equal(t, jwa.OKP(), key.KeyType())
+		key, raw := parseJWKSFromFile(t, outputFile)
+		assert.Equal(t, "AKP", raw["kty"])
+		assert.Equal(t, "ML-DSA-44", key.Algorithm)
 	})
 
-	t.Run("reject alg flag", func(t *testing.T) {
+	t.Run("reject alg flag and classical subcommands", func(t *testing.T) {
 		t.Parallel()
-
-		_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil,
-			"jwk", "generate", "eddsa", "--alg", "EdDSA", "--output", filepath.Join(t.TempDir(), "key.json"))
-		require.Error(t, err)
-	})
-}
-
-func TestJWKGenerateECDSA(t *testing.T) {
-	t.Parallel()
-
-	// Test P-256 (default) with custom kid - covers default curve and kid flag
-	t.Run("generate P-256 ECDSA key with custom kid", func(t *testing.T) {
-		t.Parallel()
-
-		outputFile := filepath.Join(t.TempDir(), "key.json")
-		_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil,
-			"jwk", "generate", "ecdsa", "--kid", "ecdsa-key-1", "--output", outputFile)
-		require.NoError(t, err)
-
-		assertJWKFile(t, outputFile, jwa.EC(), jwa.ES256().String(), "ecdsa-key-1")
-	})
-
-	// Test P-521 curve - verifies curve flag works (P-384 uses same code path, skipped)
-	t.Run("generate P-521 ECDSA key", func(t *testing.T) {
-		t.Parallel()
-
-		outputFile := filepath.Join(t.TempDir(), "key.json")
-		_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil,
-			"jwk", "generate", "ecdsa", "--curve", "P-521", "--output", outputFile)
-		require.NoError(t, err)
-
-		key := parseJWKFromFile(t, outputFile)
-		assert.Equal(t, jwa.EC(), key.KeyType())
-		var alg jwa.SignatureAlgorithm
-		require.NoError(t, key.Get(jwk.AlgorithmKey, &alg))
-		assert.Equal(t, jwa.ES512().String(), alg.String())
-	})
-
-	// Test error handling for invalid curve (no key generation)
-	t.Run("reject invalid curve", func(t *testing.T) {
-		t.Parallel()
-
-		_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil,
-			"jwk", "generate", "ecdsa", "--curve", "P-128", "--output", filepath.Join(t.TempDir(), "key.json"))
-		require.Error(t, err)
-	})
-
-	t.Run("reject alg flag", func(t *testing.T) {
-		t.Parallel()
-
-		_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil,
-			"jwk", "generate", "ecdsa", "--alg", "ES256", "--output", filepath.Join(t.TempDir(), "key.json"))
-		require.Error(t, err)
-	})
-}
-
-func TestJWKGenerateRSA(t *testing.T) {
-	t.Parallel()
-
-	// RSA key generation with custom algorithm and kid
-	t.Run("generate RSA key with all flags", func(t *testing.T) {
-		t.Parallel()
-
-		outputFile := filepath.Join(t.TempDir(), "key.json")
-		_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil,
-			"jwk", "generate", "rsa", "--alg", "RS512", "--kid", "rsa-key-1", "--output", outputFile)
-		require.NoError(t, err)
-
-		assertJWKFile(t, outputFile, jwa.RSA(), "RS512", "rsa-key-1")
-	})
-
-	t.Run("reject bits below minimum", func(t *testing.T) {
-		t.Parallel()
-
-		_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil,
-			"jwk", "generate", "rsa", "--bits", "1024", "--output", filepath.Join(t.TempDir(), "key.json"))
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "below minimum of 2048")
-	})
-
-	t.Run("reject bits above maximum", func(t *testing.T) {
-		t.Parallel()
-
-		_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil,
-			"jwk", "generate", "rsa", "--bits", "8193", "--output", filepath.Join(t.TempDir(), "key.json"))
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "exceeds maximum of 8192 bits")
-	})
-
-	t.Run("reject incompatible algorithm families", func(t *testing.T) {
-		t.Parallel()
-
-		for _, alg := range []string{"HS256", "ES256", "EdDSA", "HS512"} {
-			t.Run(alg, func(t *testing.T) {
-				t.Parallel()
-
-				_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil,
-					"jwk", "generate", "rsa", "--bits", "2048", "--alg", alg, "--output", filepath.Join(t.TempDir(), "key.json"))
-				require.Error(t, err)
-				assert.Contains(t, err.Error(), "not valid for RSA keys")
-			})
-		}
-	})
-
-	t.Run("accept all valid RSA algorithm families", func(t *testing.T) {
-		t.Parallel()
-
-		for _, alg := range []string{"RS256", "RS384", "RS512", "PS256", "PS384", "PS512"} {
-			t.Run(alg, func(t *testing.T) {
-				t.Parallel()
-
-				outputFile := filepath.Join(t.TempDir(), "key.json")
-				_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil,
-					"jwk", "generate", "rsa", "--bits", "2048", "--alg", alg, "--output", outputFile)
-				require.NoError(t, err)
-
-				key := parseJWKFromFile(t, outputFile)
-				var gotAlg jwa.SignatureAlgorithm
-				require.NoError(t, key.Get(jwk.AlgorithmKey, &gotAlg))
-				assert.Equal(t, alg, gotAlg.String())
-			})
+		for _, args := range [][]string{
+			{"jwk", "generate", "ml-dsa-44", "--alg", "ML-DSA-44"},
+			{"jwk", "generate", "eddsa"},
+			{"jwk", "generate", "ecdsa"},
+			{"jwk", "generate", "rsa"},
+		} {
+			args = append(args, "--output", filepath.Join(t.TempDir(), "key.json"))
+			_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil, args...)
+			require.Error(t, err, args)
 		}
 	})
 }
@@ -238,272 +117,140 @@ func TestJWKGenerateRSA(t *testing.T) {
 func TestJWKGenerateHMAC(t *testing.T) {
 	t.Parallel()
 
-	// Test HMAC with default bits and custom kid
 	t.Run("generate HMAC secret with default bits", func(t *testing.T) {
 		t.Parallel()
-
 		outputFile := filepath.Join(t.TempDir(), "key.json")
 		_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil,
 			"jwk", "generate", "hmac", "--kid", "hmac-secret-1", "--output", outputFile)
 		require.NoError(t, err)
-
-		assertJWKFile(t, outputFile, jwa.OctetSeq(), jwa.HS512().String(), "hmac-secret-1")
+		key, _ := assertJWKFile(t, outputFile, "oct", "HS512", "hmac-secret-1")
+		secret, ok := key.Key.([]byte)
+		require.True(t, ok)
+		assert.Len(t, secret, 64)
 	})
 
-	// Test error handling for non-multiple-of-8 bits
 	t.Run("reject non-multiple-of-8 bits", func(t *testing.T) {
 		t.Parallel()
-
 		_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil,
 			"jwk", "generate", "hmac", "--bits", "100", "--output", filepath.Join(t.TempDir(), "key.json"))
 		require.Error(t, err)
 	})
 
-	// Test error handling for bits below minimum
 	t.Run("reject bits below minimum", func(t *testing.T) {
 		t.Parallel()
-
 		_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil,
 			"jwk", "generate", "hmac", "--bits", "128", "--output", filepath.Join(t.TempDir(), "key.json"))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "below minimum of 256")
 	})
 
-	t.Run("reject public-only flag", func(t *testing.T) {
+	t.Run("reject public-only and alg flags", func(t *testing.T) {
 		t.Parallel()
-
-		_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil,
-			"jwk", "generate", "hmac", "--public-only", "--output", filepath.Join(t.TempDir(), "key.json"))
-		require.Error(t, err)
-	})
-
-	t.Run("reject alg flag", func(t *testing.T) {
-		t.Parallel()
-
-		_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil,
-			"jwk", "generate", "hmac", "--alg", "HS256", "--output", filepath.Join(t.TempDir(), "key.json"))
-		require.Error(t, err)
+		for _, flag := range [][]string{{"--public-only"}, {"--alg", "HS256"}} {
+			args := append([]string{"jwk", "generate", "hmac"}, flag...)
+			args = append(args, "--output", filepath.Join(t.TempDir(), "key.json"))
+			_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil, args...)
+			require.Error(t, err, flag)
+		}
 	})
 }
 
-// TestJWKKeyUsability verifies generated keys can be parsed and used for signing.
-// This is a single test that covers key usability without duplicating algorithm tests.
 func TestJWKKeyUsability(t *testing.T) {
 	t.Parallel()
-
-	tmpDir := t.TempDir()
-	outputFile := filepath.Join(tmpDir, "key.json")
-
+	outputFile := filepath.Join(t.TempDir(), "key.json")
 	rootCmd := NewRoot()
-	rootCmd.SetArgs([]string{"jwk", "generate", "eddsa", "--output", outputFile})
-	err := rootCmd.Execute()
-	require.NoError(t, err)
-
-	data, err := os.ReadFile(outputFile)
-	require.NoError(t, err)
-
-	key, err := jwk.ParseKey(data)
-	require.NoError(t, err)
-
-	// Verify we can extract the raw key (would be used for signing)
-	var rawKey any
-	err = jwk.Export(key, &rawKey)
-	require.NoError(t, err)
-	assert.NotNil(t, rawKey)
-
-	// Verify we can get the public key
-	pubKey, err := key.PublicKey()
-	require.NoError(t, err)
-	assert.NotNil(t, pubKey)
+	rootCmd.SetArgs([]string{"jwk", "generate", "ml-dsa-44", "--output", outputFile})
+	require.NoError(t, rootCmd.Execute())
+	key, _ := parseJWKFromFile(t, outputFile)
+	priv, ok := key.Key.(*mldsa.PrivateKey)
+	require.True(t, ok)
+	assert.NotNil(t, priv.PublicKey())
 }
 
-// TestJWKFingerprintDeterminism verifies that auto-generated key IDs are the
-// RFC 7638 thumbprint of the key, so any standards-compliant consumer can
-// recompute the identical kid.
 func TestJWKFingerprintDeterminism(t *testing.T) {
 	t.Parallel()
-
-	// Generate a key without a custom kid.
-	tmpDir := t.TempDir()
-
-	outputFile1 := filepath.Join(tmpDir, "key1.json")
-	rootCmd1 := NewRoot()
-	rootCmd1.SetArgs([]string{"jwk", "generate", "eddsa", "--output", outputFile1})
-	require.NoError(t, rootCmd1.Execute())
-
-	data1, err := os.ReadFile(outputFile1)
+	outputFile := filepath.Join(t.TempDir(), "key.json")
+	rootCmd := NewRoot()
+	rootCmd.SetArgs([]string{"jwk", "generate", "ml-dsa-44", "--output", outputFile})
+	require.NoError(t, rootCmd.Execute())
+	key, _ := parseJWKFromFile(t, outputFile)
+	require.NotEmpty(t, key.KeyID)
+	tp, err := key.Thumbprint(crypto.SHA256)
 	require.NoError(t, err)
-	key1, err := jwk.ParseKey(data1)
-	require.NoError(t, err)
-
-	var kid1 string
-	require.NoError(t, key1.Get(jwk.KeyIDKey, &kid1))
-	assert.NotEmpty(t, kid1, "auto-generated key ID should not be empty")
-
-	// The kid must equal the RFC 7638 thumbprint, base64url-encoded without
-	// padding, computed independently from the published key.
-	tp, err := key1.Thumbprint(crypto.SHA256)
-	require.NoError(t, err)
-	assert.Equal(t, base64.RawURLEncoding.EncodeToString(tp), kid1,
+	assert.Equal(t, base64.RawURLEncoding.EncodeToString(tp), key.KeyID,
 		"kid must equal the RFC 7638 SHA-256 thumbprint")
-	assert.NotContains(t, kid1, "=", "kid must use base64url without padding")
-	assert.False(t, strings.ContainsAny(kid1, "+/"),
-		"kid must use base64url alphabet, not standard base64")
+	assert.NotContains(t, key.KeyID, "=")
+	assert.False(t, strings.ContainsAny(key.KeyID, "+/"))
 }
 
-// TestJWKHMACFingerprintIsRFC7638 verifies symmetric (oct) keys also get an
-// RFC 7638 thumbprint kid, exercising the no-public-key code path.
 func TestJWKHMACFingerprintIsRFC7638(t *testing.T) {
 	t.Parallel()
-
-	tmpDir := t.TempDir()
-	outputFile := filepath.Join(tmpDir, "hmac.json")
+	outputFile := filepath.Join(t.TempDir(), "hmac.json")
 	rootCmd := NewRoot()
 	rootCmd.SetArgs([]string{"jwk", "generate", "hmac", "--output", outputFile})
 	require.NoError(t, rootCmd.Execute())
-
-	data, err := os.ReadFile(outputFile)
-	require.NoError(t, err)
-	key, err := jwk.ParseKey(data)
-	require.NoError(t, err)
-
-	var kid string
-	require.NoError(t, key.Get(jwk.KeyIDKey, &kid))
-
-	tp, err := key.Thumbprint(crypto.SHA256)
-	require.NoError(t, err)
-	assert.Equal(t, base64.RawURLEncoding.EncodeToString(tp), kid,
+	key, _ := parseJWKFromFile(t, outputFile)
+	secret, ok := key.Key.([]byte)
+	require.True(t, ok)
+	canonical := fmt.Sprintf(`{"k":%q,"kty":"oct"}`, base64.RawURLEncoding.EncodeToString(secret))
+	sum := sha256.Sum256([]byte(canonical))
+	assert.Equal(t, base64.RawURLEncoding.EncodeToString(sum[:]), key.KeyID,
 		"oct key kid must equal the RFC 7638 SHA-256 thumbprint")
-	assert.NotContains(t, kid, "=", "kid must use base64url without padding")
+	assert.NotContains(t, key.KeyID, "=")
 }
 
-// TestJWKCustomKIDOverride verifies that custom key IDs override auto-generation.
 func TestJWKCustomKIDOverride(t *testing.T) {
 	t.Parallel()
-
-	tmpDir := t.TempDir()
-	outputFile := filepath.Join(tmpDir, "key.json")
-
+	outputFile := filepath.Join(t.TempDir(), "key.json")
 	rootCmd := NewRoot()
-	rootCmd.SetArgs([]string{"jwk", "generate", "eddsa", "--kid", "custom-prod-key", "--output", outputFile})
+	rootCmd.SetArgs([]string{"jwk", "generate", "ml-dsa-44", "--kid", "custom-prod-key", "--output", outputFile})
 	require.NoError(t, rootCmd.Execute())
-
-	data, err := os.ReadFile(outputFile)
-	require.NoError(t, err)
-	key, err := jwk.ParseKey(data)
-	require.NoError(t, err)
-
-	// Verify custom kid is used, not auto-generated fingerprint
-	var kid string
-	require.NoError(t, key.Get(jwk.KeyIDKey, &kid))
-	assert.Equal(t, "custom-prod-key", kid, "custom kid should override auto-generation")
+	key, _ := parseJWKFromFile(t, outputFile)
+	assert.Equal(t, "custom-prod-key", key.KeyID)
 }
 
 func TestJWKEdgeCases(t *testing.T) {
 	t.Parallel()
 
-	// Large RSA key - expensive, skip in short mode
-	t.Run("very large RSA key (8192 bits)", func(t *testing.T) {
-		t.Parallel()
-
-		if testing.Short() {
-			t.Skip("Skipping slow test in short mode")
-		}
-		if os.Getenv("CI") != "" {
-			t.Skip("Skipping 8192-bit RSA key generation in CI (too slow)")
-		}
-
-		tmpDir := t.TempDir()
-		outputFile := filepath.Join(tmpDir, "rsa-8192.json")
-
-		rootCmd := NewRoot()
-		rootCmd.SetArgs([]string{"jwk", "generate", "rsa", "--bits", "8192", "--output", outputFile})
-		err := rootCmd.Execute()
-		require.NoError(t, err)
-
-		data, err := os.ReadFile(outputFile)
-		require.NoError(t, err)
-
-		key, err := jwk.ParseKey(data)
-		require.NoError(t, err)
-		assert.Equal(t, jwa.RSA(), key.KeyType())
-	})
-
-	// Error case: non-existent directory (tests error handling, key generation aborted on write)
 	t.Run("non-existent parent directory", func(t *testing.T) {
 		t.Parallel()
-
-		tmpDir := t.TempDir()
-		outputFile := filepath.Join(tmpDir, "nonexistent", "subdir", "key.json")
-
+		outputFile := filepath.Join(t.TempDir(), "nonexistent", "subdir", "key.json")
 		rootCmd := NewRoot()
-		rootCmd.SetArgs([]string{"jwk", "generate", "eddsa", "--output", outputFile})
+		rootCmd.SetArgs([]string{"jwk", "generate", "ml-dsa-44", "--output", outputFile})
 		err := rootCmd.Execute()
-
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no such file or directory")
 	})
 
-	// Special characters in filename - single key generation tests filesystem handling
 	t.Run("special characters in filename", func(t *testing.T) {
 		t.Parallel()
-
-		tmpDir := t.TempDir()
-		// Use unicode filename to test filesystem handling
-		outputFile := filepath.Join(tmpDir, "key-файл-🔑.json")
-
+		outputFile := filepath.Join(t.TempDir(), "key-файл-🔑.json")
 		rootCmd := NewRoot()
-		rootCmd.SetArgs([]string{"jwk", "generate", "eddsa", "--output", outputFile})
-		err := rootCmd.Execute()
+		rootCmd.SetArgs([]string{"jwk", "generate", "ml-dsa-44", "--output", outputFile})
+		require.NoError(t, rootCmd.Execute())
+		_, err := os.Stat(outputFile)
 		require.NoError(t, err)
-
-		_, err = os.Stat(outputFile)
-		require.NoError(t, err)
-
-		data, err := os.ReadFile(outputFile)
-		require.NoError(t, err)
-
-		_, err = jwk.ParseKey(data)
-		require.NoError(t, err)
+		parseJWKFromFile(t, outputFile)
 	})
 
-	// Overwrite existing file
 	t.Run("overwrite existing file", func(t *testing.T) {
 		t.Parallel()
-
-		tmpDir := t.TempDir()
-		outputFile := filepath.Join(tmpDir, "existing.json")
-
-		err := os.WriteFile(outputFile, []byte("existing content"), 0o600)
-		require.NoError(t, err)
-
+		outputFile := filepath.Join(t.TempDir(), "existing.json")
+		require.NoError(t, os.WriteFile(outputFile, []byte("existing content"), 0o600))
 		rootCmd := NewRoot()
-		rootCmd.SetArgs([]string{"jwk", "generate", "eddsa", "--output", outputFile})
-		err = rootCmd.Execute()
-		require.NoError(t, err)
-
+		rootCmd.SetArgs([]string{"jwk", "generate", "ml-dsa-44", "--output", outputFile})
+		require.NoError(t, rootCmd.Execute())
 		data, err := os.ReadFile(outputFile)
 		require.NoError(t, err)
-
 		assert.NotEqual(t, "existing content", string(data))
-
-		_, err = jwk.ParseKey(data)
-		require.NoError(t, err)
+		parseJWKFromFile(t, outputFile)
 	})
 }
 
 func TestGetJWKSCmd(t *testing.T) {
-	// Not parallel: setupTestServer starts a real serve command in-process,
-	// which registers metrics with prometheus.DefaultRegisterer. Parallel runs
-	// of this test would panic with duplicate registration.
-
 	tc := setupTestServer(t)
-
 	stdout, _ := tc.execNoErr(t, "jwk", "get")
-
 	var jwks map[string]any
 	require.NoError(t, json.Unmarshal([]byte(stdout), &jwks))
 	assert.Contains(t, jwks, "keys", "JWKS should contain 'keys' field")
 }
-
-// reviewed - @aeneasr - 2026-03-25

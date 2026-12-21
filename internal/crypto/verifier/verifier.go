@@ -37,7 +37,7 @@ func (v *Verifier) VerifyJWT(ctx context.Context, tokenString string, allowedIss
 		return nil, errdef.ErrServiceUnavailable().WithReasonf("get signing keys").WithWrap(errors.WithStack(err))
 	}
 
-	if keySet.Len() == 0 {
+	if len(keySet.Keys) == 0 {
 		return nil, errdef.ErrServiceUnavailable().WithReasonf("no active signing keys available")
 	}
 

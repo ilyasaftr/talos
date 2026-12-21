@@ -5,14 +5,10 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **Alg** | Pointer to **string** |  | [optional] 
-**Crv** | Pointer to **string** |  | [optional] 
-**E** | Pointer to **string** |  | [optional] 
 **Kid** | **string** |  | 
 **Kty** | **string** |  | 
-**N** | Pointer to **string** |  | [optional] 
+**Pub** | Pointer to **string** |  | [optional] 
 **Use** | Pointer to **string** |  | [optional] 
-**X** | Pointer to **string** |  | [optional] 
-**Y** | Pointer to **string** |  | [optional] 
 
 ## Methods
 
@@ -58,56 +54,6 @@ SetAlg sets Alg field to given value.
 
 HasAlg returns a boolean if a field has been set.
 
-### GetCrv
-
-`func (o *GetJWKSResponseJwksKeysInner) GetCrv() string`
-
-GetCrv returns the Crv field if non-nil, zero value otherwise.
-
-### GetCrvOk
-
-`func (o *GetJWKSResponseJwksKeysInner) GetCrvOk() (*string, bool)`
-
-GetCrvOk returns a tuple with the Crv field if it's non-nil, zero value otherwise
-and a boolean to check if the value has been set.
-
-### SetCrv
-
-`func (o *GetJWKSResponseJwksKeysInner) SetCrv(v string)`
-
-SetCrv sets Crv field to given value.
-
-### HasCrv
-
-`func (o *GetJWKSResponseJwksKeysInner) HasCrv() bool`
-
-HasCrv returns a boolean if a field has been set.
-
-### GetE
-
-`func (o *GetJWKSResponseJwksKeysInner) GetE() string`
-
-GetE returns the E field if non-nil, zero value otherwise.
-
-### GetEOk
-
-`func (o *GetJWKSResponseJwksKeysInner) GetEOk() (*string, bool)`
-
-GetEOk returns a tuple with the E field if it's non-nil, zero value otherwise
-and a boolean to check if the value has been set.
-
-### SetE
-
-`func (o *GetJWKSResponseJwksKeysInner) SetE(v string)`
-
-SetE sets E field to given value.
-
-### HasE
-
-`func (o *GetJWKSResponseJwksKeysInner) HasE() bool`
-
-HasE returns a boolean if a field has been set.
-
 ### GetKid
 
 `func (o *GetJWKSResponseJwksKeysInner) GetKid() string`
@@ -148,30 +94,30 @@ and a boolean to check if the value has been set.
 SetKty sets Kty field to given value.
 
 
-### GetN
+### GetPub
 
-`func (o *GetJWKSResponseJwksKeysInner) GetN() string`
+`func (o *GetJWKSResponseJwksKeysInner) GetPub() string`
 
-GetN returns the N field if non-nil, zero value otherwise.
+GetPub returns the Pub field if non-nil, zero value otherwise.
 
-### GetNOk
+### GetPubOk
 
-`func (o *GetJWKSResponseJwksKeysInner) GetNOk() (*string, bool)`
+`func (o *GetJWKSResponseJwksKeysInner) GetPubOk() (*string, bool)`
 
-GetNOk returns a tuple with the N field if it's non-nil, zero value otherwise
+GetPubOk returns a tuple with the Pub field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
-### SetN
+### SetPub
 
-`func (o *GetJWKSResponseJwksKeysInner) SetN(v string)`
+`func (o *GetJWKSResponseJwksKeysInner) SetPub(v string)`
 
-SetN sets N field to given value.
+SetPub sets Pub field to given value.
 
-### HasN
+### HasPub
 
-`func (o *GetJWKSResponseJwksKeysInner) HasN() bool`
+`func (o *GetJWKSResponseJwksKeysInner) HasPub() bool`
 
-HasN returns a boolean if a field has been set.
+HasPub returns a boolean if a field has been set.
 
 ### GetUse
 
@@ -197,56 +143,6 @@ SetUse sets Use field to given value.
 `func (o *GetJWKSResponseJwksKeysInner) HasUse() bool`
 
 HasUse returns a boolean if a field has been set.
-
-### GetX
-
-`func (o *GetJWKSResponseJwksKeysInner) GetX() string`
-
-GetX returns the X field if non-nil, zero value otherwise.
-
-### GetXOk
-
-`func (o *GetJWKSResponseJwksKeysInner) GetXOk() (*string, bool)`
-
-GetXOk returns a tuple with the X field if it's non-nil, zero value otherwise
-and a boolean to check if the value has been set.
-
-### SetX
-
-`func (o *GetJWKSResponseJwksKeysInner) SetX(v string)`
-
-SetX sets X field to given value.
-
-### HasX
-
-`func (o *GetJWKSResponseJwksKeysInner) HasX() bool`
-
-HasX returns a boolean if a field has been set.
-
-### GetY
-
-`func (o *GetJWKSResponseJwksKeysInner) GetY() string`
-
-GetY returns the Y field if non-nil, zero value otherwise.
-
-### GetYOk
-
-`func (o *GetJWKSResponseJwksKeysInner) GetYOk() (*string, bool)`
-
-GetYOk returns a tuple with the Y field if it's non-nil, zero value otherwise
-and a boolean to check if the value has been set.
-
-### SetY
-
-`func (o *GetJWKSResponseJwksKeysInner) SetY(v string)`
-
-SetY sets Y field to given value.
-
-### HasY
-
-`func (o *GetJWKSResponseJwksKeysInner) HasY() bool`
-
-HasY returns a boolean if a field has been set.
 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)

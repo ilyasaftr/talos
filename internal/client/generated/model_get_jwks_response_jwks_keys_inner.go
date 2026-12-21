@@ -21,14 +21,10 @@ var _ MappedNullable = &GetJWKSResponseJwksKeysInner{}
 // GetJWKSResponseJwksKeysInner struct for GetJWKSResponseJwksKeysInner
 type GetJWKSResponseJwksKeysInner struct {
 	Alg                  *string `json:"alg,omitempty"`
-	Crv                  *string `json:"crv,omitempty"`
-	E                    *string `json:"e,omitempty"`
 	Kid                  string  `json:"kid"`
 	Kty                  string  `json:"kty"`
-	N                    *string `json:"n,omitempty"`
+	Pub                  *string `json:"pub,omitempty"`
 	Use                  *string `json:"use,omitempty"`
-	X                    *string `json:"x,omitempty"`
-	Y                    *string `json:"y,omitempty"`
 	AdditionalProperties map[string]interface{}
 }
 
@@ -85,70 +81,6 @@ func (o *GetJWKSResponseJwksKeysInner) SetAlg(v string) {
 	o.Alg = &v
 }
 
-// GetCrv returns the Crv field value if set, zero value otherwise.
-func (o *GetJWKSResponseJwksKeysInner) GetCrv() string {
-	if o == nil || IsNil(o.Crv) {
-		var ret string
-		return ret
-	}
-	return *o.Crv
-}
-
-// GetCrvOk returns a tuple with the Crv field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-func (o *GetJWKSResponseJwksKeysInner) GetCrvOk() (*string, bool) {
-	if o == nil || IsNil(o.Crv) {
-		return nil, false
-	}
-	return o.Crv, true
-}
-
-// HasCrv returns a boolean if a field has been set.
-func (o *GetJWKSResponseJwksKeysInner) HasCrv() bool {
-	if o != nil && !IsNil(o.Crv) {
-		return true
-	}
-
-	return false
-}
-
-// SetCrv gets a reference to the given string and assigns it to the Crv field.
-func (o *GetJWKSResponseJwksKeysInner) SetCrv(v string) {
-	o.Crv = &v
-}
-
-// GetE returns the E field value if set, zero value otherwise.
-func (o *GetJWKSResponseJwksKeysInner) GetE() string {
-	if o == nil || IsNil(o.E) {
-		var ret string
-		return ret
-	}
-	return *o.E
-}
-
-// GetEOk returns a tuple with the E field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-func (o *GetJWKSResponseJwksKeysInner) GetEOk() (*string, bool) {
-	if o == nil || IsNil(o.E) {
-		return nil, false
-	}
-	return o.E, true
-}
-
-// HasE returns a boolean if a field has been set.
-func (o *GetJWKSResponseJwksKeysInner) HasE() bool {
-	if o != nil && !IsNil(o.E) {
-		return true
-	}
-
-	return false
-}
-
-// SetE gets a reference to the given string and assigns it to the E field.
-func (o *GetJWKSResponseJwksKeysInner) SetE(v string) {
-	o.E = &v
-}
-
 // GetKid returns the Kid field value
 func (o *GetJWKSResponseJwksKeysInner) GetKid() string {
 	if o == nil {
@@ -197,36 +129,36 @@ func (o *GetJWKSResponseJwksKeysInner) SetKty(v string) {
 	o.Kty = v
 }
 
-// GetN returns the N field value if set, zero value otherwise.
-func (o *GetJWKSResponseJwksKeysInner) GetN() string {
-	if o == nil || IsNil(o.N) {
+// GetPub returns the Pub field value if set, zero value otherwise.
+func (o *GetJWKSResponseJwksKeysInner) GetPub() string {
+	if o == nil || IsNil(o.Pub) {
 		var ret string
 		return ret
 	}
-	return *o.N
+	return *o.Pub
 }
 
-// GetNOk returns a tuple with the N field value if set, nil otherwise
+// GetPubOk returns a tuple with the Pub field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *GetJWKSResponseJwksKeysInner) GetNOk() (*string, bool) {
-	if o == nil || IsNil(o.N) {
+func (o *GetJWKSResponseJwksKeysInner) GetPubOk() (*string, bool) {
+	if o == nil || IsNil(o.Pub) {
 		return nil, false
 	}
-	return o.N, true
+	return o.Pub, true
 }
 
-// HasN returns a boolean if a field has been set.
-func (o *GetJWKSResponseJwksKeysInner) HasN() bool {
-	if o != nil && !IsNil(o.N) {
+// HasPub returns a boolean if a field has been set.
+func (o *GetJWKSResponseJwksKeysInner) HasPub() bool {
+	if o != nil && !IsNil(o.Pub) {
 		return true
 	}
 
 	return false
 }
 
-// SetN gets a reference to the given string and assigns it to the N field.
-func (o *GetJWKSResponseJwksKeysInner) SetN(v string) {
-	o.N = &v
+// SetPub gets a reference to the given string and assigns it to the Pub field.
+func (o *GetJWKSResponseJwksKeysInner) SetPub(v string) {
+	o.Pub = &v
 }
 
 // GetUse returns the Use field value if set, zero value otherwise.
@@ -261,70 +193,6 @@ func (o *GetJWKSResponseJwksKeysInner) SetUse(v string) {
 	o.Use = &v
 }
 
-// GetX returns the X field value if set, zero value otherwise.
-func (o *GetJWKSResponseJwksKeysInner) GetX() string {
-	if o == nil || IsNil(o.X) {
-		var ret string
-		return ret
-	}
-	return *o.X
-}
-
-// GetXOk returns a tuple with the X field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-func (o *GetJWKSResponseJwksKeysInner) GetXOk() (*string, bool) {
-	if o == nil || IsNil(o.X) {
-		return nil, false
-	}
-	return o.X, true
-}
-
-// HasX returns a boolean if a field has been set.
-func (o *GetJWKSResponseJwksKeysInner) HasX() bool {
-	if o != nil && !IsNil(o.X) {
-		return true
-	}
-
-	return false
-}
-
-// SetX gets a reference to the given string and assigns it to the X field.
-func (o *GetJWKSResponseJwksKeysInner) SetX(v string) {
-	o.X = &v
-}
-
-// GetY returns the Y field value if set, zero value otherwise.
-func (o *GetJWKSResponseJwksKeysInner) GetY() string {
-	if o == nil || IsNil(o.Y) {
-		var ret string
-		return ret
-	}
-	return *o.Y
-}
-
-// GetYOk returns a tuple with the Y field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-func (o *GetJWKSResponseJwksKeysInner) GetYOk() (*string, bool) {
-	if o == nil || IsNil(o.Y) {
-		return nil, false
-	}
-	return o.Y, true
-}
-
-// HasY returns a boolean if a field has been set.
-func (o *GetJWKSResponseJwksKeysInner) HasY() bool {
-	if o != nil && !IsNil(o.Y) {
-		return true
-	}
-
-	return false
-}
-
-// SetY gets a reference to the given string and assigns it to the Y field.
-func (o *GetJWKSResponseJwksKeysInner) SetY(v string) {
-	o.Y = &v
-}
-
 func (o GetJWKSResponseJwksKeysInner) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -338,25 +206,13 @@ func (o GetJWKSResponseJwksKeysInner) ToMap() (map[string]interface{}, error) {
 	if !IsNil(o.Alg) {
 		toSerialize["alg"] = o.Alg
 	}
-	if !IsNil(o.Crv) {
-		toSerialize["crv"] = o.Crv
-	}
-	if !IsNil(o.E) {
-		toSerialize["e"] = o.E
-	}
 	toSerialize["kid"] = o.Kid
 	toSerialize["kty"] = o.Kty
-	if !IsNil(o.N) {
-		toSerialize["n"] = o.N
+	if !IsNil(o.Pub) {
+		toSerialize["pub"] = o.Pub
 	}
 	if !IsNil(o.Use) {
 		toSerialize["use"] = o.Use
-	}
-	if !IsNil(o.X) {
-		toSerialize["x"] = o.X
-	}
-	if !IsNil(o.Y) {
-		toSerialize["y"] = o.Y
 	}
 
 	for key, value := range o.AdditionalProperties {
@@ -403,14 +259,10 @@ func (o *GetJWKSResponseJwksKeysInner) UnmarshalJSON(data []byte) (err error) {
 
 	if err = json.Unmarshal(data, &additionalProperties); err == nil {
 		delete(additionalProperties, "alg")
-		delete(additionalProperties, "crv")
-		delete(additionalProperties, "e")
 		delete(additionalProperties, "kid")
 		delete(additionalProperties, "kty")
-		delete(additionalProperties, "n")
+		delete(additionalProperties, "pub")
 		delete(additionalProperties, "use")
-		delete(additionalProperties, "x")
-		delete(additionalProperties, "y")
 		o.AdditionalProperties = additionalProperties
 	}
 

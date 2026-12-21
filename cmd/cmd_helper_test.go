@@ -61,7 +61,7 @@ func setupTestServer(t *testing.T) *testContext {
 	// Generate test JWKS file for token signing via CLI, then encode as base64:// literal
 	// (the config schema only accepts base64:// URLs for signing keys).
 	jwksFile := filepath.Join(tmpDir, "test-jwks.json")
-	_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil, "jwk", "generate", "eddsa", "--jwks", "--output", jwksFile)
+	_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil, "jwk", "generate", "ml-dsa-44", "--jwks", "--output", jwksFile)
 	require.NoError(t, err, "generate JWKS file")
 	jwksData, err := os.ReadFile(jwksFile)
 	require.NoError(t, err, "read JWKS file")

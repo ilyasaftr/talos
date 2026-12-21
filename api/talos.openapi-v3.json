@@ -196,16 +196,10 @@
             "description": "A JSON Web Key Set (RFC 7517). Contains a single field `keys`, an array of JWK objects.",
             "properties": {
               "keys": {
-                "description": "Array of JWK objects. Each key has at minimum `kty` (key type) and `kid` (key ID) plus key-type-specific material (e.g. `x`/`crv` for OKP/Ed25519, `n`/`e` for RSA).",
+                "description": "Array of JWK objects. Each key is an ML-DSA-44 AKP JWK (RFC 9964) with `kty`, `kid`, `alg`, `use`, and public key material in `pub`.",
                 "items": {
                   "properties": {
                     "alg": {
-                      "type": "string"
-                    },
-                    "crv": {
-                      "type": "string"
-                    },
-                    "e": {
                       "type": "string"
                     },
                     "kid": {
@@ -214,16 +208,10 @@
                     "kty": {
                       "type": "string"
                     },
-                    "n": {
+                    "pub": {
                       "type": "string"
                     },
                     "use": {
-                      "type": "string"
-                    },
-                    "x": {
-                      "type": "string"
-                    },
-                    "y": {
                       "type": "string"
                     }
                   },
@@ -642,7 +630,7 @@
       },
       "TokenAlgorithm": {
         "default": "TOKEN_ALGORITHM_UNSPECIFIED",
-        "description": "- TOKEN_ALGORITHM_JWT: JWT with EdDSA (self-contained, signed)\n - TOKEN_ALGORITHM_MACAROON: Macaroon with HMAC (self-contained, caveat-based)",
+        "description": "- TOKEN_ALGORITHM_JWT: JWT with ML-DSA-44 (self-contained, signed)\n - TOKEN_ALGORITHM_MACAROON: Macaroon with HMAC (self-contained, caveat-based)",
         "enum": [
           "TOKEN_ALGORITHM_UNSPECIFIED",
           "TOKEN_ALGORITHM_JWT",

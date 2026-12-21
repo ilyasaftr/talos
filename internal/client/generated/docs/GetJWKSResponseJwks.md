@@ -4,7 +4,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**Keys** | [**[]GetJWKSResponseJwksKeysInner**](GetJWKSResponseJwksKeysInner.md) | Array of JWK objects. Each key has at minimum &#x60;kty&#x60; (key type) and &#x60;kid&#x60; (key ID) plus key-type-specific material (e.g. &#x60;x&#x60;/&#x60;crv&#x60; for OKP/Ed25519, &#x60;n&#x60;/&#x60;e&#x60; for RSA). | 
+**Keys** | [**[]GetJWKSResponseJwksKeysInner**](GetJWKSResponseJwksKeysInner.md) | Array of JWK objects. Each key is an ML-DSA-44 AKP JWK (RFC 9964) with &#x60;kty&#x60;, &#x60;kid&#x60;, &#x60;alg&#x60;, &#x60;use&#x60;, and public key material in &#x60;pub&#x60;. | 
 
 ## Methods
 

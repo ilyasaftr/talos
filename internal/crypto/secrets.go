@@ -16,6 +16,23 @@ import (
 // for other key derivations.
 const paginationKeyDomain = "talos/pagination/v1/cursor-key"
 
+// MinHMACSecretBytes is the minimum accepted HMAC secret length. The
+// secret seeds API-key checksums, the macaroon root key, and the
+// pagination cursor key, so it must carry at least 256 bits of
+// material (128 bits against Grover). The config schema already
+// requires 32 characters; this enforces it at the crypto layer too, so
+// a secret injected past schema validation (env override, direct
+// provider) cannot silently weaken every derived key. Generated
+// secrets are 32 random bytes, base64url-encoded (43 characters).
+const MinHMACSecretBytes = 32
+
+func validateHMACSecret(secret string) error {
+	if len(secret) < MinHMACSecretBytes {
+		return errors.Errorf("HMAC secret is %d bytes, must be at least %d bytes; rotate secrets.hmac.current", len(secret), MinHMACSecretBytes)
+	}
+	return nil
+}
+
 // ConfigProvider defines configuration methods used by crypto helpers.
 type ConfigProvider interface {
 	String(ctx context.Context, key talosconfig.Key) string
@@ -33,10 +50,18 @@ func HMACSecretsForVerification(ctx context.Context, provider ConfigProvider) ([
 	if current == "" {
 		return nil, errors.New("project has no HMAC key configured")
 	}
+	if err := validateHMACSecret(current); err != nil {
+		return nil, err
+	}
 
 	retired, err := provider.ActiveRetiredValues(ctx, talosconfig.KeySecretsHMACRetired)
 	if err != nil {
 		return nil, err
+	}
+	for _, secret := range retired {
+		if err := validateHMACSecret(secret); err != nil {
+			return nil, errors.Wrap(err, "retired HMAC secret")
+		}
 	}
 	return slices.Concat([]string{current}, retired), nil
 }
@@ -47,6 +72,9 @@ func HMACSecretForSigning(ctx context.Context, provider ConfigProvider) (string,
 	current := provider.String(ctx, talosconfig.KeySecretsHMACCurrent)
 	if current == "" {
 		return "", errors.New("project has no HMAC key configured")
+	}
+	if err := validateHMACSecret(current); err != nil {
+		return "", err
 	}
 	return current, nil
 }

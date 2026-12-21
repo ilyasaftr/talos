@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/lestrrat-go/jwx/v3/jwt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/durationpb"
@@ -178,13 +177,8 @@ func TestDeriveToken_VisibilityClaim(t *testing.T) {
 		require.NotNil(t, deriveResp.Token)
 
 		// Parse the JWT without verification to inspect claims
-		parsedToken, err := jwt.Parse([]byte(deriveResp.Token.Token), jwt.WithVerify(false))
-		require.NoError(t, err)
-
-		var vis string
-		err = parsedToken.Get("vis", &vis)
-		require.NoError(t, err, "JWT should contain vis claim")
-		assert.Equal(t, "public", vis)
+		claims := decodeJWTClaims(t, deriveResp.Token.Token)
+		assert.Equal(t, "public", claims["vis"], "JWT should contain vis claim")
 
 		// Also verify the token is valid via the verifier
 		verifyResult, _, err := ver.VerifyAPIKey(ctx, deriveResp.Token.Token)
@@ -215,13 +209,8 @@ func TestDeriveToken_VisibilityClaim(t *testing.T) {
 		require.NotNil(t, deriveResp.Token)
 
 		// Parse the JWT to inspect claims
-		parsedToken, err := jwt.Parse([]byte(deriveResp.Token.Token), jwt.WithVerify(false))
-		require.NoError(t, err)
-
-		var vis string
-		err = parsedToken.Get("vis", &vis)
-		require.NoError(t, err, "JWT should contain vis claim")
-		assert.Equal(t, "secret", vis)
+		claims := decodeJWTClaims(t, deriveResp.Token.Token)
+		assert.Equal(t, "secret", claims["vis"], "JWT should contain vis claim")
 	})
 }
 

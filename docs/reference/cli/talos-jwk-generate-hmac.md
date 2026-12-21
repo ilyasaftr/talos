@@ -39,12 +39,12 @@ talos jwk generate hmac [flags]
 ### Options
 
 ```
-      --bits int        Key size in bits (default 512, minimum 256) (default 512)
-  -h, --help            help for hmac
-      --jwks            Output as JWKS (JSON Web Key Set)
-      --kid string      Key ID (RFC 7638 JWK thumbprint used if not provided)
-  -o, --output string   Output file (writes to stdout if not specified)
-      --use string      Key usage: 'sig' for signing, 'enc' for encryption (default: sig)
+      --bits int            Key size in bits (default 512, minimum 256) (default 512)
+  -h, --help[=true|false]   help for hmac
+      --jwks[=true|false]   Output as JWKS (JSON Web Key Set)
+      --kid string          Key ID (RFC 7638 JWK thumbprint used if not provided)
+  -o, --output string       Output file (writes to stdout if not specified)
+      --use string          Key usage: 'sig' for signing, 'enc' for encryption (default: sig)
 ```
 
 ### Options inherited from parent commands

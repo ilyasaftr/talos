@@ -2,8 +2,7 @@ package service_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
+	"crypto/mldsa"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,7 +11,6 @@ import (
 
 	"github.com/cockroachdb/errors"
 	"github.com/gofrs/uuid"
-	"github.com/lestrrat-go/jwx/v3/jwt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/durationpb"
@@ -523,7 +521,7 @@ func TestVerifyAPIKey_DerivedTokens(t *testing.T) {
 	t.Run("verify expired derived token fails", func(t *testing.T) {
 		// Build a pre-expired JWT using a fresh service instance with a known
 		// signing key. This avoids any time.Sleep in the test.
-		_, privKey, err := ed25519.GenerateKey(rand.Reader)
+		privKey, err := mldsa.GenerateKey(mldsa.MLDSA44())
 		require.NoError(t, err)
 		const expiredKeyID = "expired-test-key"
 		jwksURL := testutil.TestSigningKeyJWKSURLWithKey(t, privKey, expiredKeyID)
@@ -993,12 +991,8 @@ func TestDeriveToken_UsesConfiguredIssuer(t *testing.T) {
 	require.NoError(t, err)
 
 	// Parse JWT to extract issuer claim
-	parsedToken, err := jwt.Parse([]byte(jwtResp.Token.Token), jwt.WithVerify(false))
-	require.NoError(t, err)
-
-	issuer, ok := parsedToken.Issuer()
-	require.True(t, ok)
-	require.Equal(t, "https://custom.issuer.example.com", issuer)
+	claims := decodeJWTClaims(t, jwtResp.Token.Token)
+	require.Equal(t, "https://custom.issuer.example.com", claims["iss"])
 
 	// Derive Macaroon token
 	macResp, err := srv.DeriveToken(ctx, &talosv2alpha1.DeriveTokenRequest{

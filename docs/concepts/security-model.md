@@ -12,7 +12,7 @@ description:
 | Imported key hashing         | SHA-512/256 over `nid \|\| 0x00 \|\| raw_key`                                          | Tenant `nid` (no shared secret)                            |
 | Macaroon root-key derivation | HMAC-SHA256 with domain `"talos/macaroon/v1/root-key"`                                 | `secrets.hmac.current`                                     |
 | Macaroon caveat binding      | HMAC-SHA256 (libmacaroons V2)                                                          | Derived macaroon root key                                  |
-| JWT signing                  | EdDSA (Ed25519) or RS256, inferred from JWKS key type                                  | JWKS at `credentials.derived_tokens.jwt.signing_keys.urls` |
+| JWT signing                  | ML-DSA-44 (FIPS 204), AKP JWK per RFC 9964                                             | JWKS at `credentials.derived_tokens.jwt.signing_keys.urls` |
 | Pagination-token encryption  | XChaCha20-Poly1305 keyed by HMAC-SHA256 with domain `"talos/pagination/v1/cursor-key"` | `secrets.hmac.current`                                     |
 
 `secrets.hmac.current` seeds the API key checksum, the macaroon root key, and the pagination cursor
@@ -118,17 +118,15 @@ secret lives in a vault outside the database, so a database breach alone doesn't
 verify candidate keys against the stored hashes. That's a stronger security boundary than bcrypt,
 which stores everything needed for verification in the database itself.
 
-## Why Ed25519 for token signing
+## Why ML-DSA-44 for token signing
 
-Use Ed25519 (EdDSA over Curve25519) for the JWT signing keys you configure. Ed25519 is
-deterministic: it doesn't require a random nonce, eliminating the nonce-reuse failure mode that
-breaks ECDSA P-256. The algorithm is also constant-time, so it's immune to timing side-channel
-attacks.
-
-Ory Talos also supports RSA keys (RS256) for compatibility with systems that don't understand EdDSA.
-Ory Talos infers the signing algorithm from the private key type in the configured JWKS: Ed25519
-keys sign with EdDSA, RSA keys with RS256. Ory Talos writes the resolved algorithm into the JWK
-`alg` header on each signed token and overwrites any `alg` value in the source JWKS.
+Derived JWTs are signed with ML-DSA-44 (FIPS 204) only, using AKP JWKs (RFC 9964) from the
+configured JWKS. Classical Ed25519, RSA, and ECDSA keys, symmetric keys, and the larger ML-DSA-65
+and ML-DSA-87 parameter sets are rejected when the JWKS loads, and verification pins the JWS `alg`
+header to exactly `ML-DSA-44`. There is no classical fallback: rotate
+`credentials.derived_tokens.jwt.signing_keys.urls` to a fresh ML-DSA-44 JWKS (generate one with
+`talos jwk generate ml-dsa-44 --jwks`) before deploying. Previously issued derived JWTs do not
+verify after the switch; they are short-lived and re-derive from the root API key.
 
 ## Security requirements
 
@@ -145,5 +143,5 @@ For the cryptographic model to hold, meet the following operational requirements
 3. **Transport security** -- Use TLS for all communication. Never expose API key secrets in URLs,
    query parameters, or log output.
 
-4. **Signing key protection** -- Store Ed25519 and RSA private keys used for JWT signing securely,
-   and never expose them through API responses or logs.
+4. **Signing key protection** -- Store ML-DSA-44 private keys used for JWT signing securely, and
+   never expose them through API responses or logs.
