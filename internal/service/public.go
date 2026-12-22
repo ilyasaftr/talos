@@ -205,6 +205,7 @@ func forwardedIPContext(ctx context.Context, raw string) (context.Context, error
 	return clientip.WithForwardedIP(ctx, ip), nil
 }
 
+// VerifyAPIKey verifies one credential (admin route; see forwardedIPContext).
 func (s *Public) VerifyAPIKey(ctx context.Context, req *talosv2alpha1.VerifyApiKeyRequest) (resp *talosv2alpha1.VerifyApiKeyResponse, err error) {
 	ctx, span := tracing.Start(ctx, "public.VerifyAPIKey")
 	defer otelx.End(span, &err)
