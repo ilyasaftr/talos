@@ -33,13 +33,18 @@ func TestShouldUpdateLastUsed(t *testing.T) {
 			want:       true,
 		},
 		{
-			name:       "today at midnight returns false",
+			name:       "today at midnight returns true (hourly granularity)",
 			lastUsedAt: new(time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)),
-			want:       false,
+			want:       true,
 		},
 		{
-			name:       "today at noon returns false",
+			name:       "today at noon returns true (hourly granularity)",
 			lastUsedAt: new(time.Date(now.Year(), now.Month(), now.Day(), 12, 0, 0, 0, time.UTC)),
+			want:       true,
+		},
+		{
+			name:       "within the same hour returns false",
+			lastUsedAt: new(now.Add(-30 * time.Minute)),
 			want:       false,
 		},
 		{
@@ -48,9 +53,9 @@ func TestShouldUpdateLastUsed(t *testing.T) {
 			want:       false,
 		},
 		{
-			name:       "today in different timezone (UTC+5) returns false",
+			name:       "today in different timezone (UTC+5) returns true (hourly granularity)",
 			lastUsedAt: new(time.Date(now.Year(), now.Month(), now.Day(), 12, 0, 0, 0, time.FixedZone("UTC+5", 5*60*60))),
-			want:       false,
+			want:       true,
 		},
 	}
 

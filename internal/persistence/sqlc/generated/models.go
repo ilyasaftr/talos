@@ -30,6 +30,11 @@ type ImportedApiKey struct {
 	AllowedCidrs         json.RawMessage `db:"allowed_cidrs" json:"allowed_cidrs"`
 	RequestID            *string         `db:"request_id" json:"request_id"`
 	Visibility           int32           `db:"visibility" json:"visibility"`
+	TokenKind            int64           `db:"token_kind" json:"token_kind"`
+	Policies             json.RawMessage `db:"policies" json:"policies"`
+	CreatorID            *string         `db:"creator_id" json:"creator_id"`
+	CreatorName          *string         `db:"creator_name" json:"creator_name"`
+	CreatorEmail         *string         `db:"creator_email" json:"creator_email"`
 }
 
 type IssuedApiKey struct {
@@ -53,6 +58,12 @@ type IssuedApiKey struct {
 	AllowedCidrs         json.RawMessage `db:"allowed_cidrs" json:"allowed_cidrs"`
 	RequestID            *string         `db:"request_id" json:"request_id"`
 	Visibility           int32           `db:"visibility" json:"visibility"`
+	SecretHash           string          `db:"secret_hash" json:"secret_hash"`
+	TokenKind            int64           `db:"token_kind" json:"token_kind"`
+	Policies             json.RawMessage `db:"policies" json:"policies"`
+	CreatorID            *string         `db:"creator_id" json:"creator_id"`
+	CreatorName          *string         `db:"creator_name" json:"creator_name"`
+	CreatorEmail         *string         `db:"creator_email" json:"creator_email"`
 }
 
 type Network struct {

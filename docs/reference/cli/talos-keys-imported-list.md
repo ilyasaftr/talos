@@ -21,13 +21,13 @@ talos keys imported list [flags]
 ### Options
 
 ```
-      --actor string        Filter by actor ID
-      --format string       Set the output format. One of table, json, yaml, json-pretty, jsonpath and jsonpointer. (default "table")
-  -h, --help                help for list
-      --page-size int32     Number of items per page (default: 50, max: 1000)
-      --page-token string   Cursor token for pagination
-  -q, --quiet               Be quiet with output printing.
-      --status string       Filter by status (KEY_STATUS_ACTIVE, KEY_STATUS_REVOKED, KEY_STATUS_EXPIRED)
+      --actor string         Filter by actor ID
+      --format string        Set the output format. One of table, json, yaml, json-pretty, jsonpath and jsonpointer. (default "table")
+  -h, --help[=true|false]    help for list
+      --page-size int32      Number of items per page (default: 50, max: 1000)
+      --page-token string    Cursor token for pagination
+  -q, --quiet[=true|false]   Be quiet with output printing.
+      --status string        Filter by status (KEY_STATUS_ACTIVE, KEY_STATUS_REVOKED, KEY_STATUS_EXPIRED)
 ```
 
 ### Options inherited from parent commands

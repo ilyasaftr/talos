@@ -18,6 +18,12 @@ type CreateIssuedAPIKeyParams struct {
 	KeyID           string
 	Name            string
 	TokenPrefix     string
+	SecretHash      string
+	TokenKind       int32
+	Policies        json.RawMessage
+	CreatorID       string
+	CreatorName     string
+	CreatorEmail    string
 	ActorID         string
 	Scopes          json.RawMessage // Pre-normalized JSON from validation layer
 	Metadata        json.RawMessage
@@ -35,6 +41,12 @@ type RotateIssuedAPIKeyParams struct {
 	NewKeyID        string
 	Name            string
 	TokenPrefix     string
+	SecretHash      string
+	TokenKind       int32
+	Policies        json.RawMessage
+	CreatorID       string
+	CreatorName     string
+	CreatorEmail    string
 	ActorID         string
 	Scopes          []string
 	Metadata        json.RawMessage
@@ -50,6 +62,11 @@ type CreateImportedKeyParams struct {
 	KeyID           string
 	ActorID         string
 	Name            string
+	TokenKind       int32
+	Policies        json.RawMessage
+	CreatorID       string
+	CreatorName     string
+	CreatorEmail    string
 	Scopes          json.RawMessage
 	Metadata        json.RawMessage
 	Status          int32
@@ -70,6 +87,11 @@ type UpdateIssuedAPIKeyParams struct {
 	RateLimitQuota  *int64
 	RateLimitWindow *int64
 	AllowedCIDRs    json.RawMessage // nil = no update, non-nil = update
+	Policies        json.RawMessage // nil = no update
+	// ExpiresAtSet distinguishes "leave expiry" from "set expiry";
+	// ExpiresAt nil with ExpiresAtSet true means never-expire.
+	ExpiresAtSet bool
+	ExpiresAt    *time.Time
 }
 
 // RevokeIssuedAPIKeyParams contains inputs for revocation operations.
@@ -89,6 +111,9 @@ type UpdateImportedKeyParams struct {
 	RateLimitQuota  *int64
 	RateLimitWindow *int64
 	AllowedCIDRs    json.RawMessage // nil = no update, non-nil = update
+	Policies        json.RawMessage // nil = no update
+	ExpiresAtSet    bool
+	ExpiresAt       *time.Time
 }
 
 // PreparedFields normalizes the optional update payloads.

@@ -20,21 +20,31 @@ var _ MappedNullable = &ImportedApiKey{}
 
 // ImportedApiKey ImportedApiKey represents an API key imported from an external system. The raw key is hashed (SHA-512/256) and stored. The original key is never retained.
 type ImportedApiKey struct {
-	ActorId       *string        `json:"actor_id,omitempty"`
-	CreateTime    *time.Time     `json:"create_time,omitempty"`
-	ExpireTime    *time.Time     `json:"expire_time,omitempty"`
+	ActorId      *string    `json:"actor_id,omitempty"`
+	CreateTime   *time.Time `json:"create_time,omitempty"`
+	CreatorEmail *string    `json:"creator_email,omitempty"`
+	CreatorId    *string    `json:"creator_id,omitempty"`
+	CreatorName  *string    `json:"creator_name,omitempty"`
+	// display_prefix is the token prefix without the trailing underscore (for example \"klawu_uat\"), safe to show in inventory UIs.
+	DisplayPrefix *string    `json:"display_prefix,omitempty"`
+	ExpireTime    *time.Time `json:"expire_time,omitempty"`
+	// expiring_soon is true when the key is active and expires within 14 days. Computed at read time, never persisted.
+	ExpiringSoon  *bool          `json:"expiring_soon,omitempty"`
 	IpRestriction *IPRestriction `json:"ip_restriction,omitempty"`
 	KeyId         *string        `json:"key_id,omitempty"`
 	LastUsedTime  *time.Time     `json:"last_used_time,omitempty"`
 	// metadata is a free-form JSON object for caller-defined attributes (e.g., source, environment, tags). Values may be strings, numbers, booleans, arrays, objects, or null. Total serialized size is capped at 4KB. AIP-148 metadata field.
-	Metadata        map[string]interface{} `json:"metadata,omitempty"`
-	Name            *string                `json:"name,omitempty"`
-	RateLimitPolicy *RateLimitPolicy       `json:"rate_limit_policy,omitempty"`
+	Metadata map[string]interface{} `json:"metadata,omitempty"`
+	Name     *string                `json:"name,omitempty"`
+	// policies is the authoritative per-organization permission binding. scopes remains the flat union for display only; enforcement must use policies.
+	Policies        []TokenPolicy    `json:"policies,omitempty"`
+	RateLimitPolicy *RateLimitPolicy `json:"rate_limit_policy,omitempty"`
 	// revocation_description provides free-form context for a revocation. Only set when revocation_reason is PRIVILEGE_WITHDRAWN. JSON API change: field was formerly revocation_reason_text. Field number 13 is unchanged so the change is wire-compatible for binary proto encoding.
 	RevocationDescription *string           `json:"revocation_description,omitempty"`
 	RevocationReason      *RevocationReason `json:"revocation_reason,omitempty"`
 	Scopes                []string          `json:"scopes,omitempty"`
 	Status                *KeyStatus        `json:"status,omitempty"`
+	TokenKind             *TokenKind        `json:"token_kind,omitempty"`
 	UpdateTime            *time.Time        `json:"update_time,omitempty"`
 	Visibility            *KeyVisibility    `json:"visibility,omitempty"`
 	AdditionalProperties  map[string]interface{}
@@ -52,6 +62,8 @@ func NewImportedApiKey() *ImportedApiKey {
 	this.RevocationReason = &revocationReason
 	var status KeyStatus = KEYSTATUS_KEY_STATUS_UNSPECIFIED
 	this.Status = &status
+	var tokenKind TokenKind = TOKENKIND_TOKEN_KIND_UNSPECIFIED
+	this.TokenKind = &tokenKind
 	var visibility KeyVisibility = KEYVISIBILITY_KEY_VISIBILITY_UNSPECIFIED
 	this.Visibility = &visibility
 	return &this
@@ -66,6 +78,8 @@ func NewImportedApiKeyWithDefaults() *ImportedApiKey {
 	this.RevocationReason = &revocationReason
 	var status KeyStatus = KEYSTATUS_KEY_STATUS_UNSPECIFIED
 	this.Status = &status
+	var tokenKind TokenKind = TOKENKIND_TOKEN_KIND_UNSPECIFIED
+	this.TokenKind = &tokenKind
 	var visibility KeyVisibility = KEYVISIBILITY_KEY_VISIBILITY_UNSPECIFIED
 	this.Visibility = &visibility
 	return &this
@@ -135,6 +149,134 @@ func (o *ImportedApiKey) SetCreateTime(v time.Time) {
 	o.CreateTime = &v
 }
 
+// GetCreatorEmail returns the CreatorEmail field value if set, zero value otherwise.
+func (o *ImportedApiKey) GetCreatorEmail() string {
+	if o == nil || IsNil(o.CreatorEmail) {
+		var ret string
+		return ret
+	}
+	return *o.CreatorEmail
+}
+
+// GetCreatorEmailOk returns a tuple with the CreatorEmail field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *ImportedApiKey) GetCreatorEmailOk() (*string, bool) {
+	if o == nil || IsNil(o.CreatorEmail) {
+		return nil, false
+	}
+	return o.CreatorEmail, true
+}
+
+// HasCreatorEmail returns a boolean if a field has been set.
+func (o *ImportedApiKey) HasCreatorEmail() bool {
+	if o != nil && !IsNil(o.CreatorEmail) {
+		return true
+	}
+
+	return false
+}
+
+// SetCreatorEmail gets a reference to the given string and assigns it to the CreatorEmail field.
+func (o *ImportedApiKey) SetCreatorEmail(v string) {
+	o.CreatorEmail = &v
+}
+
+// GetCreatorId returns the CreatorId field value if set, zero value otherwise.
+func (o *ImportedApiKey) GetCreatorId() string {
+	if o == nil || IsNil(o.CreatorId) {
+		var ret string
+		return ret
+	}
+	return *o.CreatorId
+}
+
+// GetCreatorIdOk returns a tuple with the CreatorId field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *ImportedApiKey) GetCreatorIdOk() (*string, bool) {
+	if o == nil || IsNil(o.CreatorId) {
+		return nil, false
+	}
+	return o.CreatorId, true
+}
+
+// HasCreatorId returns a boolean if a field has been set.
+func (o *ImportedApiKey) HasCreatorId() bool {
+	if o != nil && !IsNil(o.CreatorId) {
+		return true
+	}
+
+	return false
+}
+
+// SetCreatorId gets a reference to the given string and assigns it to the CreatorId field.
+func (o *ImportedApiKey) SetCreatorId(v string) {
+	o.CreatorId = &v
+}
+
+// GetCreatorName returns the CreatorName field value if set, zero value otherwise.
+func (o *ImportedApiKey) GetCreatorName() string {
+	if o == nil || IsNil(o.CreatorName) {
+		var ret string
+		return ret
+	}
+	return *o.CreatorName
+}
+
+// GetCreatorNameOk returns a tuple with the CreatorName field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *ImportedApiKey) GetCreatorNameOk() (*string, bool) {
+	if o == nil || IsNil(o.CreatorName) {
+		return nil, false
+	}
+	return o.CreatorName, true
+}
+
+// HasCreatorName returns a boolean if a field has been set.
+func (o *ImportedApiKey) HasCreatorName() bool {
+	if o != nil && !IsNil(o.CreatorName) {
+		return true
+	}
+
+	return false
+}
+
+// SetCreatorName gets a reference to the given string and assigns it to the CreatorName field.
+func (o *ImportedApiKey) SetCreatorName(v string) {
+	o.CreatorName = &v
+}
+
+// GetDisplayPrefix returns the DisplayPrefix field value if set, zero value otherwise.
+func (o *ImportedApiKey) GetDisplayPrefix() string {
+	if o == nil || IsNil(o.DisplayPrefix) {
+		var ret string
+		return ret
+	}
+	return *o.DisplayPrefix
+}
+
+// GetDisplayPrefixOk returns a tuple with the DisplayPrefix field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *ImportedApiKey) GetDisplayPrefixOk() (*string, bool) {
+	if o == nil || IsNil(o.DisplayPrefix) {
+		return nil, false
+	}
+	return o.DisplayPrefix, true
+}
+
+// HasDisplayPrefix returns a boolean if a field has been set.
+func (o *ImportedApiKey) HasDisplayPrefix() bool {
+	if o != nil && !IsNil(o.DisplayPrefix) {
+		return true
+	}
+
+	return false
+}
+
+// SetDisplayPrefix gets a reference to the given string and assigns it to the DisplayPrefix field.
+func (o *ImportedApiKey) SetDisplayPrefix(v string) {
+	o.DisplayPrefix = &v
+}
+
 // GetExpireTime returns the ExpireTime field value if set, zero value otherwise.
 func (o *ImportedApiKey) GetExpireTime() time.Time {
 	if o == nil || IsNil(o.ExpireTime) {
@@ -165,6 +307,38 @@ func (o *ImportedApiKey) HasExpireTime() bool {
 // SetExpireTime gets a reference to the given time.Time and assigns it to the ExpireTime field.
 func (o *ImportedApiKey) SetExpireTime(v time.Time) {
 	o.ExpireTime = &v
+}
+
+// GetExpiringSoon returns the ExpiringSoon field value if set, zero value otherwise.
+func (o *ImportedApiKey) GetExpiringSoon() bool {
+	if o == nil || IsNil(o.ExpiringSoon) {
+		var ret bool
+		return ret
+	}
+	return *o.ExpiringSoon
+}
+
+// GetExpiringSoonOk returns a tuple with the ExpiringSoon field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *ImportedApiKey) GetExpiringSoonOk() (*bool, bool) {
+	if o == nil || IsNil(o.ExpiringSoon) {
+		return nil, false
+	}
+	return o.ExpiringSoon, true
+}
+
+// HasExpiringSoon returns a boolean if a field has been set.
+func (o *ImportedApiKey) HasExpiringSoon() bool {
+	if o != nil && !IsNil(o.ExpiringSoon) {
+		return true
+	}
+
+	return false
+}
+
+// SetExpiringSoon gets a reference to the given bool and assigns it to the ExpiringSoon field.
+func (o *ImportedApiKey) SetExpiringSoon(v bool) {
+	o.ExpiringSoon = &v
 }
 
 // GetIpRestriction returns the IpRestriction field value if set, zero value otherwise.
@@ -327,6 +501,38 @@ func (o *ImportedApiKey) SetName(v string) {
 	o.Name = &v
 }
 
+// GetPolicies returns the Policies field value if set, zero value otherwise.
+func (o *ImportedApiKey) GetPolicies() []TokenPolicy {
+	if o == nil || IsNil(o.Policies) {
+		var ret []TokenPolicy
+		return ret
+	}
+	return o.Policies
+}
+
+// GetPoliciesOk returns a tuple with the Policies field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *ImportedApiKey) GetPoliciesOk() ([]TokenPolicy, bool) {
+	if o == nil || IsNil(o.Policies) {
+		return nil, false
+	}
+	return o.Policies, true
+}
+
+// HasPolicies returns a boolean if a field has been set.
+func (o *ImportedApiKey) HasPolicies() bool {
+	if o != nil && !IsNil(o.Policies) {
+		return true
+	}
+
+	return false
+}
+
+// SetPolicies gets a reference to the given []TokenPolicy and assigns it to the Policies field.
+func (o *ImportedApiKey) SetPolicies(v []TokenPolicy) {
+	o.Policies = v
+}
+
 // GetRateLimitPolicy returns the RateLimitPolicy field value if set, zero value otherwise.
 func (o *ImportedApiKey) GetRateLimitPolicy() RateLimitPolicy {
 	if o == nil || IsNil(o.RateLimitPolicy) {
@@ -487,6 +693,38 @@ func (o *ImportedApiKey) SetStatus(v KeyStatus) {
 	o.Status = &v
 }
 
+// GetTokenKind returns the TokenKind field value if set, zero value otherwise.
+func (o *ImportedApiKey) GetTokenKind() TokenKind {
+	if o == nil || IsNil(o.TokenKind) {
+		var ret TokenKind
+		return ret
+	}
+	return *o.TokenKind
+}
+
+// GetTokenKindOk returns a tuple with the TokenKind field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *ImportedApiKey) GetTokenKindOk() (*TokenKind, bool) {
+	if o == nil || IsNil(o.TokenKind) {
+		return nil, false
+	}
+	return o.TokenKind, true
+}
+
+// HasTokenKind returns a boolean if a field has been set.
+func (o *ImportedApiKey) HasTokenKind() bool {
+	if o != nil && !IsNil(o.TokenKind) {
+		return true
+	}
+
+	return false
+}
+
+// SetTokenKind gets a reference to the given TokenKind and assigns it to the TokenKind field.
+func (o *ImportedApiKey) SetTokenKind(v TokenKind) {
+	o.TokenKind = &v
+}
+
 // GetUpdateTime returns the UpdateTime field value if set, zero value otherwise.
 func (o *ImportedApiKey) GetUpdateTime() time.Time {
 	if o == nil || IsNil(o.UpdateTime) {
@@ -567,8 +805,23 @@ func (o ImportedApiKey) ToMap() (map[string]interface{}, error) {
 	if !IsNil(o.CreateTime) {
 		toSerialize["create_time"] = o.CreateTime
 	}
+	if !IsNil(o.CreatorEmail) {
+		toSerialize["creator_email"] = o.CreatorEmail
+	}
+	if !IsNil(o.CreatorId) {
+		toSerialize["creator_id"] = o.CreatorId
+	}
+	if !IsNil(o.CreatorName) {
+		toSerialize["creator_name"] = o.CreatorName
+	}
+	if !IsNil(o.DisplayPrefix) {
+		toSerialize["display_prefix"] = o.DisplayPrefix
+	}
 	if !IsNil(o.ExpireTime) {
 		toSerialize["expire_time"] = o.ExpireTime
+	}
+	if !IsNil(o.ExpiringSoon) {
+		toSerialize["expiring_soon"] = o.ExpiringSoon
 	}
 	if !IsNil(o.IpRestriction) {
 		toSerialize["ip_restriction"] = o.IpRestriction
@@ -585,6 +838,9 @@ func (o ImportedApiKey) ToMap() (map[string]interface{}, error) {
 	if !IsNil(o.Name) {
 		toSerialize["name"] = o.Name
 	}
+	if !IsNil(o.Policies) {
+		toSerialize["policies"] = o.Policies
+	}
 	if !IsNil(o.RateLimitPolicy) {
 		toSerialize["rate_limit_policy"] = o.RateLimitPolicy
 	}
@@ -599,6 +855,9 @@ func (o ImportedApiKey) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.Status) {
 		toSerialize["status"] = o.Status
+	}
+	if !IsNil(o.TokenKind) {
+		toSerialize["token_kind"] = o.TokenKind
 	}
 	if !IsNil(o.UpdateTime) {
 		toSerialize["update_time"] = o.UpdateTime
@@ -630,17 +889,24 @@ func (o *ImportedApiKey) UnmarshalJSON(data []byte) (err error) {
 	if err = json.Unmarshal(data, &additionalProperties); err == nil {
 		delete(additionalProperties, "actor_id")
 		delete(additionalProperties, "create_time")
+		delete(additionalProperties, "creator_email")
+		delete(additionalProperties, "creator_id")
+		delete(additionalProperties, "creator_name")
+		delete(additionalProperties, "display_prefix")
 		delete(additionalProperties, "expire_time")
+		delete(additionalProperties, "expiring_soon")
 		delete(additionalProperties, "ip_restriction")
 		delete(additionalProperties, "key_id")
 		delete(additionalProperties, "last_used_time")
 		delete(additionalProperties, "metadata")
 		delete(additionalProperties, "name")
+		delete(additionalProperties, "policies")
 		delete(additionalProperties, "rate_limit_policy")
 		delete(additionalProperties, "revocation_description")
 		delete(additionalProperties, "revocation_reason")
 		delete(additionalProperties, "scopes")
 		delete(additionalProperties, "status")
+		delete(additionalProperties, "token_kind")
 		delete(additionalProperties, "update_time")
 		delete(additionalProperties, "visibility")
 		o.AdditionalProperties = additionalProperties

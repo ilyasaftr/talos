@@ -105,7 +105,11 @@ func TestHTTPMiddlewareAttachesTraceExemplar(t *testing.T) {
 	require.NoError(t, err)
 	text := string(body)
 	assert.Contains(t, text, "# EOF")
-	assert.Contains(t, text, `http_requests_total{code="200",endpoint="/version",method="get"} 1.0 # {trace_id="`+traceID.String()+`",span_id="`+spanID.String()+`"}`)
+	// Exemplar label order is map-iteration dependent; accept either.
+	assert.True(t,
+		strings.Contains(text, `http_requests_total{code="200",endpoint="/version",method="get"} 1.0 # {trace_id="`+traceID.String()+`",span_id="`+spanID.String()+`"}`) ||
+			strings.Contains(text, `http_requests_total{code="200",endpoint="/version",method="get"} 1.0 # {span_id="`+spanID.String()+`",trace_id="`+traceID.String()+`"}`),
+		"counter carries the trace exemplar")
 	assert.Contains(t, text, `trace_id="`+traceID.String()+`"`, "duration histogram bucket carries the exemplar")
 }
 

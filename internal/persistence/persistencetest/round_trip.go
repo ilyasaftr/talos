@@ -102,10 +102,10 @@ func timestampIgnoreKeys() []string {
 // patchSeedAfterCreateIssued patches a seed model to match the driver's
 // canonical state immediately after CreateIssuedAPIKey, so a snapshot diff
 // against the persisted row passes naturally. The driver enforces ACTIVE
-// status and Version=1, and clears the last-used / revocation columns.
+// status and Version=2, and clears the last-used / revocation columns.
 func patchSeedAfterCreateIssued(seed *db.IssuedApiKey) {
 	seed.Status = int32(talosv2alpha1.KeyStatus_KEY_STATUS_ACTIVE)
-	seed.Version = 1
+	seed.Version = 2
 	seed.LastUsedAt = nil
 	seed.RevocationReason = 0
 	seed.RevocationReasonText = nil
@@ -324,6 +324,11 @@ func (s *DriverTestSuite) TestBatchCreateImportedFullFieldRoundTrip(t *testing.T
 		RateLimitWindow: createParams.RateLimitWindow,
 		AllowedCIDRs:    createParams.AllowedCIDRs,
 		Visibility:      createParams.Visibility,
+		TokenKind:       createParams.TokenKind,
+		Policies:        createParams.Policies,
+		CreatorID:       createParams.CreatorID,
+		CreatorName:     createParams.CreatorName,
+		CreatorEmail:    createParams.CreatorEmail,
 		RequestID:       createParams.RequestID,
 	}
 

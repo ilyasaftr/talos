@@ -45,7 +45,8 @@ func baseTestConfig() map[string]any {
 		config.KeyCredentialsAPIKeysDefaultTTL.String():                  "2160h",
 		config.KeyCredentialsAPIKeysMaxTTL.String():                      "8760h",
 		config.KeyCredentialsDerivedTokensDefaultTTL.String():            "1h",
-		config.KeyCredentialsAPIKeysPrefixCurrent.String():               "talos",
+		config.KeyCredentialsAPIKeysPrefixCurrent.String():               "klawu_pat",
+		config.KeyCredentialsAPIKeysAllowNeverExpire.String():            true,
 		config.KeyCredentialsDerivedTokensMacaroonPrefixCurrent.String(): "mc",
 		config.KeyCacheEnabled.String():                                  true,
 		config.KeyCacheTTL.String():                                      "5m",
@@ -118,7 +119,7 @@ func setupTestServiceWithConfig(t *testing.T, overrides map[string]any) (*servic
 	return svc, ctx
 }
 
-// setupTestAdminWithPublicPrefix creates a test Admin with a public key prefix configured.
+// setupTestAdminWithPublicPrefix creates a test Admin with a custom generic token prefix.
 func setupTestAdminWithPublicPrefix(t *testing.T, publicPrefix string) (*service.Admin, context.Context) {
 	t.Helper()
 	ctx := testCtx(t)
@@ -132,7 +133,7 @@ func setupTestAdminWithPublicPrefix(t *testing.T, publicPrefix string) (*service
 	})
 
 	cfg := baseTestConfig()
-	cfg[config.KeyCredentialsAPIKeysPrefixPublicCurrent.String()] = publicPrefix
+	cfg[config.KeyCredentialsAPIKeysPrefixCurrent.String()] = publicPrefix
 
 	provider := testutil.NewTestProviderWithSigningKeys(t, configx.WithValues(cfg))
 

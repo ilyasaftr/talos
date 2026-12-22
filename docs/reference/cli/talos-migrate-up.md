@@ -47,8 +47,8 @@ talos migrate up [flags]
 ### Options
 
 ```
-      --database string   database DSN (overrides DB_DSN)
-  -h, --help              help for up
+      --database string     database DSN (overrides DB_DSN)
+  -h, --help[=true|false]   help for up
 ```
 
 ### Options inherited from parent commands

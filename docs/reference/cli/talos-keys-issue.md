@@ -24,13 +24,13 @@ talos keys issue [name] [flags]
       --actor string               Actor ID (required)
       --allowed-cidrs string       Comma-separated CIDR ranges for IP restriction (e.g., '10.0.0.0/8,192.168.0.0/16')
       --format string              Set the output format. One of table, json, yaml, json-pretty, jsonpath and jsonpointer. (default "table")
-  -h, --help                       help for issue
+  -h, --help[=true|false]          help for issue
       --metadata string            JSON metadata for the API key
-  -q, --quiet                      Be quiet with output printing.
+  -q, --quiet[=true|false]         Be quiet with output printing.
       --rate-limit-quota int       Maximum requests allowed per window (0 = no limit)
       --rate-limit-window string   Rate limit window duration (e.g., 60s, 5m)
       --scopes string              Comma-separated list of scopes
-      --ttl duration               Time-to-live duration (e.g., '24h', '168h') (default 24h0m0s)
+      --ttl duration               Time-to-live duration (e.g., '24h', '168h'); use '0s' for never-expire (default 24h0m0s)
 ```
 
 ### Options inherited from parent commands

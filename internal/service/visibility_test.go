@@ -5,12 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cockroachdb/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/durationpb"
-
-	"github.com/ory/herodot"
 
 	talosv2alpha1 "github.com/ory/talos/pkg/api/talos/v2alpha1"
 )
@@ -34,8 +31,8 @@ func TestIssueAPIKey_Visibility(t *testing.T) {
 		require.NotNil(t, resp.IssuedApiKey)
 
 		assert.Equal(t, talosv2alpha1.KeyVisibility_KEY_VISIBILITY_PUBLIC, resp.IssuedApiKey.Visibility)
-		assert.True(t, strings.HasPrefix(resp.Secret, "pk_test_v1_"),
-			"public key secret should start with pk_test_v1_, got: %s", resp.Secret)
+		assert.True(t, strings.HasPrefix(resp.Secret, "pk_test_"),
+			"public key secret should start with pk_test_, got: %s", resp.Secret)
 	})
 
 	t.Run("secret visibility is default", func(t *testing.T) {
@@ -52,30 +49,25 @@ func TestIssueAPIKey_Visibility(t *testing.T) {
 		require.NotNil(t, resp.IssuedApiKey)
 
 		assert.Equal(t, talosv2alpha1.KeyVisibility_KEY_VISIBILITY_SECRET, resp.IssuedApiKey.Visibility)
-		assert.True(t, strings.HasPrefix(resp.Secret, "talos_v1_"),
-			"secret key should start with talos_v1_, got: %s", resp.Secret)
+		assert.True(t, strings.HasPrefix(resp.Secret, "klawu_pat_"),
+			"secret key should start with klawu_pat_, got: %s", resp.Secret)
 	})
 
-	t.Run("public visibility without configured prefix returns error", func(t *testing.T) {
+	t.Run("public visibility uses kind prefix", func(t *testing.T) {
 		t.Parallel()
 
-		// Use standard setupTestService which does NOT configure public_current
+		// Prefix is chosen by token kind, not visibility: there is no
+		// separate public prefix anymore.
 		svc, _, ctx := setupTestService(t)
 
 		resp, err := svc.IssueApiKey(ctx, &talosv2alpha1.IssueApiKeyRequest{
-			Name:       "Should Fail Public Key",
+			Name:       "Public Key",
 			ActorId:    "user-fail-1",
 			Visibility: talosv2alpha1.KeyVisibility_KEY_VISIBILITY_PUBLIC,
 		})
-		require.Error(t, err)
-		assert.Nil(t, resp)
-
-		var herodotErr *herodot.DefaultError
-		if errors.As(err, &herodotErr) {
-			assert.Contains(t, herodotErr.ReasonField, "public key prefix not configured")
-		} else {
-			assert.Contains(t, err.Error(), "public key prefix not configured")
-		}
+		require.NoError(t, err)
+		assert.True(t, strings.HasPrefix(resp.Secret, "klawu_pat_"),
+			"public key should use generic kind prefix, got: %s", resp.Secret)
 	})
 
 	t.Run("explicit secret visibility", func(t *testing.T) {
@@ -93,8 +85,8 @@ func TestIssueAPIKey_Visibility(t *testing.T) {
 		require.NotNil(t, resp.IssuedApiKey)
 
 		assert.Equal(t, talosv2alpha1.KeyVisibility_KEY_VISIBILITY_SECRET, resp.IssuedApiKey.Visibility)
-		assert.True(t, strings.HasPrefix(resp.Secret, "talos_v1_"),
-			"explicit secret key should use standard prefix, got: %s", resp.Secret)
+		assert.True(t, strings.HasPrefix(resp.Secret, "pk_test_"),
+			"explicit secret key should use configured kind prefix, got: %s", resp.Secret)
 	})
 }
 
@@ -293,7 +285,7 @@ func TestRotateIssuedAPIKey_Visibility(t *testing.T) {
 		assert.Equal(t, talosv2alpha1.KeyVisibility_KEY_VISIBILITY_PUBLIC, rotateResp.IssuedApiKey.Visibility)
 
 		// New secret should use the public prefix
-		assert.True(t, strings.HasPrefix(rotateResp.Secret, "pk_test_v1_"),
+		assert.True(t, strings.HasPrefix(rotateResp.Secret, "pk_test_"),
 			"rotated public key secret should use public prefix, got: %s", rotateResp.Secret)
 
 		// Old key should also show PUBLIC visibility
@@ -324,7 +316,7 @@ func TestRotateIssuedAPIKey_Visibility(t *testing.T) {
 		assert.Equal(t, talosv2alpha1.KeyVisibility_KEY_VISIBILITY_SECRET, rotateResp.IssuedApiKey.Visibility)
 
 		// Secret should use standard prefix
-		assert.True(t, strings.HasPrefix(rotateResp.Secret, "talos_v1_"),
+		assert.True(t, strings.HasPrefix(rotateResp.Secret, "klawu_pat_"),
 			"rotated secret key should use standard prefix, got: %s", rotateResp.Secret)
 	})
 }

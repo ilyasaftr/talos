@@ -21,10 +21,10 @@ talos keys batch-verify [credentials...] [flags]
 ### Options
 
 ```
-      --format string   Set the output format. One of table, json, yaml, json-pretty, jsonpath and jsonpointer. (default "table")
-  -h, --help            help for batch-verify
-      --no-cache        Bypass verification cache (sends Cache-Control: no-cache header)
-  -q, --quiet           Be quiet with output printing.
+      --format string           Set the output format. One of table, json, yaml, json-pretty, jsonpath and jsonpointer. (default "table")
+  -h, --help[=true|false]       help for batch-verify
+      --no-cache[=true|false]   Bypass verification cache (sends Cache-Control: no-cache header)
+  -q, --quiet[=true|false]      Be quiet with output printing.
 ```
 
 ### Options inherited from parent commands

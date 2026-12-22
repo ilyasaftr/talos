@@ -62,7 +62,9 @@
                     "type": "string",
                     "minLength": 1
                   },
-                  "default": ["*"],
+                  "default": [
+                    "*"
+                  ],
                   "uniqueItems": true,
                   "examples": [
                     "https://example.com",
@@ -76,10 +78,25 @@
                   "description": "A list of methods the client is allowed to use with cross-domain requests.",
                   "items": {
                     "type": "string",
-                    "enum": ["GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "TRACE", "PATCH"]
+                    "enum": [
+                      "GET",
+                      "HEAD",
+                      "POST",
+                      "PUT",
+                      "DELETE",
+                      "CONNECT",
+                      "TRACE",
+                      "PATCH"
+                    ]
                   },
                   "uniqueItems": true,
-                  "default": ["GET", "POST", "PUT", "PATCH", "DELETE"]
+                  "default": [
+                    "GET",
+                    "POST",
+                    "PUT",
+                    "PATCH",
+                    "DELETE"
+                  ]
                 },
                 "allowed_headers": {
                   "description": "A list of non simple headers the client is allowed to use with cross-domain requests.",
@@ -90,7 +107,10 @@
                   },
                   "minLength": 1,
                   "uniqueItems": true,
-                  "default": ["Authorization", "Content-Type"]
+                  "default": [
+                    "Authorization",
+                    "Content-Type"
+                  ]
                 },
                 "exposed_headers": {
                   "description": "Indicates which headers are safe to expose to the API of a CORS API specification",
@@ -101,7 +121,9 @@
                   },
                   "minLength": 1,
                   "uniqueItems": true,
-                  "default": ["Content-Type"]
+                  "default": [
+                    "Content-Type"
+                  ]
                 },
                 "allow_credentials": {
                   "type": "boolean",
@@ -208,7 +230,9 @@
                     "format": "date-time"
                   }
                 },
-                "required": ["value"],
+                "required": [
+                  "value"
+                ],
                 "additionalProperties": false
               }
             ]
@@ -227,51 +251,51 @@
           "properties": {
             "default_ttl": {
               "type": "string",
-              "description": "Default API key TTL (duration string). When not set or set to \"0s\", keys never expire (no expire_time). Example: \"720h\" for 30 days; \"0s\" for never-expire.",
-              "pattern": "^(\\d+(\\.\\d+)?(ns|us|µs|ms|s|m|h))+$"
+              "description": "Default API key TTL applied when a mint request omits ttl. Defaults to 2160h (90 days). Never-expire is never a default; it requires an explicit ttl of 0s plus never_expire_acknowledged=true.",
+              "pattern": "^(\\d+(\\.\\d+)?(ns|us|\u00b5s|ms|s|m|h))+$",
+              "default": "2160h"
             },
             "max_ttl": {
               "type": "string",
-              "description": "Maximum age for API keys with timestamps. Keys older than this are rejected. Format: Go duration (e.g., '24h', '168h', '8760h')",
-              "pattern": "^(\\d+(\\.\\d+)?(ns|us|µs|ms|s|m|h))+$",
+              "description": "Maximum finite API key TTL. Never-expire is governed separately by allow_never_expire and the request ceiling.",
+              "pattern": "^(\\d+(\\.\\d+)?(ns|us|\u00b5s|ms|s|m|h))+$",
               "default": "8760h",
-              "examples": ["24h", "168h", "720h", "8760h"]
+              "examples": [
+                "24h",
+                "168h",
+                "720h",
+                "8760h"
+              ]
             },
             "prefix": {
               "type": "object",
-              "description": "API key prefix configuration for key generation and verification",
+              "description": "Issued-token prefix configuration. Tokens are <prefix>_<40 base62 chars><6 base62 CRC-32 checksum chars> and are stored only as a SHA-256 hash.",
               "properties": {
                 "current": {
                   "type": "string",
-                  "description": "Current prefix used for new API key generation. Must be 1-16 alphanumeric characters or underscores.",
-                  "pattern": "^[a-zA-Z0-9_]{1,16}$",
-                  "default": "ory_ak"
+                  "description": "Prefix for generic issued tokens.",
+                  "pattern": "^[a-z][a-z0-9_]{1,15}$",
+                  "default": "klawu_pat"
                 },
-                "retired": {
-                  "type": "array",
-                  "description": "Retired prefixes accepted during verification for migration purposes. Keys with these prefixes will still verify but new keys use 'current'.",
-                  "items": {
-                    "type": "string",
-                    "pattern": "^[a-zA-Z0-9_]{1,16}$"
-                  },
-                  "default": []
-                },
-                "public_current": {
+                "user": {
                   "type": "string",
-                  "description": "Current prefix used for new PUBLIC API key generation. Must be 1-16 alphanumeric characters or underscores. If not configured, issuing public keys returns an error.",
-                  "pattern": "^[a-zA-Z0-9_]{1,16}$"
+                  "description": "Prefix for user tokens.",
+                  "pattern": "^[a-z][a-z0-9_]{1,15}$",
+                  "default": "klawu_uat"
                 },
-                "public_retired": {
-                  "type": "array",
-                  "description": "Retired public prefixes accepted during verification for migration purposes.",
-                  "items": {
-                    "type": "string",
-                    "pattern": "^[a-zA-Z0-9_]{1,16}$"
-                  },
-                  "default": []
+                "account": {
+                  "type": "string",
+                  "description": "Prefix for organization account tokens.",
+                  "pattern": "^[a-z][a-z0-9_]{1,15}$",
+                  "default": "klawu_oat"
                 }
               },
               "additionalProperties": false
+            },
+            "allow_never_expire": {
+              "type": "boolean",
+              "description": "Admin ceiling for never-expire keys. When false, explicit never-expire requests are rejected even when acknowledged.",
+              "default": true
             }
           },
           "additionalProperties": false
@@ -283,7 +307,7 @@
             "default_ttl": {
               "type": "string",
               "description": "Default derived token TTL applied to both JWT and macaroon tokens when no explicit TTL is provided in the request (duration string)",
-              "pattern": "^(\\d+(\\.\\d+)?(ns|us|µs|ms|s|m|h))+$",
+              "pattern": "^(\\d+(\\.\\d+)?(ns|us|\u00b5s|ms|s|m|h))+$",
               "default": "1h"
             },
             "jwt": {
@@ -348,7 +372,9 @@
           "additionalProperties": false
         }
       },
-      "required": ["issuer"],
+      "required": [
+        "issuer"
+      ],
       "additionalProperties": false
     },
     "db": {
@@ -372,7 +398,11 @@
         "type": {
           "type": "string",
           "description": "Cache implementation type. Immutable: requires server restart to change. noop, memory, and redis are available in OSS.",
-          "enum": ["memory", "redis", "noop"],
+          "enum": [
+            "memory",
+            "redis",
+            "noop"
+          ],
           "default": "noop",
           "x-immutable": true
         },
@@ -384,7 +414,7 @@
         "ttl": {
           "type": "string",
           "description": "Default cache TTL (duration string). Hot-reloadable and tenant-configurable: changes take effect on new cache writes without restart. Non-positive durations disable caching.",
-          "pattern": "^(\\d+(\\.\\d+)?(ns|us|µs|ms|s|m|h))+$",
+          "pattern": "^(\\d+(\\.\\d+)?(ns|us|\u00b5s|ms|s|m|h))+$",
           "default": "5m"
         },
         "memory": {
@@ -424,7 +454,9 @@
                 "pattern": "^[a-zA-Z0-9.-]+:[0-9]+$"
               },
               "minItems": 1,
-              "default": ["localhost:6379"],
+              "default": [
+                "localhost:6379"
+              ],
               "x-immutable": true
             },
             "password": {
@@ -451,7 +483,7 @@
             "timeout": {
               "type": "string",
               "description": "Redis operation timeout (duration string). Immutable: requires server restart to change.",
-              "pattern": "^(\\d+(\\.\\d+)?(ns|us|µs|ms|s|m|h))+$",
+              "pattern": "^(\\d+(\\.\\d+)?(ns|us|\u00b5s|ms|s|m|h))+$",
               "default": "3s",
               "x-immutable": true
             },
@@ -465,14 +497,14 @@
             "conn_max_idle_time": {
               "type": "string",
               "description": "Maximum duration a connection may be idle before being closed. Defaults to 5m.",
-              "pattern": "^(\\d+(\\.\\d+)?(ns|us|µs|ms|s|m|h))+$",
+              "pattern": "^(\\d+(\\.\\d+)?(ns|us|\u00b5s|ms|s|m|h))+$",
               "default": "5m",
               "x-immutable": true
             },
             "conn_max_lifetime": {
               "type": "string",
               "description": "Maximum duration a connection may be reused. Defaults to 30m.",
-              "pattern": "^(\\d+(\\.\\d+)?(ns|us|µs|ms|s|m|h))+$",
+              "pattern": "^(\\d+(\\.\\d+)?(ns|us|\u00b5s|ms|s|m|h))+$",
               "default": "30m",
               "x-immutable": true
             },
@@ -498,7 +530,9 @@
       "allOf": [
         {
           "if": {
-            "required": ["type"],
+            "required": [
+              "type"
+            ],
             "properties": {
               "type": {
                 "const": "redis"
@@ -506,12 +540,16 @@
             }
           },
           "then": {
-            "required": ["redis"]
+            "required": [
+              "redis"
+            ]
           }
         },
         {
           "if": {
-            "required": ["type"],
+            "required": [
+              "type"
+            ],
             "properties": {
               "type": {
                 "const": "memory"
@@ -519,7 +557,9 @@
             }
           },
           "then": {
-            "required": ["memory"]
+            "required": [
+              "memory"
+            ]
           }
         }
       ]
@@ -535,7 +575,10 @@
         },
         "backend": {
           "type": "string",
-          "enum": ["memory", "redis"],
+          "enum": [
+            "memory",
+            "redis"
+          ],
           "default": "memory",
           "description": "Counter backend. 'memory' uses per-pod in-memory counters (not shared across pods). 'redis' uses the Redis connection from cache.redis for distributed counting. Immutable: requires server restart to change.",
           "x-immutable": true
@@ -589,14 +632,22 @@
         "level": {
           "type": "string",
           "description": "Log level. Immutable: requires server restart to change. Stack traces are omitted when level=warn, level=error to avoid leaking sensitive details.",
-          "enum": ["debug", "info", "warn", "error"],
+          "enum": [
+            "debug",
+            "info",
+            "warn",
+            "error"
+          ],
           "default": "info",
           "x-immutable": true
         },
         "format": {
           "type": "string",
           "description": "Log format. Immutable: requires server restart to change.",
-          "enum": ["json", "text"],
+          "enum": [
+            "json",
+            "text"
+          ],
           "default": "json",
           "x-immutable": true
         }
@@ -635,7 +686,9 @@
         "exporter": {
           "type": "string",
           "description": "Trace exporter type. Immutable: requires server restart to change.",
-          "enum": ["otlp"],
+          "enum": [
+            "otlp"
+          ],
           "x-immutable": true
         },
         "endpoint": {
@@ -691,7 +744,9 @@
                         "format": "date-time"
                       }
                     },
-                    "required": ["value"],
+                    "required": [
+                      "value"
+                    ],
                     "additionalProperties": false
                   }
                 ]
@@ -699,12 +754,16 @@
               "default": []
             }
           },
-          "required": ["current"],
+          "required": [
+            "current"
+          ],
           "additionalProperties": false
         }
       },
       "additionalProperties": false,
-      "required": ["hmac"]
+      "required": [
+        "hmac"
+      ]
     },
     "quota": {
       "type": "object",
@@ -754,7 +813,11 @@
                 "minLength": 1
               }
             },
-            "required": ["hostname", "id", "config_path"],
+            "required": [
+              "hostname",
+              "id",
+              "config_path"
+            ],
             "additionalProperties": false
           },
           "default": []
@@ -763,6 +826,9 @@
       "additionalProperties": false
     }
   },
-  "required": ["credentials", "secrets"],
+  "required": [
+    "credentials",
+    "secrets"
+  ],
   "additionalProperties": false
 }

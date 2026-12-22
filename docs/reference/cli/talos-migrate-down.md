@@ -38,9 +38,9 @@ talos migrate down [flags]
 ### Options
 
 ```
-      --database string   database DSN (overrides DB_DSN)
-  -h, --help              help for down
-      --steps int         number of migrations to roll back (default 1)
+      --database string     database DSN (overrides DB_DSN)
+  -h, --help[=true|false]   help for down
+      --steps int           number of migrations to roll back (default 1)
 ```
 
 ### Options inherited from parent commands

@@ -73,12 +73,12 @@ func TestBuildBatchInsertImportedKeysQuery(t *testing.T) {
 
 		query, args := BuildBatchInsertImportedKeysQuery(nid, keys, now)
 
-		assert.Equal(t, 1, strings.Count(query, "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+		assert.Equal(t, 1, strings.Count(query, "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
 			"one row of placeholders per key")
 		assert.Contains(t, query, "INSERT INTO imported_api_keys")
 		assert.Contains(t, query, "ON CONFLICT (nid, key_id) DO NOTHING")
 		assert.Contains(t, query, "RETURNING")
-		assert.Len(t, args, 15, "15 bind parameters per key")
+		assert.Len(t, args, 20, "20 bind parameters per key")
 		assert.Equal(t, nid, args[0], "first arg is nid")
 		assert.Equal(t, "k1", args[1], "second arg is key_id")
 	})
@@ -94,14 +94,14 @@ func TestBuildBatchInsertImportedKeysQuery(t *testing.T) {
 
 		query, args := BuildBatchInsertImportedKeysQuery(nid, keys, now)
 
-		assert.Equal(t, 3, strings.Count(query, "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+		assert.Equal(t, 3, strings.Count(query, "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
 			"one row of placeholders per key")
 		assert.Equal(t, 2, strings.Count(query, "), ("),
 			"comma-separated rows")
-		assert.Len(t, args, 45, "15 bind parameters per key * 3 keys")
+		assert.Len(t, args, 60, "20 bind parameters per key * 3 keys")
 		assert.Equal(t, "k1", args[1])
-		assert.Equal(t, "k2", args[16])
-		assert.Equal(t, "k3", args[31])
+		assert.Equal(t, "k2", args[21])
+		assert.Equal(t, "k3", args[41])
 	})
 
 	t.Run("at MaxBatchKeys the args slice is exactly bounded", func(t *testing.T) {
@@ -114,6 +114,6 @@ func TestBuildBatchInsertImportedKeysQuery(t *testing.T) {
 
 		_, args := BuildBatchInsertImportedKeysQuery(nid, keys, now)
 
-		require.Len(t, args, MaxBatchKeys*15)
+		require.Len(t, args, MaxBatchKeys*20)
 	})
 }

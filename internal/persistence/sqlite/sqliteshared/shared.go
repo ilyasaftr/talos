@@ -25,9 +25,9 @@ import (
 )
 
 // MaxBatchKeys is the maximum number of imported keys per batch insert.
-// SQLite's SQLITE_MAX_VARIABLE_NUMBER is 32766; each key uses 15 bind parameters,
-// so the hard limit is 32766 / 15 = 2184 keys per statement.
-const MaxBatchKeys = 2184
+// SQLite's SQLITE_MAX_VARIABLE_NUMBER is 32766; each key uses 20 bind parameters,
+// so the hard limit is 32766 / 20 = 1638 keys per statement.
+const MaxBatchKeys = 1638
 
 // IsMemoryDSN reports whether the given (prefix-stripped) DSN targets an
 // in-memory SQLite database. Drivers must pin the connection pool to one for
@@ -104,6 +104,7 @@ func ScanIssuedAPIKey(rows *sql.Rows) (db.IssuedApiKey, error) {
 		&key.ExpiresAt, &key.CreatedAt, &key.UpdatedAt, &key.RateLimitQuota,
 		&key.RateLimitWindow, &key.RevocationReason, &key.RevocationReasonText,
 		&key.AllowedCidrs, &key.RequestID, &key.Visibility,
+		&key.SecretHash, &key.TokenKind, &key.Policies, &key.CreatorID, &key.CreatorName, &key.CreatorEmail,
 	)
 	return key, err
 }
@@ -117,6 +118,7 @@ func ScanImportedAPIKey(rows *sql.Rows) (db.ImportedApiKey, error) {
 		&key.CreatedAt, &key.UpdatedAt, &key.RateLimitQuota, &key.RateLimitWindow,
 		&key.RevocationReason, &key.RevocationReasonText,
 		&key.AllowedCidrs, &key.RequestID, &key.Visibility,
+		&key.TokenKind, &key.Policies, &key.CreatorID, &key.CreatorName, &key.CreatorEmail,
 	)
 	return key, err
 }
@@ -129,15 +131,15 @@ func BuildBatchInsertImportedKeysQuery(nid string, keys []persistmodel.BatchCrea
 	var builder strings.Builder
 	builder.Grow(len(keys) * 70)
 	builder.WriteString("INSERT INTO imported_api_keys (")
-	builder.WriteString("nid, key_id, actor_id, name, scopes, metadata, status, expires_at, rate_limit_quota, rate_limit_window, allowed_cidrs, visibility, request_id, created_at, updated_at")
+	builder.WriteString("nid, key_id, actor_id, name, scopes, metadata, status, expires_at, rate_limit_quota, rate_limit_window, allowed_cidrs, visibility, request_id, token_kind, policies, creator_id, creator_name, creator_email, created_at, updated_at")
 	builder.WriteString(") VALUES ")
 
-	args := make([]any, 0, len(keys)*15)
+	args := make([]any, 0, len(keys)*20)
 	for i, key := range keys {
 		if i > 0 {
 			builder.WriteString(", ")
 		}
-		builder.WriteString("(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+		builder.WriteString("(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
 
 		scopes := sqlutil.NormalizeScopesJSON(key.Scopes)
 		metadata := sqlutil.NormalizeMetadata(key.Metadata)
@@ -156,12 +158,17 @@ func BuildBatchInsertImportedKeysQuery(nid string, keys []persistmodel.BatchCrea
 			sqlutil.NormalizeScopesJSON(key.AllowedCIDRs),
 			key.Visibility,
 			sqlutil.PtrOrNil(key.RequestID),
+			key.TokenKind,
+			sqlutil.NormalizeScopesJSON(key.Policies),
+			sqlutil.PtrOrNil(key.CreatorID),
+			sqlutil.PtrOrNil(key.CreatorName),
+			sqlutil.PtrOrNil(key.CreatorEmail),
 			now,
 			now,
 		)
 	}
 	builder.WriteString(" ON CONFLICT (nid, key_id) DO NOTHING")
-	builder.WriteString(" RETURNING nid, key_id, name, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility")
+	builder.WriteString(" RETURNING nid, key_id, name, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, token_kind, policies, creator_id, creator_name, creator_email")
 
 	return builder.String(), args
 }

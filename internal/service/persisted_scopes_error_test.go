@@ -72,6 +72,25 @@ func (p *corruptScopesPersister) GetIssuedAPIKeysBatch(ctx context.Context, keyI
 	return rows, nil
 }
 
+func (p *corruptScopesPersister) GetIssuedAPIKeyBySecretHash(ctx context.Context, secretHash string) (db.IssuedApiKey, error) {
+	row, err := p.Driver.GetIssuedAPIKeyBySecretHash(ctx, secretHash)
+	if err != nil {
+		return db.IssuedApiKey{}, err
+	}
+	return p.maybeCorruptIssuedKey(row), nil
+}
+
+func (p *corruptScopesPersister) GetIssuedAPIKeysBatchBySecretHash(ctx context.Context, secretHashes []string) ([]db.IssuedApiKey, error) {
+	rows, err := p.Driver.GetIssuedAPIKeysBatchBySecretHash(ctx, secretHashes)
+	if err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		rows[i] = p.maybeCorruptIssuedKey(rows[i])
+	}
+	return rows, nil
+}
+
 func (p *corruptScopesPersister) ListIssuedAPIKeysByNetwork(ctx context.Context, actorID string, statusFilter int32, cursorKeyID string, limit int64) ([]db.IssuedApiKey, error) {
 	rows, err := p.Driver.ListIssuedAPIKeysByNetwork(ctx, actorID, statusFilter, cursorKeyID, limit)
 	if err != nil {

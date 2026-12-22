@@ -20,16 +20,23 @@ var _ MappedNullable = &ImportApiKeyRequest{}
 // ImportApiKeyRequest Example:   {     \"raw_key\": \"imported-key-EXAMPLE-not-a-real-secret\",     \"name\": \"Example imported key\",     \"actor_id\": \"payment-processor\",     \"scopes\": [\"read\", \"write\"],     \"ttl\": \"8760h\",  // 1 year (also accepts: 31536000s)     \"metadata\": {\"source\": \"example-provider\", \"environment\": \"staging\"}   }
 type ImportApiKeyRequest struct {
 	// actor_id is the identifier of the entity that owns this imported key. Required so every imported key is traceable to an actor for revocation and audit queries.
-	ActorId       *string        `json:"actor_id,omitempty"`
-	IpRestriction *IPRestriction `json:"ip_restriction,omitempty"`
+	ActorId       *string            `json:"actor_id,omitempty"`
+	Ceiling       *PermissionCeiling `json:"ceiling,omitempty"`
+	CreatorEmail  *string            `json:"creator_email,omitempty"`
+	CreatorId     *string            `json:"creator_id,omitempty"`
+	CreatorName   *string            `json:"creator_name,omitempty"`
+	IpRestriction *IPRestriction     `json:"ip_restriction,omitempty"`
 	// metadata is a free-form JSON object for caller-defined attributes (e.g., source, environment, tags). Values may be strings, numbers, booleans, arrays, objects, or null. Total serialized size is capped at 4KB. AIP-148 metadata field.
-	Metadata        map[string]interface{} `json:"metadata,omitempty"`
-	Name            *string                `json:"name,omitempty"`
-	RateLimitPolicy *RateLimitPolicy       `json:"rate_limit_policy,omitempty"`
-	RawKey          *string                `json:"raw_key,omitempty"`
-	RequestId       *string                `json:"request_id,omitempty"`
-	Scopes          []string               `json:"scopes,omitempty"`
-	// ttl sets the expiry as a duration from now. Encoded as a google.protobuf.Duration (string ending in \"s\", e.g. \"3600s\"). Accepted bounds: 1s to 315360000s (~10 years). If unset or zero, the project default TTL applies. For convenience, the server also accepts Go-style duration strings (\"24h\", \"30m\", \"1h30m\") and an extended unit set (\"1d\", \"1w\", \"1mo\", \"1y\"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer the standard Duration encoding for portability.
+	Metadata                map[string]interface{} `json:"metadata,omitempty"`
+	Name                    *string                `json:"name,omitempty"`
+	NeverExpireAcknowledged *bool                  `json:"never_expire_acknowledged,omitempty"`
+	Policies                []TokenPolicy          `json:"policies,omitempty"`
+	RateLimitPolicy         *RateLimitPolicy       `json:"rate_limit_policy,omitempty"`
+	RawKey                  *string                `json:"raw_key,omitempty"`
+	RequestId               *string                `json:"request_id,omitempty"`
+	Scopes                  []string               `json:"scopes,omitempty"`
+	TokenKind               *TokenKind             `json:"token_kind,omitempty"`
+	// ttl sets the expiry as a duration from now. Encoded as a google.protobuf.Duration (string ending in \"s\", e.g. \"3600s\"). Accepted bounds: 1s to 315360000s (~10 years). If unset, the project default TTL (`credentials.api_keys.default_ttl`) applies. An explicit `0s` means the imported key never expires and requires never_expire_acknowledged=true (same semantics as IssueApiKeyRequest). For convenience, the server also accepts Go-style duration strings (\"24h\", \"30m\", \"1h30m\") and an extended unit set (\"1d\", \"1w\", \"1mo\", \"1y\"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer the standard Duration encoding for portability.
 	Ttl                  *string        `json:"ttl,omitempty"`
 	Visibility           *KeyVisibility `json:"visibility,omitempty"`
 	AdditionalProperties map[string]interface{}
@@ -43,6 +50,8 @@ type _ImportApiKeyRequest ImportApiKeyRequest
 // will change when the set of required properties is changed
 func NewImportApiKeyRequest() *ImportApiKeyRequest {
 	this := ImportApiKeyRequest{}
+	var tokenKind TokenKind = TOKENKIND_TOKEN_KIND_UNSPECIFIED
+	this.TokenKind = &tokenKind
 	var visibility KeyVisibility = KEYVISIBILITY_KEY_VISIBILITY_UNSPECIFIED
 	this.Visibility = &visibility
 	return &this
@@ -53,6 +62,8 @@ func NewImportApiKeyRequest() *ImportApiKeyRequest {
 // but it doesn't guarantee that properties required by API are set
 func NewImportApiKeyRequestWithDefaults() *ImportApiKeyRequest {
 	this := ImportApiKeyRequest{}
+	var tokenKind TokenKind = TOKENKIND_TOKEN_KIND_UNSPECIFIED
+	this.TokenKind = &tokenKind
 	var visibility KeyVisibility = KEYVISIBILITY_KEY_VISIBILITY_UNSPECIFIED
 	this.Visibility = &visibility
 	return &this
@@ -88,6 +99,134 @@ func (o *ImportApiKeyRequest) HasActorId() bool {
 // SetActorId gets a reference to the given string and assigns it to the ActorId field.
 func (o *ImportApiKeyRequest) SetActorId(v string) {
 	o.ActorId = &v
+}
+
+// GetCeiling returns the Ceiling field value if set, zero value otherwise.
+func (o *ImportApiKeyRequest) GetCeiling() PermissionCeiling {
+	if o == nil || IsNil(o.Ceiling) {
+		var ret PermissionCeiling
+		return ret
+	}
+	return *o.Ceiling
+}
+
+// GetCeilingOk returns a tuple with the Ceiling field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *ImportApiKeyRequest) GetCeilingOk() (*PermissionCeiling, bool) {
+	if o == nil || IsNil(o.Ceiling) {
+		return nil, false
+	}
+	return o.Ceiling, true
+}
+
+// HasCeiling returns a boolean if a field has been set.
+func (o *ImportApiKeyRequest) HasCeiling() bool {
+	if o != nil && !IsNil(o.Ceiling) {
+		return true
+	}
+
+	return false
+}
+
+// SetCeiling gets a reference to the given PermissionCeiling and assigns it to the Ceiling field.
+func (o *ImportApiKeyRequest) SetCeiling(v PermissionCeiling) {
+	o.Ceiling = &v
+}
+
+// GetCreatorEmail returns the CreatorEmail field value if set, zero value otherwise.
+func (o *ImportApiKeyRequest) GetCreatorEmail() string {
+	if o == nil || IsNil(o.CreatorEmail) {
+		var ret string
+		return ret
+	}
+	return *o.CreatorEmail
+}
+
+// GetCreatorEmailOk returns a tuple with the CreatorEmail field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *ImportApiKeyRequest) GetCreatorEmailOk() (*string, bool) {
+	if o == nil || IsNil(o.CreatorEmail) {
+		return nil, false
+	}
+	return o.CreatorEmail, true
+}
+
+// HasCreatorEmail returns a boolean if a field has been set.
+func (o *ImportApiKeyRequest) HasCreatorEmail() bool {
+	if o != nil && !IsNil(o.CreatorEmail) {
+		return true
+	}
+
+	return false
+}
+
+// SetCreatorEmail gets a reference to the given string and assigns it to the CreatorEmail field.
+func (o *ImportApiKeyRequest) SetCreatorEmail(v string) {
+	o.CreatorEmail = &v
+}
+
+// GetCreatorId returns the CreatorId field value if set, zero value otherwise.
+func (o *ImportApiKeyRequest) GetCreatorId() string {
+	if o == nil || IsNil(o.CreatorId) {
+		var ret string
+		return ret
+	}
+	return *o.CreatorId
+}
+
+// GetCreatorIdOk returns a tuple with the CreatorId field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *ImportApiKeyRequest) GetCreatorIdOk() (*string, bool) {
+	if o == nil || IsNil(o.CreatorId) {
+		return nil, false
+	}
+	return o.CreatorId, true
+}
+
+// HasCreatorId returns a boolean if a field has been set.
+func (o *ImportApiKeyRequest) HasCreatorId() bool {
+	if o != nil && !IsNil(o.CreatorId) {
+		return true
+	}
+
+	return false
+}
+
+// SetCreatorId gets a reference to the given string and assigns it to the CreatorId field.
+func (o *ImportApiKeyRequest) SetCreatorId(v string) {
+	o.CreatorId = &v
+}
+
+// GetCreatorName returns the CreatorName field value if set, zero value otherwise.
+func (o *ImportApiKeyRequest) GetCreatorName() string {
+	if o == nil || IsNil(o.CreatorName) {
+		var ret string
+		return ret
+	}
+	return *o.CreatorName
+}
+
+// GetCreatorNameOk returns a tuple with the CreatorName field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *ImportApiKeyRequest) GetCreatorNameOk() (*string, bool) {
+	if o == nil || IsNil(o.CreatorName) {
+		return nil, false
+	}
+	return o.CreatorName, true
+}
+
+// HasCreatorName returns a boolean if a field has been set.
+func (o *ImportApiKeyRequest) HasCreatorName() bool {
+	if o != nil && !IsNil(o.CreatorName) {
+		return true
+	}
+
+	return false
+}
+
+// SetCreatorName gets a reference to the given string and assigns it to the CreatorName field.
+func (o *ImportApiKeyRequest) SetCreatorName(v string) {
+	o.CreatorName = &v
 }
 
 // GetIpRestriction returns the IpRestriction field value if set, zero value otherwise.
@@ -184,6 +323,70 @@ func (o *ImportApiKeyRequest) HasName() bool {
 // SetName gets a reference to the given string and assigns it to the Name field.
 func (o *ImportApiKeyRequest) SetName(v string) {
 	o.Name = &v
+}
+
+// GetNeverExpireAcknowledged returns the NeverExpireAcknowledged field value if set, zero value otherwise.
+func (o *ImportApiKeyRequest) GetNeverExpireAcknowledged() bool {
+	if o == nil || IsNil(o.NeverExpireAcknowledged) {
+		var ret bool
+		return ret
+	}
+	return *o.NeverExpireAcknowledged
+}
+
+// GetNeverExpireAcknowledgedOk returns a tuple with the NeverExpireAcknowledged field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *ImportApiKeyRequest) GetNeverExpireAcknowledgedOk() (*bool, bool) {
+	if o == nil || IsNil(o.NeverExpireAcknowledged) {
+		return nil, false
+	}
+	return o.NeverExpireAcknowledged, true
+}
+
+// HasNeverExpireAcknowledged returns a boolean if a field has been set.
+func (o *ImportApiKeyRequest) HasNeverExpireAcknowledged() bool {
+	if o != nil && !IsNil(o.NeverExpireAcknowledged) {
+		return true
+	}
+
+	return false
+}
+
+// SetNeverExpireAcknowledged gets a reference to the given bool and assigns it to the NeverExpireAcknowledged field.
+func (o *ImportApiKeyRequest) SetNeverExpireAcknowledged(v bool) {
+	o.NeverExpireAcknowledged = &v
+}
+
+// GetPolicies returns the Policies field value if set, zero value otherwise.
+func (o *ImportApiKeyRequest) GetPolicies() []TokenPolicy {
+	if o == nil || IsNil(o.Policies) {
+		var ret []TokenPolicy
+		return ret
+	}
+	return o.Policies
+}
+
+// GetPoliciesOk returns a tuple with the Policies field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *ImportApiKeyRequest) GetPoliciesOk() ([]TokenPolicy, bool) {
+	if o == nil || IsNil(o.Policies) {
+		return nil, false
+	}
+	return o.Policies, true
+}
+
+// HasPolicies returns a boolean if a field has been set.
+func (o *ImportApiKeyRequest) HasPolicies() bool {
+	if o != nil && !IsNil(o.Policies) {
+		return true
+	}
+
+	return false
+}
+
+// SetPolicies gets a reference to the given []TokenPolicy and assigns it to the Policies field.
+func (o *ImportApiKeyRequest) SetPolicies(v []TokenPolicy) {
+	o.Policies = v
 }
 
 // GetRateLimitPolicy returns the RateLimitPolicy field value if set, zero value otherwise.
@@ -314,6 +517,38 @@ func (o *ImportApiKeyRequest) SetScopes(v []string) {
 	o.Scopes = v
 }
 
+// GetTokenKind returns the TokenKind field value if set, zero value otherwise.
+func (o *ImportApiKeyRequest) GetTokenKind() TokenKind {
+	if o == nil || IsNil(o.TokenKind) {
+		var ret TokenKind
+		return ret
+	}
+	return *o.TokenKind
+}
+
+// GetTokenKindOk returns a tuple with the TokenKind field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *ImportApiKeyRequest) GetTokenKindOk() (*TokenKind, bool) {
+	if o == nil || IsNil(o.TokenKind) {
+		return nil, false
+	}
+	return o.TokenKind, true
+}
+
+// HasTokenKind returns a boolean if a field has been set.
+func (o *ImportApiKeyRequest) HasTokenKind() bool {
+	if o != nil && !IsNil(o.TokenKind) {
+		return true
+	}
+
+	return false
+}
+
+// SetTokenKind gets a reference to the given TokenKind and assigns it to the TokenKind field.
+func (o *ImportApiKeyRequest) SetTokenKind(v TokenKind) {
+	o.TokenKind = &v
+}
+
 // GetTtl returns the Ttl field value if set, zero value otherwise.
 func (o *ImportApiKeyRequest) GetTtl() string {
 	if o == nil || IsNil(o.Ttl) {
@@ -391,6 +626,18 @@ func (o ImportApiKeyRequest) ToMap() (map[string]interface{}, error) {
 	if !IsNil(o.ActorId) {
 		toSerialize["actor_id"] = o.ActorId
 	}
+	if !IsNil(o.Ceiling) {
+		toSerialize["ceiling"] = o.Ceiling
+	}
+	if !IsNil(o.CreatorEmail) {
+		toSerialize["creator_email"] = o.CreatorEmail
+	}
+	if !IsNil(o.CreatorId) {
+		toSerialize["creator_id"] = o.CreatorId
+	}
+	if !IsNil(o.CreatorName) {
+		toSerialize["creator_name"] = o.CreatorName
+	}
 	if !IsNil(o.IpRestriction) {
 		toSerialize["ip_restriction"] = o.IpRestriction
 	}
@@ -399,6 +646,12 @@ func (o ImportApiKeyRequest) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.Name) {
 		toSerialize["name"] = o.Name
+	}
+	if !IsNil(o.NeverExpireAcknowledged) {
+		toSerialize["never_expire_acknowledged"] = o.NeverExpireAcknowledged
+	}
+	if !IsNil(o.Policies) {
+		toSerialize["policies"] = o.Policies
 	}
 	if !IsNil(o.RateLimitPolicy) {
 		toSerialize["rate_limit_policy"] = o.RateLimitPolicy
@@ -411,6 +664,9 @@ func (o ImportApiKeyRequest) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.Scopes) {
 		toSerialize["scopes"] = o.Scopes
+	}
+	if !IsNil(o.TokenKind) {
+		toSerialize["token_kind"] = o.TokenKind
 	}
 	if !IsNil(o.Ttl) {
 		toSerialize["ttl"] = o.Ttl
@@ -441,13 +697,20 @@ func (o *ImportApiKeyRequest) UnmarshalJSON(data []byte) (err error) {
 
 	if err = json.Unmarshal(data, &additionalProperties); err == nil {
 		delete(additionalProperties, "actor_id")
+		delete(additionalProperties, "ceiling")
+		delete(additionalProperties, "creator_email")
+		delete(additionalProperties, "creator_id")
+		delete(additionalProperties, "creator_name")
 		delete(additionalProperties, "ip_restriction")
 		delete(additionalProperties, "metadata")
 		delete(additionalProperties, "name")
+		delete(additionalProperties, "never_expire_acknowledged")
+		delete(additionalProperties, "policies")
 		delete(additionalProperties, "rate_limit_policy")
 		delete(additionalProperties, "raw_key")
 		delete(additionalProperties, "request_id")
 		delete(additionalProperties, "scopes")
+		delete(additionalProperties, "token_kind")
 		delete(additionalProperties, "ttl")
 		delete(additionalProperties, "visibility")
 		o.AdditionalProperties = additionalProperties

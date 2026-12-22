@@ -37,7 +37,7 @@ talos serve public [flags]
 ### Options
 
 ```
-  -h, --help   help for public
+  -h, --help[=true|false]   help for public
 ```
 
 ### Options inherited from parent commands

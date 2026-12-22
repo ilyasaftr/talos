@@ -26,17 +26,17 @@ talos keys self-revoke [credential] [flags]
 ### Options
 
 ```
-  -h, --help            help for self-revoke
-      --reason string   Reason for revocation
+  -h, --help[=true|false]   help for self-revoke
+      --reason string       Reason for revocation
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string     config file (default is $HOME/.talos.yaml or ./config.yaml)
-  -e, --endpoint string   HTTP server base URL including scheme, e.g. http://host:port (for client commands) (default "http://localhost:4420")
-      --format string     Set the output format. One of table, json, yaml, json-pretty, jsonpath and jsonpointer. (default "table")
-  -q, --quiet             Be quiet with output printing.
+      --config string        config file (default is $HOME/.talos.yaml or ./config.yaml)
+  -e, --endpoint string      HTTP server base URL including scheme, e.g. http://host:port (for client commands) (default "http://localhost:4420")
+      --format string        Set the output format. One of table, json, yaml, json-pretty, jsonpath and jsonpointer. (default "table")
+  -q, --quiet[=true|false]   Be quiet with output printing.
 ```
 
 ### See also

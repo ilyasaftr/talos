@@ -282,6 +282,8 @@ func newRotateIssuedAPIKeyCmd() *cobra.Command {
 		name        string
 		scopesStr   string
 		metadataStr string
+		ttlStr      string
+		neverAck    bool
 	)
 
 	cmd := &cobra.Command{
@@ -314,10 +316,37 @@ func newRotateIssuedAPIKeyCmd() *cobra.Command {
 				}
 			}
 
+			if cmd.Flags().Changed("ttl") {
+				body.SetTtl(ttlStr)
+			}
+			if neverAck {
+				body.SetNeverExpireAcknowledged(true)
+			}
+
 			ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Second)
 			defer cancel()
 
-			resp, httpResp, err := newSDKClient(serverAddr).ApiKeysAPI.
+			// Rotation re-checks the mint cap against a caller ceiling.
+			// The admin CLI asserts a ceiling equal to the old key's
+			// current permission-for-org pairs (rotation itself can
+			// never expand beyond them server-side).
+			sdk := newSDKClient(serverAddr)
+			oldKey, getResp, err := sdk.ApiKeysAPI.AdminGetIssuedApiKey(ctx, keyID).Execute()
+			if getResp != nil {
+				defer getResp.Body.Close()
+			}
+			if err != nil {
+				return failAPIError(cmd, err, "rotate issued API key")
+			}
+			ceilingPolicies := oldKey.GetPolicies()
+			if len(ceilingPolicies) == 0 && len(oldKey.GetScopes()) > 0 {
+				ceilingPolicies = []client.TokenPolicy{{Permissions: oldKey.GetScopes()}}
+			}
+			ceiling := client.PermissionCeiling{Policies: ceilingPolicies}
+			ceiling.SetAllowNeverExpire(neverAck)
+			body.SetCeiling(ceiling)
+
+			resp, httpResp, err := sdk.ApiKeysAPI.
 				AdminRotateIssuedApiKey(ctx, keyID).
 				AdminRotateIssuedApiKeyBody(body).
 				Execute()
@@ -343,6 +372,8 @@ func newRotateIssuedAPIKeyCmd() *cobra.Command {
 	cmd.Flags().StringVar(&name, "name", "", "New name for the rotated API key")
 	cmd.Flags().StringVar(&scopesStr, "scopes", "", "Comma-separated list of scopes for the rotated key")
 	cmd.Flags().StringVar(&metadataStr, "metadata", "", "JSON metadata for the rotated key")
+	cmd.Flags().StringVar(&ttlStr, "ttl", "", "New TTL from now (e.g., 2160h); 0s means never-expire and requires --never-expire-acknowledged")
+	cmd.Flags().BoolVar(&neverAck, "never-expire-acknowledged", false, "Acknowledge that --ttl 0s creates a never-expire key")
 
 	return cmd
 }

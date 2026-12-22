@@ -45,16 +45,17 @@ type Claims struct {
 	notBefore time.Time // nbf - not before
 
 	// Custom claims
-	tokenType    TokenType      // Type of token (issued or derived)
-	keyID        string         // API key ID (maps to 'akid' claim in JWT; distinct from JWT header 'kid' which identifies the signing key)
-	parentID     string         // Parent token ID (for session tokens)
-	actorID      string         // Actor identifier
-	networkID    string         // Network ID (for cross-tenant isolation)
-	scopes       []string       // Permissions/scopes
-	metadata     map[string]any // Arbitrary metadata (supports strings, arrays, nested objects)
-	visibility   string         // Key visibility ("public" or "secret")
-	allowedCidrs []string       // Allowed CIDR ranges (inherited from parent key for IP restriction)
-	customClaims map[string]any // User-defined top-level JWT claims (cannot override reserved names)
+	tokenType    TokenType        // Type of token (issued or derived)
+	keyID        string           // API key ID (maps to 'akid' claim in JWT; distinct from JWT header 'kid' which identifies the signing key)
+	parentID     string           // Parent token ID (for session tokens)
+	actorID      string           // Actor identifier
+	networkID    string           // Network ID (for cross-tenant isolation)
+	scopes       []string         // Permissions/scopes
+	metadata     map[string]any   // Arbitrary metadata (supports strings, arrays, nested objects)
+	visibility   string           // Key visibility ("public" or "secret")
+	allowedCidrs []string         // Allowed CIDR ranges (inherited from parent key for IP restriction)
+	policies     []map[string]any // Per-organization permission policies ("pol" claim); never flattened
+	customClaims map[string]any   // User-defined top-level JWT claims (cannot override reserved names)
 }
 
 // NewClaims creates a new empty Claims instance.
@@ -194,3 +195,9 @@ type Signer interface {
 }
 
 // reviewed - @aeneasr - 2026-03-26
+
+// GetPolicies returns the per-organization policy blocks ("pol" claim).
+func (c *Claims) GetPolicies() []map[string]any { return c.policies }
+
+// SetPolicies sets the per-organization policy blocks.
+func (c *Claims) SetPolicies(v []map[string]any) { c.policies = v }

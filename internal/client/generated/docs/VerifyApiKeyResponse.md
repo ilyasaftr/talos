@@ -5,18 +5,26 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **ActorId** | Pointer to **string** |  | [optional] 
+**CreatorEmail** | Pointer to **string** |  | [optional] 
+**CreatorId** | Pointer to **string** |  | [optional] 
+**CreatorName** | Pointer to **string** |  | [optional] 
+**DisplayPrefix** | Pointer to **string** |  | [optional] 
 **ErrorCode** | Pointer to [**VerificationErrorCode**](VerificationErrorCode.md) |  | [optional] [default to VERIFICATIONERRORCODE_VERIFICATION_ERROR_UNSPECIFIED]
 **ErrorMessage** | Pointer to **string** |  | [optional] 
 **ExpireTime** | Pointer to **time.Time** |  | [optional] 
+**ExpiringSoon** | Pointer to **bool** |  | [optional] 
 **IsValid** | Pointer to **bool** | is_valid reports whether verification succeeded. It is true only when the credential parses, the signature checks out, the key was found, all policy gates (expiry, revocation, IP allowlist, rate limit) pass, and the key&#39;s status is KEY_STATUS_ACTIVE. When false, error_code and error_message describe the reason. Use this field for authentication decisions; use status to inspect lifecycle state independently. | [optional] 
 **Issuer** | Pointer to **string** | The configured token issuer for this project. For derived tokens (JWT/macaroon), this matches the iss claim embedded in the verified token. | [optional] 
 **KeyId** | Pointer to **string** |  | [optional] 
+**LastUsedTime** | Pointer to **time.Time** |  | [optional] 
 **Metadata** | Pointer to **map[string]interface{}** | metadata mirrors the metadata stored on the verified key. AIP-148 metadata field. | [optional] 
+**Policies** | Pointer to [**[]TokenPolicy**](TokenPolicy.md) | policies is the per-organization permission binding. Enforce permission-for-organization pairs from here; scopes is the flat union and must not be used for organization authorization. | [optional] 
 **RateLimitPolicy** | Pointer to [**RateLimitPolicy**](RateLimitPolicy.md) |  | [optional] 
 **RateLimitRemaining** | Pointer to **string** | Approximate number of requests available before the rate limit is reached (commercial-only, only set when enforcement is active). | [optional] 
 **RateLimitResetTime** | Pointer to **time.Time** | Time when the rate limiter returns to full capacity (all quota recovered). | [optional] 
 **Scopes** | Pointer to **[]string** |  | [optional] 
 **Status** | Pointer to [**KeyStatus**](KeyStatus.md) |  | [optional] [default to KEYSTATUS_KEY_STATUS_UNSPECIFIED]
+**TokenKind** | Pointer to [**TokenKind**](TokenKind.md) |  | [optional] [default to TOKENKIND_TOKEN_KIND_UNSPECIFIED]
 **Visibility** | Pointer to [**KeyVisibility**](KeyVisibility.md) |  | [optional] [default to KEYVISIBILITY_KEY_VISIBILITY_UNSPECIFIED]
 
 ## Methods
@@ -62,6 +70,106 @@ SetActorId sets ActorId field to given value.
 `func (o *VerifyApiKeyResponse) HasActorId() bool`
 
 HasActorId returns a boolean if a field has been set.
+
+### GetCreatorEmail
+
+`func (o *VerifyApiKeyResponse) GetCreatorEmail() string`
+
+GetCreatorEmail returns the CreatorEmail field if non-nil, zero value otherwise.
+
+### GetCreatorEmailOk
+
+`func (o *VerifyApiKeyResponse) GetCreatorEmailOk() (*string, bool)`
+
+GetCreatorEmailOk returns a tuple with the CreatorEmail field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetCreatorEmail
+
+`func (o *VerifyApiKeyResponse) SetCreatorEmail(v string)`
+
+SetCreatorEmail sets CreatorEmail field to given value.
+
+### HasCreatorEmail
+
+`func (o *VerifyApiKeyResponse) HasCreatorEmail() bool`
+
+HasCreatorEmail returns a boolean if a field has been set.
+
+### GetCreatorId
+
+`func (o *VerifyApiKeyResponse) GetCreatorId() string`
+
+GetCreatorId returns the CreatorId field if non-nil, zero value otherwise.
+
+### GetCreatorIdOk
+
+`func (o *VerifyApiKeyResponse) GetCreatorIdOk() (*string, bool)`
+
+GetCreatorIdOk returns a tuple with the CreatorId field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetCreatorId
+
+`func (o *VerifyApiKeyResponse) SetCreatorId(v string)`
+
+SetCreatorId sets CreatorId field to given value.
+
+### HasCreatorId
+
+`func (o *VerifyApiKeyResponse) HasCreatorId() bool`
+
+HasCreatorId returns a boolean if a field has been set.
+
+### GetCreatorName
+
+`func (o *VerifyApiKeyResponse) GetCreatorName() string`
+
+GetCreatorName returns the CreatorName field if non-nil, zero value otherwise.
+
+### GetCreatorNameOk
+
+`func (o *VerifyApiKeyResponse) GetCreatorNameOk() (*string, bool)`
+
+GetCreatorNameOk returns a tuple with the CreatorName field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetCreatorName
+
+`func (o *VerifyApiKeyResponse) SetCreatorName(v string)`
+
+SetCreatorName sets CreatorName field to given value.
+
+### HasCreatorName
+
+`func (o *VerifyApiKeyResponse) HasCreatorName() bool`
+
+HasCreatorName returns a boolean if a field has been set.
+
+### GetDisplayPrefix
+
+`func (o *VerifyApiKeyResponse) GetDisplayPrefix() string`
+
+GetDisplayPrefix returns the DisplayPrefix field if non-nil, zero value otherwise.
+
+### GetDisplayPrefixOk
+
+`func (o *VerifyApiKeyResponse) GetDisplayPrefixOk() (*string, bool)`
+
+GetDisplayPrefixOk returns a tuple with the DisplayPrefix field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetDisplayPrefix
+
+`func (o *VerifyApiKeyResponse) SetDisplayPrefix(v string)`
+
+SetDisplayPrefix sets DisplayPrefix field to given value.
+
+### HasDisplayPrefix
+
+`func (o *VerifyApiKeyResponse) HasDisplayPrefix() bool`
+
+HasDisplayPrefix returns a boolean if a field has been set.
 
 ### GetErrorCode
 
@@ -138,6 +246,31 @@ SetExpireTime sets ExpireTime field to given value.
 
 HasExpireTime returns a boolean if a field has been set.
 
+### GetExpiringSoon
+
+`func (o *VerifyApiKeyResponse) GetExpiringSoon() bool`
+
+GetExpiringSoon returns the ExpiringSoon field if non-nil, zero value otherwise.
+
+### GetExpiringSoonOk
+
+`func (o *VerifyApiKeyResponse) GetExpiringSoonOk() (*bool, bool)`
+
+GetExpiringSoonOk returns a tuple with the ExpiringSoon field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetExpiringSoon
+
+`func (o *VerifyApiKeyResponse) SetExpiringSoon(v bool)`
+
+SetExpiringSoon sets ExpiringSoon field to given value.
+
+### HasExpiringSoon
+
+`func (o *VerifyApiKeyResponse) HasExpiringSoon() bool`
+
+HasExpiringSoon returns a boolean if a field has been set.
+
 ### GetIsValid
 
 `func (o *VerifyApiKeyResponse) GetIsValid() bool`
@@ -213,6 +346,31 @@ SetKeyId sets KeyId field to given value.
 
 HasKeyId returns a boolean if a field has been set.
 
+### GetLastUsedTime
+
+`func (o *VerifyApiKeyResponse) GetLastUsedTime() time.Time`
+
+GetLastUsedTime returns the LastUsedTime field if non-nil, zero value otherwise.
+
+### GetLastUsedTimeOk
+
+`func (o *VerifyApiKeyResponse) GetLastUsedTimeOk() (*time.Time, bool)`
+
+GetLastUsedTimeOk returns a tuple with the LastUsedTime field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetLastUsedTime
+
+`func (o *VerifyApiKeyResponse) SetLastUsedTime(v time.Time)`
+
+SetLastUsedTime sets LastUsedTime field to given value.
+
+### HasLastUsedTime
+
+`func (o *VerifyApiKeyResponse) HasLastUsedTime() bool`
+
+HasLastUsedTime returns a boolean if a field has been set.
+
 ### GetMetadata
 
 `func (o *VerifyApiKeyResponse) GetMetadata() map[string]interface{}`
@@ -237,6 +395,31 @@ SetMetadata sets Metadata field to given value.
 `func (o *VerifyApiKeyResponse) HasMetadata() bool`
 
 HasMetadata returns a boolean if a field has been set.
+
+### GetPolicies
+
+`func (o *VerifyApiKeyResponse) GetPolicies() []TokenPolicy`
+
+GetPolicies returns the Policies field if non-nil, zero value otherwise.
+
+### GetPoliciesOk
+
+`func (o *VerifyApiKeyResponse) GetPoliciesOk() (*[]TokenPolicy, bool)`
+
+GetPoliciesOk returns a tuple with the Policies field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetPolicies
+
+`func (o *VerifyApiKeyResponse) SetPolicies(v []TokenPolicy)`
+
+SetPolicies sets Policies field to given value.
+
+### HasPolicies
+
+`func (o *VerifyApiKeyResponse) HasPolicies() bool`
+
+HasPolicies returns a boolean if a field has been set.
 
 ### GetRateLimitPolicy
 
@@ -362,6 +545,31 @@ SetStatus sets Status field to given value.
 `func (o *VerifyApiKeyResponse) HasStatus() bool`
 
 HasStatus returns a boolean if a field has been set.
+
+### GetTokenKind
+
+`func (o *VerifyApiKeyResponse) GetTokenKind() TokenKind`
+
+GetTokenKind returns the TokenKind field if non-nil, zero value otherwise.
+
+### GetTokenKindOk
+
+`func (o *VerifyApiKeyResponse) GetTokenKindOk() (*TokenKind, bool)`
+
+GetTokenKindOk returns a tuple with the TokenKind field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetTokenKind
+
+`func (o *VerifyApiKeyResponse) SetTokenKind(v TokenKind)`
+
+SetTokenKind sets TokenKind field to given value.
+
+### HasTokenKind
+
+`func (o *VerifyApiKeyResponse) HasTokenKind() bool`
+
+HasTokenKind returns a boolean if a field has been set.
 
 ### GetVisibility
 

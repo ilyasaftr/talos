@@ -5,14 +5,21 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **ActorId** | Pointer to **string** | actor_id is the identifier of the entity that owns this imported key. Required so every imported key is traceable to an actor for revocation and audit queries. | [optional] 
+**Ceiling** | Pointer to [**PermissionCeiling**](PermissionCeiling.md) |  | [optional] 
+**CreatorEmail** | Pointer to **string** |  | [optional] 
+**CreatorId** | Pointer to **string** |  | [optional] 
+**CreatorName** | Pointer to **string** |  | [optional] 
 **IpRestriction** | Pointer to [**IPRestriction**](IPRestriction.md) |  | [optional] 
 **Metadata** | Pointer to **map[string]interface{}** | metadata is a free-form JSON object for caller-defined attributes (e.g., source, environment, tags). Values may be strings, numbers, booleans, arrays, objects, or null. Total serialized size is capped at 4KB. AIP-148 metadata field. | [optional] 
 **Name** | Pointer to **string** |  | [optional] 
+**NeverExpireAcknowledged** | Pointer to **bool** |  | [optional] 
+**Policies** | Pointer to [**[]TokenPolicy**](TokenPolicy.md) |  | [optional] 
 **RateLimitPolicy** | Pointer to [**RateLimitPolicy**](RateLimitPolicy.md) |  | [optional] 
 **RawKey** | Pointer to **string** |  | [optional] 
 **RequestId** | Pointer to **string** |  | [optional] 
 **Scopes** | Pointer to **[]string** |  | [optional] 
-**Ttl** | Pointer to **string** | ttl sets the expiry as a duration from now. Encoded as a google.protobuf.Duration (string ending in \&quot;s\&quot;, e.g. \&quot;3600s\&quot;). Accepted bounds: 1s to 315360000s (~10 years). If unset or zero, the project default TTL applies. For convenience, the server also accepts Go-style duration strings (\&quot;24h\&quot;, \&quot;30m\&quot;, \&quot;1h30m\&quot;) and an extended unit set (\&quot;1d\&quot;, \&quot;1w\&quot;, \&quot;1mo\&quot;, \&quot;1y\&quot;; approximations: 1mo &#x3D; 30d, 1y &#x3D; 365d). Clients should prefer the standard Duration encoding for portability. | [optional] 
+**TokenKind** | Pointer to [**TokenKind**](TokenKind.md) |  | [optional] [default to TOKENKIND_TOKEN_KIND_UNSPECIFIED]
+**Ttl** | Pointer to **string** | ttl sets the expiry as a duration from now. Encoded as a google.protobuf.Duration (string ending in \&quot;s\&quot;, e.g. \&quot;3600s\&quot;). Accepted bounds: 1s to 315360000s (~10 years). If unset, the project default TTL (&#x60;credentials.api_keys.default_ttl&#x60;) applies. An explicit &#x60;0s&#x60; means the imported key never expires and requires never_expire_acknowledged&#x3D;true (same semantics as IssueApiKeyRequest). For convenience, the server also accepts Go-style duration strings (\&quot;24h\&quot;, \&quot;30m\&quot;, \&quot;1h30m\&quot;) and an extended unit set (\&quot;1d\&quot;, \&quot;1w\&quot;, \&quot;1mo\&quot;, \&quot;1y\&quot;; approximations: 1mo &#x3D; 30d, 1y &#x3D; 365d). Clients should prefer the standard Duration encoding for portability. | [optional] 
 **Visibility** | Pointer to [**KeyVisibility**](KeyVisibility.md) |  | [optional] [default to KEYVISIBILITY_KEY_VISIBILITY_UNSPECIFIED]
 
 ## Methods
@@ -58,6 +65,106 @@ SetActorId sets ActorId field to given value.
 `func (o *ImportApiKeyRequest) HasActorId() bool`
 
 HasActorId returns a boolean if a field has been set.
+
+### GetCeiling
+
+`func (o *ImportApiKeyRequest) GetCeiling() PermissionCeiling`
+
+GetCeiling returns the Ceiling field if non-nil, zero value otherwise.
+
+### GetCeilingOk
+
+`func (o *ImportApiKeyRequest) GetCeilingOk() (*PermissionCeiling, bool)`
+
+GetCeilingOk returns a tuple with the Ceiling field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetCeiling
+
+`func (o *ImportApiKeyRequest) SetCeiling(v PermissionCeiling)`
+
+SetCeiling sets Ceiling field to given value.
+
+### HasCeiling
+
+`func (o *ImportApiKeyRequest) HasCeiling() bool`
+
+HasCeiling returns a boolean if a field has been set.
+
+### GetCreatorEmail
+
+`func (o *ImportApiKeyRequest) GetCreatorEmail() string`
+
+GetCreatorEmail returns the CreatorEmail field if non-nil, zero value otherwise.
+
+### GetCreatorEmailOk
+
+`func (o *ImportApiKeyRequest) GetCreatorEmailOk() (*string, bool)`
+
+GetCreatorEmailOk returns a tuple with the CreatorEmail field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetCreatorEmail
+
+`func (o *ImportApiKeyRequest) SetCreatorEmail(v string)`
+
+SetCreatorEmail sets CreatorEmail field to given value.
+
+### HasCreatorEmail
+
+`func (o *ImportApiKeyRequest) HasCreatorEmail() bool`
+
+HasCreatorEmail returns a boolean if a field has been set.
+
+### GetCreatorId
+
+`func (o *ImportApiKeyRequest) GetCreatorId() string`
+
+GetCreatorId returns the CreatorId field if non-nil, zero value otherwise.
+
+### GetCreatorIdOk
+
+`func (o *ImportApiKeyRequest) GetCreatorIdOk() (*string, bool)`
+
+GetCreatorIdOk returns a tuple with the CreatorId field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetCreatorId
+
+`func (o *ImportApiKeyRequest) SetCreatorId(v string)`
+
+SetCreatorId sets CreatorId field to given value.
+
+### HasCreatorId
+
+`func (o *ImportApiKeyRequest) HasCreatorId() bool`
+
+HasCreatorId returns a boolean if a field has been set.
+
+### GetCreatorName
+
+`func (o *ImportApiKeyRequest) GetCreatorName() string`
+
+GetCreatorName returns the CreatorName field if non-nil, zero value otherwise.
+
+### GetCreatorNameOk
+
+`func (o *ImportApiKeyRequest) GetCreatorNameOk() (*string, bool)`
+
+GetCreatorNameOk returns a tuple with the CreatorName field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetCreatorName
+
+`func (o *ImportApiKeyRequest) SetCreatorName(v string)`
+
+SetCreatorName sets CreatorName field to given value.
+
+### HasCreatorName
+
+`func (o *ImportApiKeyRequest) HasCreatorName() bool`
+
+HasCreatorName returns a boolean if a field has been set.
 
 ### GetIpRestriction
 
@@ -133,6 +240,56 @@ SetName sets Name field to given value.
 `func (o *ImportApiKeyRequest) HasName() bool`
 
 HasName returns a boolean if a field has been set.
+
+### GetNeverExpireAcknowledged
+
+`func (o *ImportApiKeyRequest) GetNeverExpireAcknowledged() bool`
+
+GetNeverExpireAcknowledged returns the NeverExpireAcknowledged field if non-nil, zero value otherwise.
+
+### GetNeverExpireAcknowledgedOk
+
+`func (o *ImportApiKeyRequest) GetNeverExpireAcknowledgedOk() (*bool, bool)`
+
+GetNeverExpireAcknowledgedOk returns a tuple with the NeverExpireAcknowledged field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetNeverExpireAcknowledged
+
+`func (o *ImportApiKeyRequest) SetNeverExpireAcknowledged(v bool)`
+
+SetNeverExpireAcknowledged sets NeverExpireAcknowledged field to given value.
+
+### HasNeverExpireAcknowledged
+
+`func (o *ImportApiKeyRequest) HasNeverExpireAcknowledged() bool`
+
+HasNeverExpireAcknowledged returns a boolean if a field has been set.
+
+### GetPolicies
+
+`func (o *ImportApiKeyRequest) GetPolicies() []TokenPolicy`
+
+GetPolicies returns the Policies field if non-nil, zero value otherwise.
+
+### GetPoliciesOk
+
+`func (o *ImportApiKeyRequest) GetPoliciesOk() (*[]TokenPolicy, bool)`
+
+GetPoliciesOk returns a tuple with the Policies field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetPolicies
+
+`func (o *ImportApiKeyRequest) SetPolicies(v []TokenPolicy)`
+
+SetPolicies sets Policies field to given value.
+
+### HasPolicies
+
+`func (o *ImportApiKeyRequest) HasPolicies() bool`
+
+HasPolicies returns a boolean if a field has been set.
 
 ### GetRateLimitPolicy
 
@@ -233,6 +390,31 @@ SetScopes sets Scopes field to given value.
 `func (o *ImportApiKeyRequest) HasScopes() bool`
 
 HasScopes returns a boolean if a field has been set.
+
+### GetTokenKind
+
+`func (o *ImportApiKeyRequest) GetTokenKind() TokenKind`
+
+GetTokenKind returns the TokenKind field if non-nil, zero value otherwise.
+
+### GetTokenKindOk
+
+`func (o *ImportApiKeyRequest) GetTokenKindOk() (*TokenKind, bool)`
+
+GetTokenKindOk returns a tuple with the TokenKind field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetTokenKind
+
+`func (o *ImportApiKeyRequest) SetTokenKind(v TokenKind)`
+
+SetTokenKind sets TokenKind field to given value.
+
+### HasTokenKind
+
+`func (o *ImportApiKeyRequest) HasTokenKind() bool`
+
+HasTokenKind returns a boolean if a field has been set.
 
 ### GetTtl
 

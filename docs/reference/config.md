@@ -55,47 +55,47 @@ At minimum, these must be set (via env var or config file):
 | `SECRETS_HMAC_CURRENT` | HMAC secret (also derives the pagination cursor key). Minimum 32 characters. |
 | `CREDENTIALS_ISSUER`   | Token issuer (`iss` claim) for derived tokens.                               |
 
-## `cache` Commercial
+## `cache`
 
 Cache configuration.
 
-| Key                              | Type                      | Default              | Env Var                          | Description                                                                                   |
-| -------------------------------- | ------------------------- | -------------------- | -------------------------------- | --------------------------------------------------------------------------------------------- |
-| `cache.enabled`                  | boolean                   | `false`              | `CACHE_ENABLED`                  | Enable API key verification caching. (Commercial)                                             |
-| `cache.memory.max_size`          | integer                   | `104857600`          | `CACHE_MEMORY_MAX_SIZE`          | Maximum memory usage in bytes. (restart required, Commercial)                                 |
-| `cache.memory.num_counters`      | integer                   | `10000`              | `CACHE_MEMORY_NUM_COUNTERS`      | Number of counters for frequency estimation. (restart required, Commercial)                   |
-| `cache.redis.addrs`              | string[]                  | `["localhost:6379"]` | `CACHE_REDIS_ADDRS`              | Redis server addresses (supports cluster/sentinel). (restart required, Commercial)            |
-| `cache.redis.conn_max_idle_time` | string                    | `5m`                 | `CACHE_REDIS_CONN_MAX_IDLE_TIME` | Maximum duration a connection may be idle before being closed. (restart required, Commercial) |
-| `cache.redis.conn_max_lifetime`  | string                    | `30m`                | `CACHE_REDIS_CONN_MAX_LIFETIME`  | Maximum duration a connection may be reused. (restart required, Commercial)                   |
-| `cache.redis.db`                 | integer                   | `0`                  | `CACHE_REDIS_DB`                 | Redis database number. (restart required, Commercial)                                         |
-| `cache.redis.min_idle_conns`     | integer                   | `2`                  | `CACHE_REDIS_MIN_IDLE_CONNS`     | Minimum number of idle connections kept open. (restart required, Commercial)                  |
-| `cache.redis.password`           | string                    | —                    | `CACHE_REDIS_PASSWORD`           | Redis password. (restart required, Commercial)                                                |
-| `cache.redis.pool_size`          | integer                   | `100`                | `CACHE_REDIS_POOL_SIZE`          | Connection pool size. (restart required, Commercial)                                          |
-| `cache.redis.timeout`            | string                    | `3s`                 | `CACHE_REDIS_TIMEOUT`            | Redis operation timeout (duration string). (restart required, Commercial)                     |
-| `cache.redis.tls.enabled`        | boolean                   | `false`              | `CACHE_REDIS_TLS_ENABLED`        | Enable TLS using the system certificate pool. (restart required, Commercial)                  |
-| `cache.ttl`                      | string                    | `5m`                 | `CACHE_TTL`                      | Default cache TTL (duration string). (Commercial)                                             |
-| `cache.type`                     | `memory`, `redis`, `noop` | `noop`               | `CACHE_TYPE`                     | Cache implementation type. (restart required, Commercial)                                     |
+| Key                              | Type                      | Default              | Env Var                          | Description                                                                       |
+| -------------------------------- | ------------------------- | -------------------- | -------------------------------- | --------------------------------------------------------------------------------- |
+| `cache.enabled`                  | boolean                   | `false`              | `CACHE_ENABLED`                  | Enable API key verification caching.                                              |
+| `cache.memory.max_size`          | integer                   | `104857600`          | `CACHE_MEMORY_MAX_SIZE`          | Maximum memory usage in bytes. (restart required)                                 |
+| `cache.memory.num_counters`      | integer                   | `10000`              | `CACHE_MEMORY_NUM_COUNTERS`      | Number of counters for frequency estimation. (restart required)                   |
+| `cache.redis.addrs`              | string[]                  | `["localhost:6379"]` | `CACHE_REDIS_ADDRS`              | Redis server addresses (supports cluster/sentinel). (restart required)            |
+| `cache.redis.conn_max_idle_time` | string                    | `5m`                 | `CACHE_REDIS_CONN_MAX_IDLE_TIME` | Maximum duration a connection may be idle before being closed. (restart required) |
+| `cache.redis.conn_max_lifetime`  | string                    | `30m`                | `CACHE_REDIS_CONN_MAX_LIFETIME`  | Maximum duration a connection may be reused. (restart required)                   |
+| `cache.redis.db`                 | integer                   | `0`                  | `CACHE_REDIS_DB`                 | Redis database number. (restart required)                                         |
+| `cache.redis.min_idle_conns`     | integer                   | `2`                  | `CACHE_REDIS_MIN_IDLE_CONNS`     | Minimum number of idle connections kept open. (restart required)                  |
+| `cache.redis.password`           | string                    | —                    | `CACHE_REDIS_PASSWORD`           | Redis password. (restart required)                                                |
+| `cache.redis.pool_size`          | integer                   | `100`                | `CACHE_REDIS_POOL_SIZE`          | Connection pool size. (restart required)                                          |
+| `cache.redis.timeout`            | string                    | `3s`                 | `CACHE_REDIS_TIMEOUT`            | Redis operation timeout (duration string). (restart required)                     |
+| `cache.redis.tls.enabled`        | boolean                   | `false`              | `CACHE_REDIS_TLS_ENABLED`        | Enable TLS using the system certificate pool. (restart required)                  |
+| `cache.ttl`                      | string                    | `5m`                 | `CACHE_TTL`                      | Default cache TTL (duration string).                                              |
+| `cache.type`                     | `memory`, `redis`, `noop` | `noop`               | `CACHE_TYPE`                     | Cache implementation type. (restart required)                                     |
 
 ## `credentials`
 
 Credential configuration for API keys and derived tokens (JWT, macaroon).
 
-| Key                                                  | Type     | Default  | Env Var                                              | Description                                                                                                                         |
-| ---------------------------------------------------- | -------- | -------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `credentials.api_keys.default_ttl`                   | string   | —        | `CREDENTIALS_API_KEYS_DEFAULT_TTL`                   | Default API key TTL (duration string).                                                                                              |
-| `credentials.api_keys.max_ttl`                       | string   | `8760h`  | `CREDENTIALS_API_KEYS_MAX_TTL`                       | Maximum age for API keys with timestamps.                                                                                           |
-| `credentials.api_keys.prefix.current`                | string   | `ory_ak` | `CREDENTIALS_API_KEYS_PREFIX_CURRENT`                | Current prefix used for new API key generation.                                                                                     |
-| `credentials.api_keys.prefix.public_current`         | string   | —        | `CREDENTIALS_API_KEYS_PREFIX_PUBLIC_CURRENT`         | Current prefix used for new PUBLIC API key generation.                                                                              |
-| `credentials.api_keys.prefix.public_retired`         | string[] | `[]`     | `CREDENTIALS_API_KEYS_PREFIX_PUBLIC_RETIRED`         | Retired public prefixes accepted during verification for migration purposes.                                                        |
-| `credentials.api_keys.prefix.retired`                | string[] | `[]`     | `CREDENTIALS_API_KEYS_PREFIX_RETIRED`                | Retired prefixes accepted during verification for migration purposes.                                                               |
-| `credentials.clock_skew`                             | string   | `5m`     | `CREDENTIALS_CLOCK_SKEW`                             | Maximum clock skew tolerance for timestamp and token validation.                                                                    |
-| `credentials.derived_tokens.default_ttl`             | string   | `1h`     | `CREDENTIALS_DERIVED_TOKENS_DEFAULT_TTL`             | Default derived token TTL applied to both JWT and macaroon tokens when no explicit TTL is provided in the request (duration string) |
-| `credentials.derived_tokens.jwt.signing_key_id`      | string   | ""       | `CREDENTIALS_DERIVED_TOKENS_JWT_SIGNING_KEY_ID`      | Optional JWK 'kid' hint used to select the active signing key.                                                                      |
-| `credentials.derived_tokens.jwt.signing_keys.urls`   | string[] | `[]`     | `CREDENTIALS_DERIVED_TOKENS_JWT_SIGNING_KEYS_URLS`   | List of JWKS resources.                                                                                                             |
-| `credentials.derived_tokens.macaroon.prefix.current` | string   | `mc`     | `CREDENTIALS_DERIVED_TOKENS_MACAROON_PREFIX_CURRENT` | Current prefix used for new macaroon token generation.                                                                              |
-| `credentials.derived_tokens.macaroon.prefix.retired` | string[] | `[]`     | `CREDENTIALS_DERIVED_TOKENS_MACAROON_PREFIX_RETIRED` | Retired prefixes accepted during macaroon verification for rotation purposes.                                                       |
-| `credentials.issuer`                                 | string   | —        | `CREDENTIALS_ISSUER`                                 | Token issuer (iss claim) for derived tokens. (min 1 chars)                                                                          |
-| `credentials.issuer_retired`                         | object[] | `[]`     | `CREDENTIALS_ISSUER_RETIRED`                         | Retired issuer URLs accepted during token verification.                                                                             |
+| Key                                                  | Type     | Default     | Env Var                                              | Description                                                                                                                         |
+| ---------------------------------------------------- | -------- | ----------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `credentials.api_keys.allow_never_expire`            | boolean  | `true`      | `CREDENTIALS_API_KEYS_ALLOW_NEVER_EXPIRE`            | Admin ceiling for never-expire keys.                                                                                                |
+| `credentials.api_keys.default_ttl`                   | string   | `2160h`     | `CREDENTIALS_API_KEYS_DEFAULT_TTL`                   | Default API key TTL applied when a mint request omits ttl.                                                                          |
+| `credentials.api_keys.max_ttl`                       | string   | `8760h`     | `CREDENTIALS_API_KEYS_MAX_TTL`                       | Maximum finite API key TTL.                                                                                                         |
+| `credentials.api_keys.prefix.account`                | string   | `klawu_oat` | `CREDENTIALS_API_KEYS_PREFIX_ACCOUNT`                | Prefix for organization account tokens.                                                                                             |
+| `credentials.api_keys.prefix.current`                | string   | `klawu_pat` | `CREDENTIALS_API_KEYS_PREFIX_CURRENT`                | Prefix for generic issued tokens.                                                                                                   |
+| `credentials.api_keys.prefix.user`                   | string   | `klawu_uat` | `CREDENTIALS_API_KEYS_PREFIX_USER`                   | Prefix for user tokens.                                                                                                             |
+| `credentials.clock_skew`                             | string   | `5m`        | `CREDENTIALS_CLOCK_SKEW`                             | Maximum clock skew tolerance for timestamp and token validation.                                                                    |
+| `credentials.derived_tokens.default_ttl`             | string   | `1h`        | `CREDENTIALS_DERIVED_TOKENS_DEFAULT_TTL`             | Default derived token TTL applied to both JWT and macaroon tokens when no explicit TTL is provided in the request (duration string) |
+| `credentials.derived_tokens.jwt.signing_key_id`      | string   | ""          | `CREDENTIALS_DERIVED_TOKENS_JWT_SIGNING_KEY_ID`      | Optional JWK 'kid' hint used to select the active signing key.                                                                      |
+| `credentials.derived_tokens.jwt.signing_keys.urls`   | string[] | `[]`        | `CREDENTIALS_DERIVED_TOKENS_JWT_SIGNING_KEYS_URLS`   | List of JWKS resources.                                                                                                             |
+| `credentials.derived_tokens.macaroon.prefix.current` | string   | `mc`        | `CREDENTIALS_DERIVED_TOKENS_MACAROON_PREFIX_CURRENT` | Current prefix used for new macaroon token generation.                                                                              |
+| `credentials.derived_tokens.macaroon.prefix.retired` | string[] | `[]`        | `CREDENTIALS_DERIVED_TOKENS_MACAROON_PREFIX_RETIRED` | Retired prefixes accepted during macaroon verification for rotation purposes.                                                       |
+| `credentials.issuer`                                 | string   | —           | `CREDENTIALS_ISSUER`                                 | Token issuer (iss claim) for derived tokens. (min 1 chars)                                                                          |
+| `credentials.issuer_retired`                         | object[] | `[]`        | `CREDENTIALS_ISSUER_RETIRED`                         | Retired issuer URLs accepted during token verification.                                                                             |
 
 ## `db` (restart required)
 
@@ -142,14 +142,15 @@ Resource caps for the current subscription tier.
 | -------------------- | ------- | ------- | -------------------- | ------------------------------------------------------------------------------- |
 | `quota.api_keys_max` | integer | —       | `QUOTA_API_KEYS_MAX` | Maximum number of non-revoked API keys (issued + imported) the tenant may hold. |
 
-## `rate_limit` Commercial
+## `rate_limit`
 
-Rate limit enforcement for API keys with a RateLimitPolicy.
+Rate limit enforcement for API keys with a RateLimitPolicy, enforced on Verify by the memory or
+redis backend.
 
-| Key                  | Type              | Default  | Env Var              | Description                                     |
-| -------------------- | ----------------- | -------- | -------------------- | ----------------------------------------------- |
-| `rate_limit.backend` | `memory`, `redis` | `memory` | `RATE_LIMIT_BACKEND` | Counter backend. (restart required, Commercial) |
-| `rate_limit.enabled` | boolean           | `false`  | `RATE_LIMIT_ENABLED` | Enable rate limit enforcement. (Commercial)     |
+| Key                  | Type              | Default  | Env Var              | Description                         |
+| -------------------- | ----------------- | -------- | -------------------- | ----------------------------------- |
+| `rate_limit.backend` | `memory`, `redis` | `memory` | `RATE_LIMIT_BACKEND` | Counter backend. (restart required) |
+| `rate_limit.enabled` | boolean           | `false`  | `RATE_LIMIT_ENABLED` | Enable rate limit enforcement.      |
 
 ## `secrets`
 
@@ -179,19 +180,19 @@ Server configuration for HTTP and metrics endpoints.
 | `serve.http.port`                                 | integer                                                                                                                                                                                                  | `4420`                                  | `SERVE_HTTP_PORT`                                 | The port that the endpoint listens on. (restart required)                                                                                                                                                                                                 |
 | `serve.http.request_log.exclude_health_endpoints` | boolean                                                                                                                                                                                                  | `false`                                 | `SERVE_HTTP_REQUEST_LOG_EXCLUDE_HEALTH_ENDPOINTS` | Exclude /health/alive and /health/ready endpoints from request logs                                                                                                                                                                                       |
 | `serve.http.trust_forwarded_host`                 | boolean                                                                                                                                                                                                  | `false`                                 | `SERVE_HTTP_TRUST_FORWARDED_HOST`                 | Trust the X-Forwarded-Host header for tenant routing. (restart required)                                                                                                                                                                                  |
-| `serve.metrics.host`                              | string                                                                                                                                                                                                   | `0.0.0.0`                               | `SERVE_METRICS_HOST`                              | The host (interface) that the metrics endpoint listens on. (restart required, Commercial)                                                                                                                                                                 |
-| `serve.metrics.port`                              | integer                                                                                                                                                                                                  | `4422`                                  | `SERVE_METRICS_PORT`                              | The port that the metrics endpoint listens on. (restart required, Commercial)                                                                                                                                                                             |
+| `serve.metrics.host`                              | string                                                                                                                                                                                                   | `0.0.0.0`                               | `SERVE_METRICS_HOST`                              | The host (interface) that the metrics endpoint listens on. (restart required)                                                                                                                                                                             |
+| `serve.metrics.port`                              | integer                                                                                                                                                                                                  | `4422`                                  | `SERVE_METRICS_PORT`                              | The port that the metrics endpoint listens on. (restart required)                                                                                                                                                                                         |
 
-## `tracing` Commercial (restart required)
+## `tracing` (restart required)
 
 OpenTelemetry tracing configuration.
 
-| Key                       | Type    | Default       | Env Var                   | Description                                                                    |
-| ------------------------- | ------- | ------------- | ------------------------- | ------------------------------------------------------------------------------ |
-| `tracing.enabled`         | boolean | `false`       | `TRACING_ENABLED`         | Enable tracing. (restart required, Commercial)                                 |
-| `tracing.endpoint`        | string  | —             | `TRACING_ENDPOINT`        | Trace collector endpoint. (restart required, Commercial)                       |
-| `tracing.environment`     | string  | `development` | `TRACING_ENVIRONMENT`     | Deployment environment tag in trace attributes. (restart required, Commercial) |
-| `tracing.exporter`        | `otlp`  | —             | `TRACING_EXPORTER`        | Trace exporter type. (restart required, Commercial)                            |
-| `tracing.sample_rate`     | number  | `0.001`       | `TRACING_SAMPLE_RATE`     | Sampling rate (0.0 to 1.0). (restart required, Commercial)                     |
-| `tracing.service_name`    | string  | `talos`       | `TRACING_SERVICE_NAME`    | Service name reported to OpenTelemetry. (restart required, Commercial)         |
-| `tracing.service_version` | string  | `0.0.0`       | `TRACING_SERVICE_VERSION` | Service version reported to OpenTelemetry. (restart required, Commercial)      |
+| Key                       | Type    | Default       | Env Var                   | Description                                                        |
+| ------------------------- | ------- | ------------- | ------------------------- | ------------------------------------------------------------------ |
+| `tracing.enabled`         | boolean | `false`       | `TRACING_ENABLED`         | Enable tracing. (restart required)                                 |
+| `tracing.endpoint`        | string  | —             | `TRACING_ENDPOINT`        | Trace collector endpoint. (restart required)                       |
+| `tracing.environment`     | string  | `development` | `TRACING_ENVIRONMENT`     | Deployment environment tag in trace attributes. (restart required) |
+| `tracing.exporter`        | `otlp`  | —             | `TRACING_EXPORTER`        | Trace exporter type. (restart required)                            |
+| `tracing.sample_rate`     | number  | `0.001`       | `TRACING_SAMPLE_RATE`     | Sampling rate (0.0 to 1.0). (restart required)                     |
+| `tracing.service_name`    | string  | `talos`       | `TRACING_SERVICE_NAME`    | Service name reported to OpenTelemetry. (restart required)         |
+| `tracing.service_version` | string  | `0.0.0`       | `TRACING_SERVICE_VERSION` | Service version reported to OpenTelemetry. (restart required)      |

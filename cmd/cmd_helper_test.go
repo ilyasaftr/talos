@@ -274,8 +274,9 @@ credentials:
     default_ttl: "24h"
     max_ttl: "8760h"
     prefix:
-      current: "test"
-      retired: []
+      current: "klawu_pat"
+      user: "klawu_uat"
+      account: "klawu_oat"
   derived_tokens:
     default_ttl: "1h"
     jwt:

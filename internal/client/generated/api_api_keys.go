@@ -65,7 +65,7 @@ type ApiKeysAPI interface {
 		POST /v2alpha1/admin/apiKeys:batchVerify
 		{
 		  "requests": [
-		    {"credential": "sk_live_abc123..."},
+		    {"credential": "klawu_uat_..."},
 		    {"credential": "eyJhbGciOiJFZERTQSI..."}
 		  ]
 		}
@@ -256,6 +256,25 @@ type ApiKeysAPI interface {
 	AdminListIssuedApiKeysExecute(r ApiKeysAPIAdminListIssuedApiKeysRequest) (*ListIssuedApiKeysResponse, *http.Response, error)
 
 	/*
+			AdminListOrganizationApiKeys List Organization API Keys
+
+			Inventory for organization admins: every issued key bound to the
+		organization, including member user tokens whose policies name the
+		organization and account tokens owned by the organization. Callers
+		(core/portal) authorize the organization admin before calling; Talos
+		only scopes the result to the organization.
+
+			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+			@param organizationId
+			@return ApiKeysAPIAdminListOrganizationApiKeysRequest
+	*/
+	AdminListOrganizationApiKeys(ctx context.Context, organizationId string) ApiKeysAPIAdminListOrganizationApiKeysRequest
+
+	// AdminListOrganizationApiKeysExecute executes the request
+	//  @return ListOrganizationApiKeysResponse
+	AdminListOrganizationApiKeysExecute(r ApiKeysAPIAdminListOrganizationApiKeysRequest) (*ListOrganizationApiKeysResponse, *http.Response, error)
+
+	/*
 			AdminRevokeImportedApiKey Revoke Imported API Key
 
 			Immediately revokes an imported API key. Once revoked, the key can no longer
@@ -302,6 +321,24 @@ type ApiKeysAPI interface {
 	// AdminRevokeIssuedApiKeyExecute executes the request
 	//  @return map[string]interface{}
 	AdminRevokeIssuedApiKeyExecute(r ApiKeysAPIAdminRevokeIssuedApiKeyRequest) (map[string]interface{}, *http.Response, error)
+
+	/*
+			AdminRevokeOrganizationApiKey Revoke Organization API Key
+
+			Revokes a key only if it is bound to the organization (same binding as
+		AdminListOrganizationApiKeys). A key bound to another organization is
+		reported as not found, so this surface cannot revoke across tenants.
+
+			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+			@param organizationId
+			@param keyId
+			@return ApiKeysAPIAdminRevokeOrganizationApiKeyRequest
+	*/
+	AdminRevokeOrganizationApiKey(ctx context.Context, organizationId string, keyId string) ApiKeysAPIAdminRevokeOrganizationApiKeyRequest
+
+	// AdminRevokeOrganizationApiKeyExecute executes the request
+	//  @return map[string]interface{}
+	AdminRevokeOrganizationApiKeyExecute(r ApiKeysAPIAdminRevokeOrganizationApiKeyRequest) (map[string]interface{}, *http.Response, error)
 
 	/*
 			AdminRotateIssuedApiKey Rotate Issued API Key
@@ -410,7 +447,7 @@ type ApiKeysAPI interface {
 		```http
 		POST /v2alpha1/admin/apiKeys:verify
 		{
-		  "credential": "sk_live_abc123..."
+		  "credential": "klawu_uat_..."
 		}
 		```
 
@@ -462,7 +499,7 @@ type ApiKeysAPI interface {
 		```http
 		POST /v2alpha1/apiKeys:selfRevoke
 		{
-		  "credential": "sk_live_abc123...",
+		  "credential": "klawu_uat_...",
 		  "reason": "REVOCATION_REASON_KEY_COMPROMISE"
 		}
 		```
@@ -662,7 +699,7 @@ POST /v2alpha1/admin/apiKeys:batchVerify
 
 	{
 	  "requests": [
-	    {"credential": "sk_live_abc123..."},
+	    {"credential": "klawu_uat_..."},
 	    {"credential": "eyJhbGciOiJFZERTQSI..."}
 	  ]
 	}
@@ -1810,6 +1847,150 @@ func (a *ApiKeysAPIService) AdminListIssuedApiKeysExecute(r ApiKeysAPIAdminListI
 	return localVarReturnValue, localVarHTTPResponse, nil
 }
 
+type ApiKeysAPIAdminListOrganizationApiKeysRequest struct {
+	ctx            context.Context
+	ApiService     ApiKeysAPI
+	organizationId string
+	pageSize       *int32
+	pageToken      *string
+	filter         *string
+}
+
+func (r ApiKeysAPIAdminListOrganizationApiKeysRequest) PageSize(pageSize int32) ApiKeysAPIAdminListOrganizationApiKeysRequest {
+	r.pageSize = &pageSize
+	return r
+}
+
+func (r ApiKeysAPIAdminListOrganizationApiKeysRequest) PageToken(pageToken string) ApiKeysAPIAdminListOrganizationApiKeysRequest {
+	r.pageToken = &pageToken
+	return r
+}
+
+// Optional status filter, same syntax as ListIssuedApiKeysRequest (for example status&#x3D;KEY_STATUS_ACTIVE).
+func (r ApiKeysAPIAdminListOrganizationApiKeysRequest) Filter(filter string) ApiKeysAPIAdminListOrganizationApiKeysRequest {
+	r.filter = &filter
+	return r
+}
+
+func (r ApiKeysAPIAdminListOrganizationApiKeysRequest) Execute() (*ListOrganizationApiKeysResponse, *http.Response, error) {
+	return r.ApiService.AdminListOrganizationApiKeysExecute(r)
+}
+
+/*
+AdminListOrganizationApiKeys List Organization API Keys
+
+Inventory for organization admins: every issued key bound to the
+organization, including member user tokens whose policies name the
+organization and account tokens owned by the organization. Callers
+(core/portal) authorize the organization admin before calling; Talos
+only scopes the result to the organization.
+
+	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+	@param organizationId
+	@return ApiKeysAPIAdminListOrganizationApiKeysRequest
+*/
+func (a *ApiKeysAPIService) AdminListOrganizationApiKeys(ctx context.Context, organizationId string) ApiKeysAPIAdminListOrganizationApiKeysRequest {
+	return ApiKeysAPIAdminListOrganizationApiKeysRequest{
+		ApiService:     a,
+		ctx:            ctx,
+		organizationId: organizationId,
+	}
+}
+
+// Execute executes the request
+//
+//	@return ListOrganizationApiKeysResponse
+func (a *ApiKeysAPIService) AdminListOrganizationApiKeysExecute(r ApiKeysAPIAdminListOrganizationApiKeysRequest) (*ListOrganizationApiKeysResponse, *http.Response, error) {
+	var (
+		localVarHTTPMethod  = http.MethodGet
+		localVarPostBody    interface{}
+		formFiles           []formFile
+		localVarReturnValue *ListOrganizationApiKeysResponse
+	)
+
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "ApiKeysAPIService.AdminListOrganizationApiKeys")
+	if err != nil {
+		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
+	}
+
+	localVarPath := localBasePath + "/v2alpha1/admin/organizations/{organization_id}/issuedApiKeys"
+	localVarPath = strings.Replace(localVarPath, "{"+"organization_id"+"}", url.PathEscape(parameterValueToString(r.organizationId, "organizationId")), -1)
+
+	localVarHeaderParams := make(map[string]string)
+	localVarQueryParams := url.Values{}
+	localVarFormParams := url.Values{}
+
+	if r.pageSize != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "page_size", r.pageSize, "form", "")
+	}
+	if r.pageToken != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "page_token", r.pageToken, "form", "")
+	}
+	if r.filter != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "filter", r.filter, "form", "")
+	}
+	// to determine the Content-Type header
+	localVarHTTPContentTypes := []string{}
+
+	// set Content-Type header
+	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
+	if localVarHTTPContentType != "" {
+		localVarHeaderParams["Content-Type"] = localVarHTTPContentType
+	}
+
+	// to determine the Accept header
+	localVarHTTPHeaderAccepts := []string{"application/json"}
+
+	// set Accept header
+	localVarHTTPHeaderAccept := selectHeaderAccept(localVarHTTPHeaderAccepts)
+	if localVarHTTPHeaderAccept != "" {
+		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
+	}
+	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
+	if err != nil {
+		return localVarReturnValue, nil, err
+	}
+
+	localVarHTTPResponse, err := a.client.callAPI(req)
+	if err != nil || localVarHTTPResponse == nil {
+		return localVarReturnValue, localVarHTTPResponse, err
+	}
+
+	localVarBody, err := io.ReadAll(localVarHTTPResponse.Body)
+	localVarHTTPResponse.Body.Close()
+	localVarHTTPResponse.Body = io.NopCloser(bytes.NewBuffer(localVarBody))
+	if err != nil {
+		return localVarReturnValue, localVarHTTPResponse, err
+	}
+
+	if localVarHTTPResponse.StatusCode >= 300 {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: localVarHTTPResponse.Status,
+		}
+		var v Status
+		err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+		if err != nil {
+			newErr.error = err.Error()
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
+		newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+		newErr.model = v
+		return localVarReturnValue, localVarHTTPResponse, newErr
+	}
+
+	err = a.client.decode(&localVarReturnValue, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+	if err != nil {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: err.Error(),
+		}
+		return localVarReturnValue, localVarHTTPResponse, newErr
+	}
+
+	return localVarReturnValue, localVarHTTPResponse, nil
+}
+
 type ApiKeysAPIAdminRevokeImportedApiKeyRequest struct {
 	ctx                           context.Context
 	ApiService                    ApiKeysAPI
@@ -2078,6 +2259,135 @@ func (a *ApiKeysAPIService) AdminRevokeIssuedApiKeyExecute(r ApiKeysAPIAdminRevo
 	return localVarReturnValue, localVarHTTPResponse, nil
 }
 
+type ApiKeysAPIAdminRevokeOrganizationApiKeyRequest struct {
+	ctx                               context.Context
+	ApiService                        ApiKeysAPI
+	organizationId                    string
+	keyId                             string
+	adminRevokeOrganizationApiKeyBody *AdminRevokeOrganizationApiKeyBody
+}
+
+func (r ApiKeysAPIAdminRevokeOrganizationApiKeyRequest) AdminRevokeOrganizationApiKeyBody(adminRevokeOrganizationApiKeyBody AdminRevokeOrganizationApiKeyBody) ApiKeysAPIAdminRevokeOrganizationApiKeyRequest {
+	r.adminRevokeOrganizationApiKeyBody = &adminRevokeOrganizationApiKeyBody
+	return r
+}
+
+func (r ApiKeysAPIAdminRevokeOrganizationApiKeyRequest) Execute() (map[string]interface{}, *http.Response, error) {
+	return r.ApiService.AdminRevokeOrganizationApiKeyExecute(r)
+}
+
+/*
+AdminRevokeOrganizationApiKey Revoke Organization API Key
+
+Revokes a key only if it is bound to the organization (same binding as
+AdminListOrganizationApiKeys). A key bound to another organization is
+reported as not found, so this surface cannot revoke across tenants.
+
+	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+	@param organizationId
+	@param keyId
+	@return ApiKeysAPIAdminRevokeOrganizationApiKeyRequest
+*/
+func (a *ApiKeysAPIService) AdminRevokeOrganizationApiKey(ctx context.Context, organizationId string, keyId string) ApiKeysAPIAdminRevokeOrganizationApiKeyRequest {
+	return ApiKeysAPIAdminRevokeOrganizationApiKeyRequest{
+		ApiService:     a,
+		ctx:            ctx,
+		organizationId: organizationId,
+		keyId:          keyId,
+	}
+}
+
+// Execute executes the request
+//
+//	@return map[string]interface{}
+func (a *ApiKeysAPIService) AdminRevokeOrganizationApiKeyExecute(r ApiKeysAPIAdminRevokeOrganizationApiKeyRequest) (map[string]interface{}, *http.Response, error) {
+	var (
+		localVarHTTPMethod  = http.MethodPost
+		localVarPostBody    interface{}
+		formFiles           []formFile
+		localVarReturnValue map[string]interface{}
+	)
+
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "ApiKeysAPIService.AdminRevokeOrganizationApiKey")
+	if err != nil {
+		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
+	}
+
+	localVarPath := localBasePath + "/v2alpha1/admin/organizations/{organization_id}/issuedApiKeys/{key_id}:revoke"
+	localVarPath = strings.Replace(localVarPath, "{"+"organization_id"+"}", url.PathEscape(parameterValueToString(r.organizationId, "organizationId")), -1)
+	localVarPath = strings.Replace(localVarPath, "{"+"key_id"+"}", url.PathEscape(parameterValueToString(r.keyId, "keyId")), -1)
+
+	localVarHeaderParams := make(map[string]string)
+	localVarQueryParams := url.Values{}
+	localVarFormParams := url.Values{}
+	if r.adminRevokeOrganizationApiKeyBody == nil {
+		return localVarReturnValue, nil, reportError("adminRevokeOrganizationApiKeyBody is required and must be specified")
+	}
+
+	// to determine the Content-Type header
+	localVarHTTPContentTypes := []string{"application/json"}
+
+	// set Content-Type header
+	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
+	if localVarHTTPContentType != "" {
+		localVarHeaderParams["Content-Type"] = localVarHTTPContentType
+	}
+
+	// to determine the Accept header
+	localVarHTTPHeaderAccepts := []string{"application/json"}
+
+	// set Accept header
+	localVarHTTPHeaderAccept := selectHeaderAccept(localVarHTTPHeaderAccepts)
+	if localVarHTTPHeaderAccept != "" {
+		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
+	}
+	// body params
+	localVarPostBody = r.adminRevokeOrganizationApiKeyBody
+	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
+	if err != nil {
+		return localVarReturnValue, nil, err
+	}
+
+	localVarHTTPResponse, err := a.client.callAPI(req)
+	if err != nil || localVarHTTPResponse == nil {
+		return localVarReturnValue, localVarHTTPResponse, err
+	}
+
+	localVarBody, err := io.ReadAll(localVarHTTPResponse.Body)
+	localVarHTTPResponse.Body.Close()
+	localVarHTTPResponse.Body = io.NopCloser(bytes.NewBuffer(localVarBody))
+	if err != nil {
+		return localVarReturnValue, localVarHTTPResponse, err
+	}
+
+	if localVarHTTPResponse.StatusCode >= 300 {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: localVarHTTPResponse.Status,
+		}
+		var v Status
+		err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+		if err != nil {
+			newErr.error = err.Error()
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
+		newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+		newErr.model = v
+		return localVarReturnValue, localVarHTTPResponse, newErr
+	}
+
+	err = a.client.decode(&localVarReturnValue, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+	if err != nil {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: err.Error(),
+		}
+		return localVarReturnValue, localVarHTTPResponse, newErr
+	}
+
+	return localVarReturnValue, localVarHTTPResponse, nil
+}
+
 type ApiKeysAPIAdminRotateIssuedApiKeyRequest struct {
 	ctx                         context.Context
 	ApiService                  ApiKeysAPI
@@ -2224,6 +2534,8 @@ type ApiKeysAPIAdminUpdateImportedApiKeyRequest struct {
 	importedApiKeyKeyId              string
 	adminUpdateImportedApiKeyRequest *AdminUpdateImportedApiKeyRequest
 	updateMask                       *string
+	neverExpireAcknowledged          *bool
+	ceilingAllowNeverExpire          *bool
 }
 
 func (r ApiKeysAPIAdminUpdateImportedApiKeyRequest) AdminUpdateImportedApiKeyRequest(adminUpdateImportedApiKeyRequest AdminUpdateImportedApiKeyRequest) ApiKeysAPIAdminUpdateImportedApiKeyRequest {
@@ -2234,6 +2546,16 @@ func (r ApiKeysAPIAdminUpdateImportedApiKeyRequest) AdminUpdateImportedApiKeyReq
 // The list of fields to update. See AIP-134.
 func (r ApiKeysAPIAdminUpdateImportedApiKeyRequest) UpdateMask(updateMask string) ApiKeysAPIAdminUpdateImportedApiKeyRequest {
 	r.updateMask = &updateMask
+	return r
+}
+
+func (r ApiKeysAPIAdminUpdateImportedApiKeyRequest) NeverExpireAcknowledged(neverExpireAcknowledged bool) ApiKeysAPIAdminUpdateImportedApiKeyRequest {
+	r.neverExpireAcknowledged = &neverExpireAcknowledged
+	return r
+}
+
+func (r ApiKeysAPIAdminUpdateImportedApiKeyRequest) CeilingAllowNeverExpire(ceilingAllowNeverExpire bool) ApiKeysAPIAdminUpdateImportedApiKeyRequest {
+	r.ceilingAllowNeverExpire = &ceilingAllowNeverExpire
 	return r
 }
 
@@ -2302,6 +2624,12 @@ func (a *ApiKeysAPIService) AdminUpdateImportedApiKeyExecute(r ApiKeysAPIAdminUp
 
 	if r.updateMask != nil {
 		parameterAddToHeaderOrQuery(localVarQueryParams, "update_mask", r.updateMask, "form", "")
+	}
+	if r.neverExpireAcknowledged != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "never_expire_acknowledged", r.neverExpireAcknowledged, "form", "")
+	}
+	if r.ceilingAllowNeverExpire != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "ceiling.allow_never_expire", r.ceilingAllowNeverExpire, "form", "")
 	}
 	// to determine the Content-Type header
 	localVarHTTPContentTypes := []string{"application/json"}
@@ -2373,6 +2701,8 @@ type ApiKeysAPIAdminUpdateIssuedApiKeyRequest struct {
 	issuedApiKeyKeyId              string
 	adminUpdateIssuedApiKeyRequest *AdminUpdateIssuedApiKeyRequest
 	updateMask                     *string
+	neverExpireAcknowledged        *bool
+	ceilingAllowNeverExpire        *bool
 }
 
 func (r ApiKeysAPIAdminUpdateIssuedApiKeyRequest) AdminUpdateIssuedApiKeyRequest(adminUpdateIssuedApiKeyRequest AdminUpdateIssuedApiKeyRequest) ApiKeysAPIAdminUpdateIssuedApiKeyRequest {
@@ -2383,6 +2713,17 @@ func (r ApiKeysAPIAdminUpdateIssuedApiKeyRequest) AdminUpdateIssuedApiKeyRequest
 // The list of fields to update. See AIP-134.
 func (r ApiKeysAPIAdminUpdateIssuedApiKeyRequest) UpdateMask(updateMask string) ApiKeysAPIAdminUpdateIssuedApiKeyRequest {
 	r.updateMask = &updateMask
+	return r
+}
+
+// Required when update_mask clears expire_time (never-expire).
+func (r ApiKeysAPIAdminUpdateIssuedApiKeyRequest) NeverExpireAcknowledged(neverExpireAcknowledged bool) ApiKeysAPIAdminUpdateIssuedApiKeyRequest {
+	r.neverExpireAcknowledged = &neverExpireAcknowledged
+	return r
+}
+
+func (r ApiKeysAPIAdminUpdateIssuedApiKeyRequest) CeilingAllowNeverExpire(ceilingAllowNeverExpire bool) ApiKeysAPIAdminUpdateIssuedApiKeyRequest {
+	r.ceilingAllowNeverExpire = &ceilingAllowNeverExpire
 	return r
 }
 
@@ -2454,6 +2795,12 @@ func (a *ApiKeysAPIService) AdminUpdateIssuedApiKeyExecute(r ApiKeysAPIAdminUpda
 
 	if r.updateMask != nil {
 		parameterAddToHeaderOrQuery(localVarQueryParams, "update_mask", r.updateMask, "form", "")
+	}
+	if r.neverExpireAcknowledged != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "never_expire_acknowledged", r.neverExpireAcknowledged, "form", "")
+	}
+	if r.ceilingAllowNeverExpire != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "ceiling.allow_never_expire", r.ceilingAllowNeverExpire, "form", "")
 	}
 	// to determine the Content-Type header
 	localVarHTTPContentTypes := []string{"application/json"}
@@ -2565,7 +2912,7 @@ Cache Control (HTTP Headers):
 POST /v2alpha1/admin/apiKeys:verify
 
 	{
-	  "credential": "sk_live_abc123..."
+	  "credential": "klawu_uat_..."
 	}
 
 ```
@@ -2825,7 +3172,7 @@ The PRIVILEGE_WITHDRAWN reason is not allowed for self-revocation
 POST /v2alpha1/apiKeys:selfRevoke
 
 	{
-	  "credential": "sk_live_abc123...",
+	  "credential": "klawu_uat_...",
 	  "reason": "REVOCATION_REASON_KEY_COMPROMISE"
 	}
 

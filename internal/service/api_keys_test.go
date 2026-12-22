@@ -1057,9 +1057,10 @@ func TestTTLEdgeCases(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			resp, err := svc.IssueApiKey(ctx, &talosv2alpha1.IssueApiKeyRequest{
-				Name:    "TTL Test Key",
-				ActorId: "user-ttl",
-				Ttl:     tt.ttl,
+				Name:                    "TTL Test Key",
+				ActorId:                 "user-ttl",
+				Ttl:                     tt.ttl,
+				NeverExpireAcknowledged: tt.ttl != nil && tt.ttl.AsDuration() == 0,
 			})
 
 			if tt.wantErr {

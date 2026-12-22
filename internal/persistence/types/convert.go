@@ -32,6 +32,11 @@ func ImportedAPIKeyToIssuedAPIKey(ctx context.Context, imported db.ImportedApiKe
 		AllowedCidrs:         imported.AllowedCidrs,
 		RequestID:            imported.RequestID,
 		Visibility:           imported.Visibility,
+		TokenKind:            imported.TokenKind,
+		Policies:             imported.Policies,
+		CreatorID:            imported.CreatorID,
+		CreatorName:          imported.CreatorName,
+		CreatorEmail:         imported.CreatorEmail,
 	}
 }
 

@@ -147,7 +147,7 @@ func (s seedIssuedKey) toModel(nid uuid.UUID) db.IssuedApiKey {
 		KeyID:                s.KeyID,
 		Name:                 s.Name,
 		TokenPrefix:          s.TokenPrefix,
-		Version:              1,
+		Version:              2,
 		ActorID:              new(s.ActorID),
 		Scopes:               s.Scopes,
 		Status:               s.Status,
@@ -163,6 +163,12 @@ func (s seedIssuedKey) toModel(nid uuid.UUID) db.IssuedApiKey {
 		AllowedCidrs:         s.AllowedCidrs,
 		RequestID:            new(s.RequestID),
 		Visibility:           s.Visibility,
+		SecretHash:           "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		TokenKind:            1,
+		Policies:             json.RawMessage(`[{"permissions":["com.klawu.billing.read"],"organization_ids":["org-a"]}]`),
+		CreatorID:            new("creator-1"),
+		CreatorName:          new("Creator One"),
+		CreatorEmail:         new("creator@example.com"),
 	}
 }
 
@@ -201,6 +207,11 @@ func (s seedImportedKey) toModel(nid uuid.UUID) db.ImportedApiKey {
 		AllowedCidrs:         s.AllowedCidrs,
 		RequestID:            new(s.RequestID),
 		Visibility:           s.Visibility,
+		TokenKind:            1,
+		Policies:             json.RawMessage(`[{"permissions":["com.klawu.billing.read"],"organization_ids":["org-a"]}]`),
+		CreatorID:            new("creator-1"),
+		CreatorName:          new("Creator One"),
+		CreatorEmail:         new("creator@example.com"),
 	}
 }
 
@@ -243,6 +254,12 @@ func newSeedCreateIssuedAPIKeyParams(t *testing.T, nid uuid.UUID) (db.IssuedApiK
 		KeyID:           model.KeyID,
 		Name:            model.Name,
 		TokenPrefix:     model.TokenPrefix,
+		SecretHash:      model.SecretHash,
+		TokenKind:       1,
+		Policies:        model.Policies,
+		CreatorID:       *model.CreatorID,
+		CreatorName:     *model.CreatorName,
+		CreatorEmail:    *model.CreatorEmail,
 		ActorID:         *model.ActorID,
 		Scopes:          model.Scopes,
 		Metadata:        model.Metadata,
@@ -265,6 +282,11 @@ func newSeedCreateImportedKeyParams(t *testing.T, nid uuid.UUID) (db.ImportedApi
 		KeyID:           model.KeyID,
 		ActorID:         *model.ActorID,
 		Name:            model.Name,
+		TokenKind:       1,
+		Policies:        model.Policies,
+		CreatorID:       *model.CreatorID,
+		CreatorName:     *model.CreatorName,
+		CreatorEmail:    *model.CreatorEmail,
 		Scopes:          model.Scopes,
 		Metadata:        model.Metadata,
 		Status:          model.Status,

@@ -43,11 +43,13 @@ func NewTestProvider(tb testing.TB, opts ...configx.OptionModifier) *config.Prov
 			"credentials": map[string]any{
 				"issuer": "talos-test",
 				"api_keys": map[string]any{
-					"default_ttl": "2160h",
-					"max_ttl":     "8760h",
+					"default_ttl":        "2160h",
+					"max_ttl":            "8760h",
+					"allow_never_expire": true,
 					"prefix": map[string]any{
-						"current": "talos",
-						"retired": []any{},
+						"current": "klawu_pat",
+						"user":    "klawu_uat",
+						"account": "klawu_oat",
 					},
 				},
 				"derived_tokens": map[string]any{

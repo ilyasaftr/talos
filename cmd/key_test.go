@@ -621,12 +621,14 @@ func TestSelfRevokeAPIKeyCmd(t *testing.T) {
 	})
 
 	t.Run("self-revoke invalid credential", func(t *testing.T) {
-		_, _, err := tc.exec(
+		// Self-revoke is not an oracle: unknown credentials get the
+		// same success response as a valid revocation.
+		_, stderr := tc.execNoErr(
 			t, "keys", "self-revoke",
 			"invalid-credential-that-does-not-exist",
 			"--reason", "key_compromise",
 		)
-		require.Error(t, err)
+		assert.Contains(t, stderr, "API key self-revoked.")
 	})
 }
 

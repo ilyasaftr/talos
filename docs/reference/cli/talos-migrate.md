@@ -21,7 +21,7 @@ Run database migrations for the API Key service
 ### Options
 
 ```
-  -h, --help   help for migrate
+  -h, --help[=true|false]   help for migrate
 ```
 
 ### Options inherited from parent commands

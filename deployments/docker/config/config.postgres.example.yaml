@@ -23,11 +23,12 @@ credentials:
   # Public issuer claim for derived tokens / introspection consumers.
   issuer: "https://api.example.local"
   api_keys:
-    default_ttl: "720h"   # 30 days; use "0s" for never-expire by default
-    max_ttl: "8760h"      # 365 days; 0s (never-expire) bypasses this cap
+    default_ttl: "2160h"   # 90 days; never-expire needs explicit 0s + acknowledgement
+    max_ttl: "8760h"      # 365 days cap for finite TTLs
+    allow_never_expire: true
     prefix:
-      # Raw secrets look like: <prefix>_v1_…
-      # Change for your product brand (e.g. "acme", "talos").
+      # Raw secrets look like: klawu_uat_<40 base62 chars><6 char checksum>
+      # Token-kind prefixes; keep the klawu_* shape for leak scanning.
       current: "talos"
       retired: []
 

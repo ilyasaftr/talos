@@ -69,7 +69,7 @@ func (d *Driver) withTx(ctx context.Context, fn func(*db.Queries) error) error {
 	return sqliteshared.WithTx(ctx, d.conn, d.q, fn)
 }
 
-// CreateIssuedAPIKey creates a new API key (v1 format - simplified schema).
+// CreateIssuedAPIKey creates a new API key (checksummed klawu_* format).
 func (d *Driver) CreateIssuedAPIKey(ctx context.Context, params persistencetypes.CreateIssuedAPIKeyParams) (result db.IssuedApiKey, err error) {
 	ctx, span := tracing.Start(
 		ctx, "persistence.CreateIssuedAPIKey",
@@ -91,7 +91,7 @@ func (d *Driver) CreateIssuedAPIKey(ctx context.Context, params persistencetypes
 			KeyID:           params.KeyID,
 			Name:            params.Name,
 			TokenPrefix:     params.TokenPrefix,
-			Version:         int64(1),
+			Version:         int64(2),
 			ActorID:         new(params.ActorID),
 			Scopes:          fields.ScopesJSON,
 			Status:          int32(talosv2alpha1.KeyStatus_KEY_STATUS_ACTIVE),
@@ -103,6 +103,12 @@ func (d *Driver) CreateIssuedAPIKey(ctx context.Context, params persistencetypes
 			AllowedCidrs:    sqlutil.NormalizeScopesJSON(params.AllowedCIDRs),
 			RequestID:       sqlutil.PtrOrNil(params.RequestID),
 			Visibility:      params.Visibility,
+			SecretHash:      params.SecretHash,
+			TokenKind:       int64(params.TokenKind),
+			Policies:        sqlutil.NormalizeScopesJSON(params.Policies),
+			CreatorID:       sqlutil.PtrOrNil(params.CreatorID),
+			CreatorName:     sqlutil.PtrOrNil(params.CreatorName),
+			CreatorEmail:    sqlutil.PtrOrNil(params.CreatorEmail),
 			CreatedAt:       now,
 			UpdatedAt:       now,
 		})
@@ -229,7 +235,7 @@ func (d *Driver) RotateIssuedAPIKeyAtomic(ctx context.Context, oldKeyID string, 
 			KeyID:           params.NewKeyID,
 			Name:            params.Name,
 			TokenPrefix:     params.TokenPrefix,
-			Version:         int64(1),
+			Version:         int64(2),
 			ActorID:         new(params.ActorID),
 			Scopes:          fields.ScopesJSON,
 			Status:          int32(talosv2alpha1.KeyStatus_KEY_STATUS_ACTIVE),
@@ -240,6 +246,12 @@ func (d *Driver) RotateIssuedAPIKeyAtomic(ctx context.Context, oldKeyID string, 
 			RateLimitWindow: params.RateLimitWindow,
 			AllowedCidrs:    sqlutil.NormalizeScopesJSON(params.AllowedCIDRs),
 			Visibility:      params.Visibility,
+			SecretHash:      params.SecretHash,
+			TokenKind:       int64(params.TokenKind),
+			Policies:        sqlutil.NormalizeScopesJSON(params.Policies),
+			CreatorID:       sqlutil.PtrOrNil(params.CreatorID),
+			CreatorName:     sqlutil.PtrOrNil(params.CreatorName),
+			CreatorEmail:    sqlutil.PtrOrNil(params.CreatorEmail),
 			CreatedAt:       now,
 			UpdatedAt:       now,
 		})
@@ -382,10 +394,16 @@ func (d *Driver) UpdateIssuedAPIKeyMetadata(ctx context.Context, params persiste
 		return db.IssuedApiKey{}, err
 	}
 	now := sqlutil.UTCNow()
+	expiresSet := int64(0)
+	if params.ExpiresAtSet {
+		expiresSet = 1
+	}
 	result, err = d.q.UpdateIssuedAPIKey(ctx, db.UpdateIssuedAPIKeyParams{
 		UpdateName: new(params.Name), UpdateScopes: fields.JSONScopes(), UpdateMetadata: fields.JSONMetadata(),
 		UpdateRateLimitQuota: params.RateLimitQuota, UpdateRateLimitWindow: params.RateLimitWindow,
-		UpdateAllowedCidrs: fields.JSONAllowedCIDRs(), UpdatedAt: now, NID: networkID, KeyID: params.KeyID,
+		UpdateAllowedCidrs: fields.JSONAllowedCIDRs(), UpdatePolicies: params.Policies,
+		UpdateExpiresAtSet: expiresSet, UpdateExpiresAt: params.ExpiresAt,
+		UpdatedAt: now, NID: networkID, KeyID: params.KeyID,
 	})
 	return result, err
 }
@@ -485,6 +503,11 @@ func (d *Driver) CreateImportedAPIKey(ctx context.Context, params persistencetyp
 			AllowedCidrs:    sqlutil.NormalizeScopesJSON(params.AllowedCIDRs),
 			RequestID:       sqlutil.PtrOrNil(params.RequestID),
 			Visibility:      params.Visibility,
+			TokenKind:       int64(params.TokenKind),
+			Policies:        sqlutil.NormalizeScopesJSON(params.Policies),
+			CreatorID:       sqlutil.PtrOrNil(params.CreatorID),
+			CreatorName:     sqlutil.PtrOrNil(params.CreatorName),
+			CreatorEmail:    sqlutil.PtrOrNil(params.CreatorEmail),
 			CreatedAt:       now,
 			UpdatedAt:       now,
 		})
@@ -660,10 +683,16 @@ func (d *Driver) UpdateImportedAPIKeyMetadata(ctx context.Context, params persis
 		return db.ImportedApiKey{}, err
 	}
 	now := sqlutil.UTCNow()
+	expiresSet := int64(0)
+	if params.ExpiresAtSet {
+		expiresSet = 1
+	}
 	row, err := d.q.UpdateImportedAPIKeyMetadata(ctx, db.UpdateImportedAPIKeyMetadataParams{
 		UpdateName: new(params.Name), UpdateScopes: fields.JSONScopes(), UpdateMetadata: fields.JSONMetadata(),
 		UpdateRateLimitQuota: params.RateLimitQuota, UpdateRateLimitWindow: params.RateLimitWindow,
-		UpdateAllowedCidrs: fields.JSONAllowedCIDRs(), UpdatedAt: now, NID: networkID, KeyID: params.KeyID,
+		UpdateAllowedCidrs: fields.JSONAllowedCIDRs(), UpdatePolicies: params.Policies,
+		UpdateExpiresAtSet: expiresSet, UpdateExpiresAt: params.ExpiresAt,
+		UpdatedAt: now, NID: networkID, KeyID: params.KeyID,
 	})
 	if err != nil {
 		return db.ImportedApiKey{}, err
@@ -709,6 +738,39 @@ func (d *Driver) DeleteImportedAPIKey(ctx context.Context, keyID string) (err er
 
 	return d.withTx(ctx, func(qtx *db.Queries) error {
 		return qtx.DeleteImportedAPIKey(ctx, networkID, keyID)
+	})
+}
+
+// GetIssuedAPIKeyBySecretHash retrieves an issued key by token hash.
+func (d *Driver) GetIssuedAPIKeyBySecretHash(ctx context.Context, secretHash string) (result db.IssuedApiKey, err error) {
+	ctx, span := tracing.Start(ctx, "persistence.GetIssuedAPIKeyBySecretHash")
+	defer otelx.End(span, &err)
+	return d.q.GetIssuedAPIKeyBySecretHash(ctx, networkID, secretHash)
+}
+
+// GetIssuedAPIKeysBatchBySecretHash retrieves issued keys by token hashes.
+func (d *Driver) GetIssuedAPIKeysBatchBySecretHash(ctx context.Context, secretHashes []string) (result []db.IssuedApiKey, err error) {
+	ctx, span := tracing.Start(ctx, "persistence.GetIssuedAPIKeysBatchBySecretHash", attribute.Int("batch_size", len(secretHashes)))
+	defer otelx.End(span, &err)
+	if len(secretHashes) == 0 {
+		return []db.IssuedApiKey{}, nil
+	}
+	query, args := sqlutil.BuildINQueryColumn[db.IssuedApiKey](sqlutil.DialectQuestionMark, "issued_api_keys", "secret_hash", networkID, secretHashes)
+	result, err = sqlutil.QueryRows(ctx, d.conn, query, args, len(secretHashes), sqlutil.ScanRow[db.IssuedApiKey])
+	if err != nil {
+		return nil, errors.Wrap(err, "batch query issued keys by secret hash")
+	}
+	return result, nil
+}
+
+// ListIssuedAPIKeysByOrganization lists keys bound to an organization.
+func (d *Driver) ListIssuedAPIKeysByOrganization(ctx context.Context, organizationID string, statusFilter int32, cursorKeyID string, limit int64) (result []db.IssuedApiKey, err error) {
+	ctx, span := tracing.Start(ctx, "persistence.ListIssuedAPIKeysByOrganization", attribute.Int64("limit", limit))
+	defer otelx.End(span, &err)
+	return d.q.ListIssuedAPIKeysByOrganization(ctx, db.ListIssuedAPIKeysByOrganizationParams{
+		NID: networkID, OrganizationID: new(organizationID),
+		StatusFilter: sqliteshared.Int32ToNullable(statusFilter),
+		CursorKeyID:  sqlutil.ToNullString(cursorKeyID), PageLimit: limit,
 	})
 }
 

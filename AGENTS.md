@@ -99,10 +99,10 @@ example list endpoints) still belong in your gateway or application.
 ## Metrics and tracing
 
 - `/metrics` is served on the metrics port (`serve.metrics`, default 4422) alongside `/health/*`.
-  Route labels are templates, never raw paths or IDs. Keep it that way when adding metrics.
-  Scrapers negotiating `Accept: application/openmetrics-text` get the OpenMetrics exposition
-  (with trace exemplars on the HTTP request counter/duration histogram under sampled traces);
-  other scrapers keep the classic text format.
+  Route labels are templates, never raw paths or IDs. Keep it that way when adding metrics. Scrapers
+  negotiating `Accept: application/openmetrics-text` get the OpenMetrics exposition (with trace
+  exemplars on the HTTP request counter/duration histogram under sampled traces); other scrapers
+  keep the classic text format.
 - `talos_db_query_duration_seconds{operation}` is the per-query latency histogram. `operation` is
   the sqlc query name (or `other`), never raw SQL or arguments. It is recorded for PostgreSQL only.
 - Tracing is off by default. `tracing.enabled: true` requires `tracing.exporter: otlp` and

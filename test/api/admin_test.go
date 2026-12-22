@@ -39,7 +39,7 @@ func (s *APIKeyE2ETestSuite) TestAdmin_APIKeyCreation() {
 		s.NotEmpty(resp.IssuedApiKey.GetKeyId())
 		secret := resp.GetSecret()
 		s.NotEmpty(secret)
-		s.True(strings.HasPrefix(secret, "talos_v1_"), "secret should have talos_v1_ prefix format")
+		s.True(strings.HasPrefix(secret, "klawu_pat_"), "secret should have klawu_pat_ prefix format")
 		s.Equal("Test API Key 1", resp.IssuedApiKey.GetName())
 		s.Equal("user-123", resp.IssuedApiKey.GetActorId())
 		s.Equal([]string{"read:users", "write:users"}, resp.IssuedApiKey.Scopes)

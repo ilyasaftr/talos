@@ -26,6 +26,11 @@ type BatchCreateImportedAPIKeyInput struct {
 	RateLimitWindow *int64
 	AllowedCIDRs    json.RawMessage
 	Visibility      int32
+	TokenKind       int32
+	Policies        json.RawMessage
+	CreatorID       string
+	CreatorName     string
+	CreatorEmail    string
 	// RequestID is the AIP-133 idempotency key. When non-empty, a unique index
 	// on (nid, request_id) prevents duplicate rows across retried batch imports.
 	// Must not exceed 36 bytes (VARCHAR(36)).

@@ -24,9 +24,9 @@ It provides both admin and public APIs for comprehensive key management.
 ### Options
 
 ```
-      --config string     config file (default is $HOME/.talos.yaml or ./config.yaml)
-  -e, --endpoint string   HTTP server base URL including scheme, e.g. http://host:port (for client commands) (default "http://localhost:4420")
-  -h, --help              help for talos
+      --config string       config file (default is $HOME/.talos.yaml or ./config.yaml)
+  -e, --endpoint string     HTTP server base URL including scheme, e.g. http://host:port (for client commands) (default "http://localhost:4420")
+  -h, --help[=true|false]   help for talos
 ```
 
 ### See also

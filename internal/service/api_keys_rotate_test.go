@@ -111,7 +111,7 @@ func TestRotateIssuedAPIKey_MultiFieldUpdate(t *testing.T) {
 	issueResp, err := svc.IssueApiKey(ctx, &talosv2alpha1.IssueApiKeyRequest{
 		Name:     "Original Name",
 		ActorId:  "owner-multifield",
-		Scopes:   []string{"read"},
+		Scopes:   []string{"read", "write", "admin"},
 		Metadata: initialMeta,
 	})
 	require.NoError(t, err)
@@ -125,6 +125,9 @@ func TestRotateIssuedAPIKey_MultiFieldUpdate(t *testing.T) {
 		Name:     new("Updated Name"),
 		Scopes:   []string{"read", "write", "admin"},
 		Metadata: newMeta,
+		Ceiling: &talosv2alpha1.PermissionCeiling{Policies: []*talosv2alpha1.TokenPolicy{
+			{Permissions: []string{"read", "write", "admin"}, OrganizationIds: []string{"org-1"}},
+		}},
 	})
 	require.NoError(t, err)
 	require.NotNil(t, rotateResp.IssuedApiKey)
@@ -169,6 +172,9 @@ func TestRotateIssuedAPIKey_PreservesUntouchedFields(t *testing.T) {
 	rotateResp, err := svc.RotateIssuedApiKey(ctx, &talosv2alpha1.RotateIssuedApiKeyRequest{
 		KeyId: oldKey.KeyId,
 		Name:  new("Renamed Key"),
+		Ceiling: &talosv2alpha1.PermissionCeiling{Policies: []*talosv2alpha1.TokenPolicy{
+			{Permissions: []string{"invoices:read", "payments:read"}, OrganizationIds: []string{"org-1"}},
+		}},
 	})
 	require.NoError(t, err)
 	require.NotNil(t, rotateResp.IssuedApiKey)
@@ -198,7 +204,7 @@ func TestRotateIssuedAPIKey_NameAndScopesOverride(t *testing.T) {
 	issueResp, err := svc.IssueApiKey(ctx, &talosv2alpha1.IssueApiKeyRequest{
 		Name:     "Original Service Key",
 		ActorId:  "owner-namescopes",
-		Scopes:   []string{"metrics:read"},
+		Scopes:   []string{"metrics:read", "logs:read"},
 		Metadata: initialMeta,
 	})
 	require.NoError(t, err)
@@ -208,6 +214,9 @@ func TestRotateIssuedAPIKey_NameAndScopesOverride(t *testing.T) {
 		KeyId:  oldKey.KeyId,
 		Name:   new("Rotated Service Key"),
 		Scopes: []string{"metrics:read", "logs:read"},
+		Ceiling: &talosv2alpha1.PermissionCeiling{Policies: []*talosv2alpha1.TokenPolicy{
+			{Permissions: []string{"metrics:read", "logs:read"}, OrganizationIds: []string{"org-1"}},
+		}},
 	})
 	require.NoError(t, err)
 	require.NotNil(t, rotateResp.IssuedApiKey)

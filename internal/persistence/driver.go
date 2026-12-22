@@ -26,6 +26,19 @@ type Persister interface {
 	// GetIssuedAPIKey retrieves an API key by ID regardless of status.
 	GetIssuedAPIKey(ctx context.Context, keyID string) (db.IssuedApiKey, error)
 
+	// GetIssuedAPIKeyBySecretHash retrieves an issued key by the
+	// SHA-256 hash of its full token (verification hot path).
+	GetIssuedAPIKeyBySecretHash(ctx context.Context, secretHash string) (db.IssuedApiKey, error)
+
+	// GetIssuedAPIKeysBatchBySecretHash retrieves issued keys by token
+	// secret hashes in one query.
+	GetIssuedAPIKeysBatchBySecretHash(ctx context.Context, secretHashes []string) ([]db.IssuedApiKey, error)
+
+	// ListIssuedAPIKeysByOrganization lists keys bound to an
+	// organization: account tokens it owns plus member user tokens
+	// whose policies name it.
+	ListIssuedAPIKeysByOrganization(ctx context.Context, organizationID string, statusFilter int32, cursorKeyID string, limit int64) ([]db.IssuedApiKey, error)
+
 	// GetIssuedAPIKeysBatch retrieves multiple issued API keys by their key_ids in a single query.
 	// Returns only the rows that exist; missing key_ids produce no entry in the result.
 	// The caller must handle per-item not-found logic.

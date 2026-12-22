@@ -518,35 +518,35 @@ func TestSQLiteMigratest(t *testing.T) {
 			t.Parallel()
 			key, err := driver.GetIssuedAPIKey(ctx, activeKeyID)
 			require.NoError(t, err)
-			compareWithFixture(t, key, "000001", "sqlite", "issued_api_keys", activeKeyID, ossNID)
+			compareWithFixture(t, key, "000002", "sqlite", "issued_api_keys", activeKeyID, ossNID)
 		})
 
 		t.Run("revoked_issued_key", func(t *testing.T) {
 			t.Parallel()
 			key, err := driver.GetIssuedAPIKey(ctx, revokedKeyID)
 			require.NoError(t, err)
-			compareWithFixture(t, key, "000001", "sqlite", "issued_api_keys", revokedKeyID, ossNID)
+			compareWithFixture(t, key, "000002", "sqlite", "issued_api_keys", revokedKeyID, ossNID)
 		})
 
 		t.Run("expired_issued_key", func(t *testing.T) {
 			t.Parallel()
 			key, err := driver.GetIssuedAPIKey(ctx, expiredKeyID)
 			require.NoError(t, err)
-			compareWithFixture(t, key, "000001", "sqlite", "issued_api_keys", expiredKeyID, ossNID)
+			compareWithFixture(t, key, "000002", "sqlite", "issued_api_keys", expiredKeyID, ossNID)
 		})
 
 		t.Run("imported_key", func(t *testing.T) {
 			t.Parallel()
 			key, err := driver.GetImportedAPIKeyByHash(ctx, importedHash)
 			require.NoError(t, err)
-			compareWithFixture(t, key, "000001", "sqlite", "imported_api_keys", importedHash, ossNID)
+			compareWithFixture(t, key, "000002", "sqlite", "imported_api_keys", importedHash, ossNID)
 		})
 
 		t.Run("list_returns_all_issued_keys", func(t *testing.T) {
 			t.Parallel()
 			keys, err := driver.ListIssuedAPIKeysByNetwork(ctx, "", int32(talosv2alpha1.KeyStatus_KEY_STATUS_UNSPECIFIED), "", 50)
 			require.NoError(t, err)
-			assert.Len(t, keys, 3, "expected 3 issued keys from v1 fixture")
+			assert.Len(t, keys, 3, "expected 3 issued keys from v2 fixture (v1 keys deleted by migration)")
 
 			activeKeys, err := driver.ListIssuedAPIKeysByNetwork(ctx, "", int32(talosv2alpha1.KeyStatus_KEY_STATUS_ACTIVE), "", 50)
 			require.NoError(t, err)
@@ -590,11 +590,11 @@ func TestSQLiteMigratest(t *testing.T) {
 		for _, keyID := range []string{activeKeyID, revokedKeyID, expiredKeyID} {
 			key, err := driver.GetIssuedAPIKey(ctx, keyID)
 			require.NoError(t, err)
-			compareWithFixture(t, key, "000001", "sqlite", "issued_api_keys", keyID, ossNID)
+			compareWithFixture(t, key, "000002", "sqlite", "issued_api_keys", keyID, ossNID)
 		}
 		imp, err := driver.GetImportedAPIKeyByHash(ctx, importedHash)
 		require.NoError(t, err)
-		compareWithFixture(t, imp, "000001", "sqlite", "imported_api_keys", importedHash, ossNID)
+		compareWithFixture(t, imp, "000002", "sqlite", "imported_api_keys", importedHash, ossNID)
 
 		all, err := driver.ListIssuedAPIKeysByNetwork(ctx, "", int32(talosv2alpha1.KeyStatus_KEY_STATUS_UNSPECIFIED), "", 50)
 		require.NoError(t, err)

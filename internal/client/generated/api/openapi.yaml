@@ -46,7 +46,7 @@ paths:
         POST /v2alpha1/admin/apiKeys:batchVerify
         {
           "requests": [
-            {"credential": "sk_live_abc123..."},
+            {"credential": "klawu_uat_..."},
             {"credential": "eyJhbGciOiJFZERTQSI..."}
           ]
         }
@@ -150,7 +150,7 @@ paths:
         ```http
         POST /v2alpha1/admin/apiKeys:verify
         {
-          "credential": "sk_live_abc123..."
+          "credential": "klawu_uat_..."
         }
         ```
       operationId: adminVerifyApiKey
@@ -346,6 +346,20 @@ paths:
         schema:
           type: string
         style: form
+      - explode: true
+        in: query
+        name: never_expire_acknowledged
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: ceiling.allow_never_expire
+        required: false
+        schema:
+          type: boolean
+        style: form
       requestBody:
         content:
           application/json:
@@ -396,6 +410,9 @@ paths:
                 type: object
           description: A successful response.
         "204":
+          content:
+            application/json:
+              schema: {}
           description: Imported key deleted successfully.
         default:
           content:
@@ -478,6 +495,9 @@ paths:
                 type: object
           description: A successful response.
         "204":
+          content:
+            application/json:
+              schema: {}
           description: API key revoked successfully.
         default:
           content:
@@ -673,6 +693,21 @@ paths:
         schema:
           type: string
         style: form
+      - description: Required when update_mask clears expire_time (never-expire).
+        explode: true
+        in: query
+        name: never_expire_acknowledged
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: ceiling.allow_never_expire
+        required: false
+        schema:
+          type: boolean
+        style: form
       requestBody:
         content:
           application/json:
@@ -768,6 +803,9 @@ paths:
                 type: object
           description: A successful response.
         "204":
+          content:
+            application/json:
+              schema: {}
           description: API key revoked successfully.
         default:
           content:
@@ -835,6 +873,114 @@ paths:
       summary: Rotate Issued API Key
       tags:
       - ApiKeys
+  /v2alpha1/admin/organizations/{organization_id}/issuedApiKeys:
+    get:
+      description: |-
+        Inventory for organization admins: every issued key bound to the
+        organization, including member user tokens whose policies name the
+        organization and account tokens owned by the organization. Callers
+        (core/portal) authorize the organization admin before calling; Talos
+        only scopes the result to the organization.
+      operationId: adminListOrganizationApiKeys
+      parameters:
+      - explode: false
+        in: path
+        name: organization_id
+        required: true
+        schema:
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: page_size
+        required: false
+        schema:
+          format: int32
+          type: integer
+        style: form
+      - explode: true
+        in: query
+        name: page_token
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: |-
+          Optional status filter, same syntax as ListIssuedApiKeysRequest
+          (for example status=KEY_STATUS_ACTIVE).
+        explode: true
+        in: query
+        name: filter
+        required: false
+        schema:
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListOrganizationApiKeysResponse"
+          description: A successful response.
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+          description: An unexpected error response.
+      summary: List Organization API Keys
+      tags:
+      - ApiKeys
+  /v2alpha1/admin/organizations/{organization_id}/issuedApiKeys/{key_id}:revoke:
+    post:
+      description: |-
+        Revokes a key only if it is bound to the organization (same binding as
+        AdminListOrganizationApiKeys). A key bound to another organization is
+        reported as not found, so this surface cannot revoke across tenants.
+      operationId: adminRevokeOrganizationApiKey
+      parameters:
+      - explode: false
+        in: path
+        name: organization_id
+        required: true
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: path
+        name: key_id
+        required: true
+        schema:
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminRevokeOrganizationApiKeyBody"
+        required: true
+        x-originalParamName: body
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+          description: A successful response.
+        "204":
+          content:
+            application/json:
+              schema: {}
+          description: API key revoked successfully.
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+          description: An unexpected error response.
+      summary: Revoke Organization API Key
+      tags:
+      - ApiKeys
   /v2alpha1/apiKeys:selfRevoke:
     post:
       description: |-
@@ -853,7 +999,7 @@ paths:
         ```http
         POST /v2alpha1/apiKeys:selfRevoke
         {
-          "credential": "sk_live_abc123...",
+          "credential": "klawu_uat_...",
           "reason": "REVOCATION_REASON_KEY_COMPROMISE"
         }
         ```
@@ -941,6 +1087,20 @@ components:
         reason:
           $ref: "#/components/schemas/RevocationReason"
       type: object
+    AdminRevokeOrganizationApiKeyBody:
+      example:
+        reason: REVOCATION_REASON_UNSPECIFIED
+        creator_id: creator_id
+        description: description
+      properties:
+        creator_id:
+          description: Attribution for the audit event (the organization admin acting).
+          type: string
+        description:
+          type: string
+        reason:
+          $ref: "#/components/schemas/RevocationReason"
+      type: object
     AdminRotateIssuedApiKeyBody:
       description: |-
         RotateIssuedApiKeyRequest is the request for AdminRotateIssuedApiKey.
@@ -951,13 +1111,61 @@ components:
         presence-based semantics: an absent field inherits from the old key, while
         a present field (including an explicitly empty value) overrides.
       example:
+        ceiling:
+          allow_never_expire: true
+          policies:
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
         metadata: "{}"
         rate_limit_policy:
           unit: unit
           quota: quota
           window: window
         visibility: KEY_VISIBILITY_UNSPECIFIED
+        policies:
+        - permissions:
+          - permissions
+          - permissions
+          resource_kind: resource_kind
+          service_ids:
+          - service_ids
+          - service_ids
+          organization_ids:
+          - organization_ids
+          - organization_ids
+        - permissions:
+          - permissions
+          - permissions
+          resource_kind: resource_kind
+          service_ids:
+          - service_ids
+          - service_ids
+          organization_ids:
+          - organization_ids
+          - organization_ids
+        ttl: ttl
+        creator_email: creator_email
+        creator_id: creator_id
         name: name
+        creator_name: creator_name
         scopes:
         - scopes
         - scopes
@@ -965,7 +1173,16 @@ components:
           allowed_cidrs:
           - allowed_cidrs
           - allowed_cidrs
+        never_expire_acknowledged: true
       properties:
+        ceiling:
+          $ref: "#/components/schemas/PermissionCeiling"
+        creator_email:
+          type: string
+        creator_id:
+          type: string
+        creator_name:
+          type: string
         ip_restriction:
           $ref: "#/components/schemas/IPRestriction"
         metadata:
@@ -978,6 +1195,12 @@ components:
             name for the new API key. Absent (HasName() == false) inherits from the
             old key; present (including empty string) overrides.
           type: string
+        never_expire_acknowledged:
+          type: boolean
+        policies:
+          items:
+            $ref: "#/components/schemas/TokenPolicy"
+          type: array
         rate_limit_policy:
           $ref: "#/components/schemas/RateLimitPolicy"
         scopes:
@@ -987,11 +1210,18 @@ components:
           items:
             type: string
           type: array
+        ttl:
+          description: |-
+            ttl for the new key. Absent inherits the old key's absolute
+            expire_time; present sets expiry to now+ttl, so expiry is editable
+            on roll. Explicit 0s means never-expire and requires
+            never_expire_acknowledged=true.
+          type: string
         visibility:
           $ref: "#/components/schemas/KeyVisibility"
       type: object
     Any:
-      additionalProperties: {}
+      additionalProperties: true
       example:
         '@type': '@type'
       properties:
@@ -1023,42 +1253,140 @@ components:
         The maximum batch size is 1000 keys.
       example:
         requests:
-        - metadata: "{}"
+        - ceiling:
+            allow_never_expire: true
+            policies:
+            - permissions:
+              - permissions
+              - permissions
+              resource_kind: resource_kind
+              service_ids:
+              - service_ids
+              - service_ids
+              organization_ids:
+              - organization_ids
+              - organization_ids
+            - permissions:
+              - permissions
+              - permissions
+              resource_kind: resource_kind
+              service_ids:
+              - service_ids
+              - service_ids
+              organization_ids:
+              - organization_ids
+              - organization_ids
+          metadata: "{}"
           rate_limit_policy:
             unit: unit
             quota: quota
             window: window
           visibility: KEY_VISIBILITY_UNSPECIFIED
+          policies:
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          ttl: ttl
+          raw_key: raw_key
+          token_kind: TOKEN_KIND_UNSPECIFIED
+          creator_email: creator_email
+          creator_id: creator_id
           name: name
+          creator_name: creator_name
           actor_id: actor_id
           scopes:
           - scopes
           - scopes
           request_id: request_id
-          ttl: ttl
           ip_restriction:
             allowed_cidrs:
             - allowed_cidrs
             - allowed_cidrs
-          raw_key: raw_key
-        - metadata: "{}"
+          never_expire_acknowledged: true
+        - ceiling:
+            allow_never_expire: true
+            policies:
+            - permissions:
+              - permissions
+              - permissions
+              resource_kind: resource_kind
+              service_ids:
+              - service_ids
+              - service_ids
+              organization_ids:
+              - organization_ids
+              - organization_ids
+            - permissions:
+              - permissions
+              - permissions
+              resource_kind: resource_kind
+              service_ids:
+              - service_ids
+              - service_ids
+              organization_ids:
+              - organization_ids
+              - organization_ids
+          metadata: "{}"
           rate_limit_policy:
             unit: unit
             quota: quota
             window: window
           visibility: KEY_VISIBILITY_UNSPECIFIED
+          policies:
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          ttl: ttl
+          raw_key: raw_key
+          token_kind: TOKEN_KIND_UNSPECIFIED
+          creator_email: creator_email
+          creator_id: creator_id
           name: name
+          creator_name: creator_name
           actor_id: actor_id
           scopes:
           - scopes
           - scopes
           request_id: request_id
-          ttl: ttl
           ip_restriction:
             allowed_cidrs:
             - allowed_cidrs
             - allowed_cidrs
-          raw_key: raw_key
+          never_expire_acknowledged: true
       properties:
         requests:
           items:
@@ -1077,18 +1405,45 @@ components:
           imported_api_key:
             metadata: "{}"
             create_time: 2000-01-23T04:56:07.000+00:00
+            expiring_soon: true
             rate_limit_policy:
               unit: unit
               quota: quota
               window: window
             visibility: KEY_VISIBILITY_UNSPECIFIED
             key_id: key_id
+            policies:
+            - permissions:
+              - permissions
+              - permissions
+              resource_kind: resource_kind
+              service_ids:
+              - service_ids
+              - service_ids
+              organization_ids:
+              - organization_ids
+              - organization_ids
+            - permissions:
+              - permissions
+              - permissions
+              resource_kind: resource_kind
+              service_ids:
+              - service_ids
+              - service_ids
+              organization_ids:
+              - organization_ids
+              - organization_ids
             expire_time: 2000-01-23T04:56:07.000+00:00
             revocation_description: revocation_description
+            token_kind: TOKEN_KIND_UNSPECIFIED
             update_time: 2000-01-23T04:56:07.000+00:00
+            creator_email: creator_email
+            display_prefix: display_prefix
+            creator_id: creator_id
             last_used_time: 2000-01-23T04:56:07.000+00:00
             name: name
             revocation_reason: REVOCATION_REASON_UNSPECIFIED
+            creator_name: creator_name
             actor_id: actor_id
             scopes:
             - scopes
@@ -1104,18 +1459,45 @@ components:
           imported_api_key:
             metadata: "{}"
             create_time: 2000-01-23T04:56:07.000+00:00
+            expiring_soon: true
             rate_limit_policy:
               unit: unit
               quota: quota
               window: window
             visibility: KEY_VISIBILITY_UNSPECIFIED
             key_id: key_id
+            policies:
+            - permissions:
+              - permissions
+              - permissions
+              resource_kind: resource_kind
+              service_ids:
+              - service_ids
+              - service_ids
+              organization_ids:
+              - organization_ids
+              - organization_ids
+            - permissions:
+              - permissions
+              - permissions
+              resource_kind: resource_kind
+              service_ids:
+              - service_ids
+              - service_ids
+              organization_ids:
+              - organization_ids
+              - organization_ids
             expire_time: 2000-01-23T04:56:07.000+00:00
             revocation_description: revocation_description
+            token_kind: TOKEN_KIND_UNSPECIFIED
             update_time: 2000-01-23T04:56:07.000+00:00
+            creator_email: creator_email
+            display_prefix: display_prefix
+            creator_id: creator_id
             last_used_time: 2000-01-23T04:56:07.000+00:00
             name: name
             revocation_reason: REVOCATION_REASON_UNSPECIFIED
+            creator_name: creator_name
             actor_id: actor_id
             scopes:
             - scopes
@@ -1147,18 +1529,45 @@ components:
         imported_api_key:
           metadata: "{}"
           create_time: 2000-01-23T04:56:07.000+00:00
+          expiring_soon: true
           rate_limit_policy:
             unit: unit
             quota: quota
             window: window
           visibility: KEY_VISIBILITY_UNSPECIFIED
           key_id: key_id
+          policies:
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
           expire_time: 2000-01-23T04:56:07.000+00:00
           revocation_description: revocation_description
+          token_kind: TOKEN_KIND_UNSPECIFIED
           update_time: 2000-01-23T04:56:07.000+00:00
+          creator_email: creator_email
+          display_prefix: display_prefix
+          creator_id: creator_id
           last_used_time: 2000-01-23T04:56:07.000+00:00
           name: name
           revocation_reason: REVOCATION_REASON_UNSPECIFIED
+          creator_name: creator_name
           actor_id: actor_id
           scopes:
           - scopes
@@ -1200,16 +1609,44 @@ components:
         - error_message: error_message
           rate_limit_reset_time: 2000-01-23T04:56:07.000+00:00
           metadata: "{}"
+          expiring_soon: true
           rate_limit_policy:
             unit: unit
             quota: quota
             window: window
           visibility: KEY_VISIBILITY_UNSPECIFIED
           key_id: key_id
+          policies:
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
           expire_time: 2000-01-23T04:56:07.000+00:00
           issuer: issuer
+          token_kind: TOKEN_KIND_UNSPECIFIED
+          creator_email: creator_email
+          display_prefix: display_prefix
           is_valid: true
+          creator_id: creator_id
+          last_used_time: 2000-01-23T04:56:07.000+00:00
           rate_limit_remaining: rate_limit_remaining
+          creator_name: creator_name
           error_code: VERIFICATION_ERROR_UNSPECIFIED
           actor_id: actor_id
           scopes:
@@ -1219,16 +1656,44 @@ components:
         - error_message: error_message
           rate_limit_reset_time: 2000-01-23T04:56:07.000+00:00
           metadata: "{}"
+          expiring_soon: true
           rate_limit_policy:
             unit: unit
             quota: quota
             window: window
           visibility: KEY_VISIBILITY_UNSPECIFIED
           key_id: key_id
+          policies:
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
           expire_time: 2000-01-23T04:56:07.000+00:00
           issuer: issuer
+          token_kind: TOKEN_KIND_UNSPECIFIED
+          creator_email: creator_email
+          display_prefix: display_prefix
           is_valid: true
+          creator_id: creator_id
+          last_used_time: 2000-01-23T04:56:07.000+00:00
           rate_limit_remaining: rate_limit_remaining
+          creator_name: creator_name
           error_code: VERIFICATION_ERROR_UNSPECIFIED
           actor_id: actor_id
           scopes:
@@ -1271,8 +1736,10 @@ components:
           description: |-
             ttl sets the expiry as a duration from now. Encoded as a
             google.protobuf.Duration (string ending in "s", e.g. "3600s").
-            Accepted bounds: 1s to 315360000s (~10 years). If unset or zero, the
-            project default TTL applies.
+            Accepted bounds: 1s to 315360000s (~10 years). If unset, the derived
+            token default (`credentials.derived_tokens.default_ttl`, default 1h)
+            applies. `0s` is rejected for derived tokens — they must always expire
+            (parent never-expire does not imply derived never-expire).
             For convenience, the server also accepts Go-style duration strings
             ("24h", "30m", "1h30m") and an extended unit set ("1d", "1w", "1mo",
             "1y"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer
@@ -1344,30 +1811,87 @@ components:
             "metadata": {"source": "example-provider", "environment": "staging"}
           }
       example:
+        ceiling:
+          allow_never_expire: true
+          policies:
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
         metadata: "{}"
         rate_limit_policy:
           unit: unit
           quota: quota
           window: window
         visibility: KEY_VISIBILITY_UNSPECIFIED
+        policies:
+        - permissions:
+          - permissions
+          - permissions
+          resource_kind: resource_kind
+          service_ids:
+          - service_ids
+          - service_ids
+          organization_ids:
+          - organization_ids
+          - organization_ids
+        - permissions:
+          - permissions
+          - permissions
+          resource_kind: resource_kind
+          service_ids:
+          - service_ids
+          - service_ids
+          organization_ids:
+          - organization_ids
+          - organization_ids
+        ttl: ttl
+        raw_key: raw_key
+        token_kind: TOKEN_KIND_UNSPECIFIED
+        creator_email: creator_email
+        creator_id: creator_id
         name: name
+        creator_name: creator_name
         actor_id: actor_id
         scopes:
         - scopes
         - scopes
         request_id: request_id
-        ttl: ttl
         ip_restriction:
           allowed_cidrs:
           - allowed_cidrs
           - allowed_cidrs
-        raw_key: raw_key
+        never_expire_acknowledged: true
       properties:
         actor_id:
           description: |-
             actor_id is the identifier of the entity that owns this imported key.
             Required so every imported key is traceable to an actor for revocation and
             audit queries.
+          type: string
+        ceiling:
+          $ref: "#/components/schemas/PermissionCeiling"
+        creator_email:
+          type: string
+        creator_id:
+          type: string
+        creator_name:
           type: string
         ip_restriction:
           $ref: "#/components/schemas/IPRestriction"
@@ -1381,6 +1905,12 @@ components:
         name:
           title: Human-readable name (REQUIRED)
           type: string
+        never_expire_acknowledged:
+          type: boolean
+        policies:
+          items:
+            $ref: "#/components/schemas/TokenPolicy"
+          type: array
         rate_limit_policy:
           $ref: "#/components/schemas/RateLimitPolicy"
         raw_key:
@@ -1394,12 +1924,16 @@ components:
             type: string
           title: Scopes for the imported key (OPTIONAL)
           type: array
+        token_kind:
+          $ref: "#/components/schemas/TokenKind"
         ttl:
           description: |-
             ttl sets the expiry as a duration from now. Encoded as a
             google.protobuf.Duration (string ending in "s", e.g. "3600s").
-            Accepted bounds: 1s to 315360000s (~10 years). If unset or zero, the
-            project default TTL applies.
+            Accepted bounds: 1s to 315360000s (~10 years). If unset, the project
+            default TTL (`credentials.api_keys.default_ttl`) applies. An explicit
+            `0s` means the imported key never expires and requires
+            never_expire_acknowledged=true (same semantics as IssueApiKeyRequest).
             For convenience, the server also accepts Go-style duration strings
             ("24h", "30m", "1h30m") and an extended unit set ("1d", "1w", "1mo",
             "1y"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer
@@ -1416,18 +1950,45 @@ components:
       example:
         metadata: "{}"
         create_time: 2000-01-23T04:56:07.000+00:00
+        expiring_soon: true
         rate_limit_policy:
           unit: unit
           quota: quota
           window: window
         visibility: KEY_VISIBILITY_UNSPECIFIED
         key_id: key_id
+        policies:
+        - permissions:
+          - permissions
+          - permissions
+          resource_kind: resource_kind
+          service_ids:
+          - service_ids
+          - service_ids
+          organization_ids:
+          - organization_ids
+          - organization_ids
+        - permissions:
+          - permissions
+          - permissions
+          resource_kind: resource_kind
+          service_ids:
+          - service_ids
+          - service_ids
+          organization_ids:
+          - organization_ids
+          - organization_ids
         expire_time: 2000-01-23T04:56:07.000+00:00
         revocation_description: revocation_description
+        token_kind: TOKEN_KIND_UNSPECIFIED
         update_time: 2000-01-23T04:56:07.000+00:00
+        creator_email: creator_email
+        display_prefix: display_prefix
+        creator_id: creator_id
         last_used_time: 2000-01-23T04:56:07.000+00:00
         name: name
         revocation_reason: REVOCATION_REASON_UNSPECIFIED
+        creator_name: creator_name
         actor_id: actor_id
         scopes:
         - scopes
@@ -1443,9 +2004,25 @@ components:
         create_time:
           format: date-time
           type: string
+        creator_email:
+          type: string
+        creator_id:
+          type: string
+        creator_name:
+          type: string
+        display_prefix:
+          description: |-
+            display_prefix is the token prefix without the trailing underscore
+            (for example "klawu_uat"), safe to show in inventory UIs.
+          type: string
         expire_time:
           format: date-time
           type: string
+        expiring_soon:
+          description: |-
+            expiring_soon is true when the key is active and expires within
+            14 days. Computed at read time, never persisted.
+          type: boolean
         ip_restriction:
           $ref: "#/components/schemas/IPRestriction"
         key_id:
@@ -1463,6 +2040,14 @@ components:
           type: object
         name:
           type: string
+        policies:
+          description: |-
+            policies is the authoritative per-organization permission binding.
+            scopes remains the flat union for display only; enforcement must
+            use policies.
+          items:
+            $ref: "#/components/schemas/TokenPolicy"
+          type: array
         rate_limit_policy:
           $ref: "#/components/schemas/RateLimitPolicy"
         revocation_description:
@@ -1480,6 +2065,8 @@ components:
           type: array
         status:
           $ref: "#/components/schemas/KeyStatus"
+        token_kind:
+          $ref: "#/components/schemas/TokenKind"
         update_time:
           format: date-time
           type: string
@@ -1488,25 +2075,82 @@ components:
       type: object
     IssueApiKeyRequest:
       example:
+        ceiling:
+          allow_never_expire: true
+          policies:
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
         metadata: "{}"
         rate_limit_policy:
           unit: unit
           quota: quota
           window: window
         visibility: KEY_VISIBILITY_UNSPECIFIED
+        policies:
+        - permissions:
+          - permissions
+          - permissions
+          resource_kind: resource_kind
+          service_ids:
+          - service_ids
+          - service_ids
+          organization_ids:
+          - organization_ids
+          - organization_ids
+        - permissions:
+          - permissions
+          - permissions
+          resource_kind: resource_kind
+          service_ids:
+          - service_ids
+          - service_ids
+          organization_ids:
+          - organization_ids
+          - organization_ids
+        ttl: ttl
+        token_kind: TOKEN_KIND_UNSPECIFIED
+        creator_email: creator_email
+        creator_id: creator_id
         name: name
+        creator_name: creator_name
         actor_id: actor_id
         scopes:
         - scopes
         - scopes
         request_id: request_id
-        ttl: ttl
         ip_restriction:
           allowed_cidrs:
           - allowed_cidrs
           - allowed_cidrs
+        never_expire_acknowledged: true
       properties:
         actor_id:
+          type: string
+        ceiling:
+          $ref: "#/components/schemas/PermissionCeiling"
+        creator_email:
+          type: string
+        creator_id:
+          type: string
+        creator_name:
           type: string
         ip_restriction:
           $ref: "#/components/schemas/IPRestriction"
@@ -1519,6 +2163,17 @@ components:
           type: object
         name:
           type: string
+        never_expire_acknowledged:
+          description: |-
+            never_expire_acknowledged must be true when ttl is explicitly 0s.
+            Never-expire is an explicit, warned choice, never a default: an
+            omitted ttl gets the 90-day default, and 0s without this flag (or
+            against a ceiling/config that forbids it) is rejected.
+          type: boolean
+        policies:
+          items:
+            $ref: "#/components/schemas/TokenPolicy"
+          type: array
         rate_limit_policy:
           $ref: "#/components/schemas/RateLimitPolicy"
         request_id:
@@ -1528,15 +2183,19 @@ components:
           items:
             type: string
           type: array
+        token_kind:
+          $ref: "#/components/schemas/TokenKind"
         ttl:
           description: |-
             ttl sets the expiry as a duration from now. Encoded as a
             google.protobuf.Duration (string ending in "s", e.g. "3600s").
-            Accepted bounds: 1s to 315360000s (~10 years). If unset or zero, the
-            project default TTL applies.
-            For convenience, the server also accepts Go-style duration strings
-            ("24h", "30m", "1h30m") and an extended unit set ("1d", "1w", "1mo",
-            "1y"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer
+            Accepted bounds: 1s to 315360000s (~10 years). If unset, the project
+            default TTL (`credentials.api_keys.default_ttl`, default 90 days) applies.
+            An explicit `0s` means the key never expires and requires
+            never_expire_acknowledged=true; it is still rejected when the
+            ceiling or credentials.api_keys.allow_never_expire forbids it. For convenience, the server also accepts Go-style duration
+            strings ("24h", "30m", "1h30m") and an extended unit set ("1d", "1w",
+            "1mo", "1y"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer
             the standard Duration encoding for portability.
           type: string
         visibility:
@@ -1548,18 +2207,45 @@ components:
         issued_api_key:
           metadata: "{}"
           create_time: 2000-01-23T04:56:07.000+00:00
+          expiring_soon: true
           rate_limit_policy:
             unit: unit
             quota: quota
             window: window
           visibility: KEY_VISIBILITY_UNSPECIFIED
           key_id: key_id
+          policies:
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
           expire_time: 2000-01-23T04:56:07.000+00:00
           revocation_description: revocation_description
+          token_kind: TOKEN_KIND_UNSPECIFIED
           update_time: 2000-01-23T04:56:07.000+00:00
+          creator_email: creator_email
+          display_prefix: display_prefix
+          creator_id: creator_id
           last_used_time: 2000-01-23T04:56:07.000+00:00
           name: name
           revocation_reason: REVOCATION_REASON_UNSPECIFIED
+          creator_name: creator_name
           actor_id: actor_id
           scopes:
           - scopes
@@ -1579,23 +2265,51 @@ components:
     IssuedApiKey:
       description: |-
         IssuedApiKey represents an API key issued (generated) by Talos.
-        Root keys are opaque v1 format tokens stored in the database.
+        Root keys are opaque checksummed tokens (klawu_uat_/klawu_oat_/klawu_pat_)
+        stored only as a SHA-256 hash. The pre-2026 v1 format is rejected.
         Derived tokens (JWT/Macaroon) are created via DeriveToken and are stateless (not stored).
       example:
         metadata: "{}"
         create_time: 2000-01-23T04:56:07.000+00:00
+        expiring_soon: true
         rate_limit_policy:
           unit: unit
           quota: quota
           window: window
         visibility: KEY_VISIBILITY_UNSPECIFIED
         key_id: key_id
+        policies:
+        - permissions:
+          - permissions
+          - permissions
+          resource_kind: resource_kind
+          service_ids:
+          - service_ids
+          - service_ids
+          organization_ids:
+          - organization_ids
+          - organization_ids
+        - permissions:
+          - permissions
+          - permissions
+          resource_kind: resource_kind
+          service_ids:
+          - service_ids
+          - service_ids
+          organization_ids:
+          - organization_ids
+          - organization_ids
         expire_time: 2000-01-23T04:56:07.000+00:00
         revocation_description: revocation_description
+        token_kind: TOKEN_KIND_UNSPECIFIED
         update_time: 2000-01-23T04:56:07.000+00:00
+        creator_email: creator_email
+        display_prefix: display_prefix
+        creator_id: creator_id
         last_used_time: 2000-01-23T04:56:07.000+00:00
         name: name
         revocation_reason: REVOCATION_REASON_UNSPECIFIED
+        creator_name: creator_name
         actor_id: actor_id
         scopes:
         - scopes
@@ -1611,9 +2325,25 @@ components:
         create_time:
           format: date-time
           type: string
+        creator_email:
+          type: string
+        creator_id:
+          type: string
+        creator_name:
+          type: string
+        display_prefix:
+          description: |-
+            display_prefix is the token prefix without the trailing underscore
+            (for example "klawu_uat"), safe to show in inventory UIs.
+          type: string
         expire_time:
           format: date-time
           type: string
+        expiring_soon:
+          description: |-
+            expiring_soon is true when the key is active and expires within
+            14 days. Computed at read time, never persisted.
+          type: boolean
         ip_restriction:
           $ref: "#/components/schemas/IPRestriction"
         key_id:
@@ -1630,6 +2360,14 @@ components:
           type: object
         name:
           type: string
+        policies:
+          description: |-
+            policies is the authoritative per-organization permission binding.
+            scopes remains the flat union for display only; enforcement must
+            use policies.
+          items:
+            $ref: "#/components/schemas/TokenPolicy"
+          type: array
         rate_limit_policy:
           $ref: "#/components/schemas/RateLimitPolicy"
         revocation_description:
@@ -1647,6 +2385,8 @@ components:
           type: array
         status:
           $ref: "#/components/schemas/KeyStatus"
+        token_kind:
+          $ref: "#/components/schemas/TokenKind"
         update_time:
           format: date-time
           type: string
@@ -1693,18 +2433,45 @@ components:
         imported_api_keys:
         - metadata: "{}"
           create_time: 2000-01-23T04:56:07.000+00:00
+          expiring_soon: true
           rate_limit_policy:
             unit: unit
             quota: quota
             window: window
           visibility: KEY_VISIBILITY_UNSPECIFIED
           key_id: key_id
+          policies:
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
           expire_time: 2000-01-23T04:56:07.000+00:00
           revocation_description: revocation_description
+          token_kind: TOKEN_KIND_UNSPECIFIED
           update_time: 2000-01-23T04:56:07.000+00:00
+          creator_email: creator_email
+          display_prefix: display_prefix
+          creator_id: creator_id
           last_used_time: 2000-01-23T04:56:07.000+00:00
           name: name
           revocation_reason: REVOCATION_REASON_UNSPECIFIED
+          creator_name: creator_name
           actor_id: actor_id
           scopes:
           - scopes
@@ -1716,18 +2483,45 @@ components:
           status: KEY_STATUS_UNSPECIFIED
         - metadata: "{}"
           create_time: 2000-01-23T04:56:07.000+00:00
+          expiring_soon: true
           rate_limit_policy:
             unit: unit
             quota: quota
             window: window
           visibility: KEY_VISIBILITY_UNSPECIFIED
           key_id: key_id
+          policies:
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
           expire_time: 2000-01-23T04:56:07.000+00:00
           revocation_description: revocation_description
+          token_kind: TOKEN_KIND_UNSPECIFIED
           update_time: 2000-01-23T04:56:07.000+00:00
+          creator_email: creator_email
+          display_prefix: display_prefix
+          creator_id: creator_id
           last_used_time: 2000-01-23T04:56:07.000+00:00
           name: name
           revocation_reason: REVOCATION_REASON_UNSPECIFIED
+          creator_name: creator_name
           actor_id: actor_id
           scopes:
           - scopes
@@ -1754,18 +2548,45 @@ components:
         issued_api_keys:
         - metadata: "{}"
           create_time: 2000-01-23T04:56:07.000+00:00
+          expiring_soon: true
           rate_limit_policy:
             unit: unit
             quota: quota
             window: window
           visibility: KEY_VISIBILITY_UNSPECIFIED
           key_id: key_id
+          policies:
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
           expire_time: 2000-01-23T04:56:07.000+00:00
           revocation_description: revocation_description
+          token_kind: TOKEN_KIND_UNSPECIFIED
           update_time: 2000-01-23T04:56:07.000+00:00
+          creator_email: creator_email
+          display_prefix: display_prefix
+          creator_id: creator_id
           last_used_time: 2000-01-23T04:56:07.000+00:00
           name: name
           revocation_reason: REVOCATION_REASON_UNSPECIFIED
+          creator_name: creator_name
           actor_id: actor_id
           scopes:
           - scopes
@@ -1777,18 +2598,157 @@ components:
           status: KEY_STATUS_UNSPECIFIED
         - metadata: "{}"
           create_time: 2000-01-23T04:56:07.000+00:00
+          expiring_soon: true
           rate_limit_policy:
             unit: unit
             quota: quota
             window: window
           visibility: KEY_VISIBILITY_UNSPECIFIED
           key_id: key_id
+          policies:
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
           expire_time: 2000-01-23T04:56:07.000+00:00
           revocation_description: revocation_description
+          token_kind: TOKEN_KIND_UNSPECIFIED
           update_time: 2000-01-23T04:56:07.000+00:00
+          creator_email: creator_email
+          display_prefix: display_prefix
+          creator_id: creator_id
           last_used_time: 2000-01-23T04:56:07.000+00:00
           name: name
           revocation_reason: REVOCATION_REASON_UNSPECIFIED
+          creator_name: creator_name
+          actor_id: actor_id
+          scopes:
+          - scopes
+          - scopes
+          ip_restriction:
+            allowed_cidrs:
+            - allowed_cidrs
+            - allowed_cidrs
+          status: KEY_STATUS_UNSPECIFIED
+      properties:
+        issued_api_keys:
+          items:
+            $ref: "#/components/schemas/IssuedApiKey"
+          type: array
+        next_page_token:
+          type: string
+      type: object
+    ListOrganizationApiKeysResponse:
+      example:
+        next_page_token: next_page_token
+        issued_api_keys:
+        - metadata: "{}"
+          create_time: 2000-01-23T04:56:07.000+00:00
+          expiring_soon: true
+          rate_limit_policy:
+            unit: unit
+            quota: quota
+            window: window
+          visibility: KEY_VISIBILITY_UNSPECIFIED
+          key_id: key_id
+          policies:
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          expire_time: 2000-01-23T04:56:07.000+00:00
+          revocation_description: revocation_description
+          token_kind: TOKEN_KIND_UNSPECIFIED
+          update_time: 2000-01-23T04:56:07.000+00:00
+          creator_email: creator_email
+          display_prefix: display_prefix
+          creator_id: creator_id
+          last_used_time: 2000-01-23T04:56:07.000+00:00
+          name: name
+          revocation_reason: REVOCATION_REASON_UNSPECIFIED
+          creator_name: creator_name
+          actor_id: actor_id
+          scopes:
+          - scopes
+          - scopes
+          ip_restriction:
+            allowed_cidrs:
+            - allowed_cidrs
+            - allowed_cidrs
+          status: KEY_STATUS_UNSPECIFIED
+        - metadata: "{}"
+          create_time: 2000-01-23T04:56:07.000+00:00
+          expiring_soon: true
+          rate_limit_policy:
+            unit: unit
+            quota: quota
+            window: window
+          visibility: KEY_VISIBILITY_UNSPECIFIED
+          key_id: key_id
+          policies:
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          expire_time: 2000-01-23T04:56:07.000+00:00
+          revocation_description: revocation_description
+          token_kind: TOKEN_KIND_UNSPECIFIED
+          update_time: 2000-01-23T04:56:07.000+00:00
+          creator_email: creator_email
+          display_prefix: display_prefix
+          creator_id: creator_id
+          last_used_time: 2000-01-23T04:56:07.000+00:00
+          name: name
+          revocation_reason: REVOCATION_REASON_UNSPECIFIED
+          creator_name: creator_name
           actor_id: actor_id
           scopes:
           - scopes
@@ -1818,6 +2778,46 @@ components:
       enum:
       - NULL_VALUE
       type: string
+    PermissionCeiling:
+      description: |-
+        PermissionCeiling is the mint cap supplied by the caller that knows
+        the creator's current permissions (core, via Keto). When present,
+        Talos rejects any requested policy that is not covered by the
+        ceiling, and rejects never-expire unless allow_never_expire is set.
+        Rotation requires a ceiling whenever the old key carries policies
+        or scopes, so a demoted creator cannot roll permissions they no
+        longer hold.
+      example:
+        allow_never_expire: true
+        policies:
+        - permissions:
+          - permissions
+          - permissions
+          resource_kind: resource_kind
+          service_ids:
+          - service_ids
+          - service_ids
+          organization_ids:
+          - organization_ids
+          - organization_ids
+        - permissions:
+          - permissions
+          - permissions
+          resource_kind: resource_kind
+          service_ids:
+          - service_ids
+          - service_ids
+          organization_ids:
+          - organization_ids
+          - organization_ids
+      properties:
+        allow_never_expire:
+          type: boolean
+        policies:
+          items:
+            $ref: "#/components/schemas/TokenPolicy"
+          type: array
+      type: object
     RateLimitPolicy:
       description: |-
         RateLimitPolicy describes the rate limit policy for an API key.
@@ -1878,18 +2878,45 @@ components:
         old_issued_api_key:
           metadata: "{}"
           create_time: 2000-01-23T04:56:07.000+00:00
+          expiring_soon: true
           rate_limit_policy:
             unit: unit
             quota: quota
             window: window
           visibility: KEY_VISIBILITY_UNSPECIFIED
           key_id: key_id
+          policies:
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
           expire_time: 2000-01-23T04:56:07.000+00:00
           revocation_description: revocation_description
+          token_kind: TOKEN_KIND_UNSPECIFIED
           update_time: 2000-01-23T04:56:07.000+00:00
+          creator_email: creator_email
+          display_prefix: display_prefix
+          creator_id: creator_id
           last_used_time: 2000-01-23T04:56:07.000+00:00
           name: name
           revocation_reason: REVOCATION_REASON_UNSPECIFIED
+          creator_name: creator_name
           actor_id: actor_id
           scopes:
           - scopes
@@ -1903,18 +2930,45 @@ components:
         issued_api_key:
           metadata: "{}"
           create_time: 2000-01-23T04:56:07.000+00:00
+          expiring_soon: true
           rate_limit_policy:
             unit: unit
             quota: quota
             window: window
           visibility: KEY_VISIBILITY_UNSPECIFIED
           key_id: key_id
+          policies:
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
           expire_time: 2000-01-23T04:56:07.000+00:00
           revocation_description: revocation_description
+          token_kind: TOKEN_KIND_UNSPECIFIED
           update_time: 2000-01-23T04:56:07.000+00:00
+          creator_email: creator_email
+          display_prefix: display_prefix
+          creator_id: creator_id
           last_used_time: 2000-01-23T04:56:07.000+00:00
           name: name
           revocation_reason: REVOCATION_REASON_UNSPECIFIED
+          creator_name: creator_name
           actor_id: actor_id
           scopes:
           - scopes
@@ -1950,9 +3004,13 @@ components:
       type: object
     SelfRevokeApiKeyResponse:
       description: |-
-        SelfRevokeApiKeyResponse is returned on successful self-revocation.
+        SelfRevokeApiKeyResponse is always returned with the same empty
+        shape, whether the credential existed, was already revoked, or was
+        malformed: the endpoint is unauthenticated proof-of-possession and
+        must not be an existence oracle. Only rate limiting (and internal
+        failures) produce an error.
 
-        Empty on success
+        Empty, always.
       type: object
     Status:
       example:
@@ -2016,6 +3074,57 @@ components:
         TokenAlgorithm specifies the cryptographic algorithm used for derived tokens
         Note: API keys (root tokens) are always opaque; this enum is only for DeriveToken
       type: string
+    TokenKind:
+      default: TOKEN_KIND_UNSPECIFIED
+      description: |-
+        TokenKind distinguishes user tokens from organization account tokens.
+        It selects the issued-token prefix: user tokens are `klawu_uat_...`,
+        account tokens are `klawu_oat_...`, unspecified/generic tokens are
+        `klawu_pat_...` (prefixes are configurable; see
+        credentials.api_keys.prefix). The prefix is part of the checksummed
+        token format and is validated on every verification.
+      enum:
+      - TOKEN_KIND_UNSPECIFIED
+      - TOKEN_KIND_USER
+      - TOKEN_KIND_ACCOUNT
+      type: string
+    TokenPolicy:
+      description: |-
+        TokenPolicy binds a set of canonical permissions
+        (com.klawu.<resource>.<action>) to the organizations they apply to.
+        Policies are never flattened into a permission/organization union:
+        a permission granted for organization A does not apply to
+        organization B unless a policy says so. service_ids and
+        resource_kind further narrow the binding (for example a marketplace
+        slug travels as a service/resource binding, never as a suffixed
+        permission id).
+      example:
+        permissions:
+        - permissions
+        - permissions
+        resource_kind: resource_kind
+        service_ids:
+        - service_ids
+        - service_ids
+        organization_ids:
+        - organization_ids
+        - organization_ids
+      properties:
+        organization_ids:
+          items:
+            type: string
+          type: array
+        permissions:
+          items:
+            type: string
+          type: array
+        resource_kind:
+          type: string
+        service_ids:
+          items:
+            type: string
+          type: array
+      type: object
     VerificationErrorCode:
       default: VERIFICATION_ERROR_UNSPECIFIED
       description: |-
@@ -2046,7 +3155,8 @@ components:
         credential: credential
       properties:
         credential:
-          title: "API key or derived token (any format: sk_*, JWT, macaroon)"
+          title: "API key or derived token (klawu_uat_/klawu_oat_/klawu_pat_ issued\
+            \ token, imported key, JWT, or macaroon)"
           type: string
       type: object
     VerifyApiKeyResponse:
@@ -2054,16 +3164,44 @@ components:
         error_message: error_message
         rate_limit_reset_time: 2000-01-23T04:56:07.000+00:00
         metadata: "{}"
+        expiring_soon: true
         rate_limit_policy:
           unit: unit
           quota: quota
           window: window
         visibility: KEY_VISIBILITY_UNSPECIFIED
         key_id: key_id
+        policies:
+        - permissions:
+          - permissions
+          - permissions
+          resource_kind: resource_kind
+          service_ids:
+          - service_ids
+          - service_ids
+          organization_ids:
+          - organization_ids
+          - organization_ids
+        - permissions:
+          - permissions
+          - permissions
+          resource_kind: resource_kind
+          service_ids:
+          - service_ids
+          - service_ids
+          organization_ids:
+          - organization_ids
+          - organization_ids
         expire_time: 2000-01-23T04:56:07.000+00:00
         issuer: issuer
+        token_kind: TOKEN_KIND_UNSPECIFIED
+        creator_email: creator_email
+        display_prefix: display_prefix
         is_valid: true
+        creator_id: creator_id
+        last_used_time: 2000-01-23T04:56:07.000+00:00
         rate_limit_remaining: rate_limit_remaining
+        creator_name: creator_name
         error_code: VERIFICATION_ERROR_UNSPECIFIED
         actor_id: actor_id
         scopes:
@@ -2073,6 +3211,14 @@ components:
       properties:
         actor_id:
           type: string
+        creator_email:
+          type: string
+        creator_id:
+          type: string
+        creator_name:
+          type: string
+        display_prefix:
+          type: string
         error_code:
           $ref: "#/components/schemas/VerificationErrorCode"
         error_message:
@@ -2081,6 +3227,8 @@ components:
         expire_time:
           format: date-time
           type: string
+        expiring_soon:
+          type: boolean
         is_valid:
           description: |-
             is_valid reports whether verification succeeded. It is true only when the
@@ -2097,11 +3245,22 @@ components:
           type: string
         key_id:
           type: string
+        last_used_time:
+          format: date-time
+          type: string
         metadata:
           description: |-
             metadata mirrors the metadata stored on the verified key. AIP-148
             metadata field.
           type: object
+        policies:
+          description: |-
+            policies is the per-organization permission binding. Enforce
+            permission-for-organization pairs from here; scopes is the flat
+            union and must not be used for organization authorization.
+          items:
+            $ref: "#/components/schemas/TokenPolicy"
+          type: array
         rate_limit_policy:
           $ref: "#/components/schemas/RateLimitPolicy"
         rate_limit_remaining:
@@ -2121,6 +3280,8 @@ components:
           type: array
         status:
           $ref: "#/components/schemas/KeyStatus"
+        token_kind:
+          $ref: "#/components/schemas/TokenKind"
         visibility:
           $ref: "#/components/schemas/KeyVisibility"
       type: object
@@ -2134,9 +3295,25 @@ components:
         create_time:
           format: date-time
           type: string
+        creator_email:
+          type: string
+        creator_id:
+          type: string
+        creator_name:
+          type: string
+        display_prefix:
+          description: |-
+            display_prefix is the token prefix without the trailing underscore
+            (for example "klawu_uat"), safe to show in inventory UIs.
+          type: string
         expire_time:
           format: date-time
           type: string
+        expiring_soon:
+          description: |-
+            expiring_soon is true when the key is active and expires within
+            14 days. Computed at read time, never persisted.
+          type: boolean
         ip_restriction:
           $ref: "#/components/schemas/IPRestriction"
         last_used_time:
@@ -2151,6 +3328,14 @@ components:
           type: object
         name:
           type: string
+        policies:
+          description: |-
+            policies is the authoritative per-organization permission binding.
+            scopes remains the flat union for display only; enforcement must
+            use policies.
+          items:
+            $ref: "#/components/schemas/TokenPolicy"
+          type: array
         rate_limit_policy:
           $ref: "#/components/schemas/RateLimitPolicy"
         revocation_description:
@@ -2168,6 +3353,8 @@ components:
           type: array
         status:
           $ref: "#/components/schemas/KeyStatus"
+        token_kind:
+          $ref: "#/components/schemas/TokenKind"
         update_time:
           format: date-time
           type: string
@@ -2177,7 +3364,8 @@ components:
     adminUpdateIssuedApiKey_request:
       description: |-
         IssuedApiKey represents an API key issued (generated) by Talos.
-        Root keys are opaque v1 format tokens stored in the database.
+        Root keys are opaque checksummed tokens (klawu_uat_/klawu_oat_/klawu_pat_)
+        stored only as a SHA-256 hash. The pre-2026 v1 format is rejected.
         Derived tokens (JWT/Macaroon) are created via DeriveToken and are stateless (not stored).
       properties:
         actor_id:
@@ -2185,9 +3373,25 @@ components:
         create_time:
           format: date-time
           type: string
+        creator_email:
+          type: string
+        creator_id:
+          type: string
+        creator_name:
+          type: string
+        display_prefix:
+          description: |-
+            display_prefix is the token prefix without the trailing underscore
+            (for example "klawu_uat"), safe to show in inventory UIs.
+          type: string
         expire_time:
           format: date-time
           type: string
+        expiring_soon:
+          description: |-
+            expiring_soon is true when the key is active and expires within
+            14 days. Computed at read time, never persisted.
+          type: boolean
         ip_restriction:
           $ref: "#/components/schemas/IPRestriction"
         last_used_time:
@@ -2202,6 +3406,14 @@ components:
           type: object
         name:
           type: string
+        policies:
+          description: |-
+            policies is the authoritative per-organization permission binding.
+            scopes remains the flat union for display only; enforcement must
+            use policies.
+          items:
+            $ref: "#/components/schemas/TokenPolicy"
+          type: array
         rate_limit_policy:
           $ref: "#/components/schemas/RateLimitPolicy"
         revocation_description:
@@ -2219,6 +3431,8 @@ components:
           type: array
         status:
           $ref: "#/components/schemas/KeyStatus"
+        token_kind:
+          $ref: "#/components/schemas/TokenKind"
         update_time:
           format: date-time
           type: string

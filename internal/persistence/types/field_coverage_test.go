@@ -58,19 +58,25 @@ func canonicalIssuedAPIKeyFields() []string {
 		"ActorID",
 		"AllowedCidrs",
 		"CreatedAt",
+		"CreatorEmail",
+		"CreatorID",
+		"CreatorName",
 		"ExpiresAt",
 		"KeyID",
 		"LastUsedAt",
 		"Metadata",
 		"NID",
 		"Name",
+		"Policies",
 		"RateLimitQuota",
 		"RateLimitWindow",
 		"RequestID",
 		"RevocationReason",
 		"RevocationReasonText",
 		"Scopes",
+		"SecretHash",
 		"Status",
+		"TokenKind",
 		"TokenPrefix",
 		"UpdatedAt",
 		"Version",
@@ -85,12 +91,16 @@ func canonicalImportedAPIKeyFields() []string {
 		"ActorID",
 		"AllowedCidrs",
 		"CreatedAt",
+		"CreatorEmail",
+		"CreatorID",
+		"CreatorName",
 		"ExpiresAt",
 		"KeyID",
 		"LastUsedAt",
 		"Metadata",
 		"NID",
 		"Name",
+		"Policies",
 		"RateLimitQuota",
 		"RateLimitWindow",
 		"RequestID",
@@ -98,6 +108,7 @@ func canonicalImportedAPIKeyFields() []string {
 		"RevocationReasonText",
 		"Scopes",
 		"Status",
+		"TokenKind",
 		"UpdatedAt",
 		"Visibility",
 	}
@@ -107,15 +118,15 @@ func TestFieldCounts_ManualMappingStructs(t *testing.T) {
 	t.Parallel()
 
 	// sqlc-generated models
-	assertFieldCount(t, db.IssuedApiKey{}, 20)
-	assertFieldCount(t, db.ImportedApiKey{}, 18)
+	assertFieldCount(t, db.IssuedApiKey{}, 26)
+	assertFieldCount(t, db.ImportedApiKey{}, 23)
 
 	// Param structs with manual field-by-field mapping
-	assertFieldCount(t, CreateIssuedAPIKeyParams{}, 12)
-	assertFieldCount(t, RotateIssuedAPIKeyParams{}, 12)
-	assertFieldCount(t, CreateImportedKeyParams{}, 12)
-	assertFieldCount(t, UpdateIssuedAPIKeyParams{}, 7)
-	assertFieldCount(t, UpdateImportedKeyParams{}, 7)
+	assertFieldCount(t, CreateIssuedAPIKeyParams{}, 18)
+	assertFieldCount(t, RotateIssuedAPIKeyParams{}, 18)
+	assertFieldCount(t, CreateImportedKeyParams{}, 17)
+	assertFieldCount(t, UpdateIssuedAPIKeyParams{}, 10)
+	assertFieldCount(t, UpdateImportedKeyParams{}, 10)
 	assertFieldCount(t, RevokeIssuedAPIKeyParams{}, 4)
 	assertFieldCount(t, RevokeImportedKeyParams{}, 4)
 }
@@ -134,14 +145,20 @@ func TestCanonicalFieldNames_ManualMappingStructs(t *testing.T) {
 			want: []string{
 				"ActorID",
 				"AllowedCIDRs",
+				"CreatorEmail",
+				"CreatorID",
+				"CreatorName",
 				"ExpiresAt",
 				"KeyID",
 				"Metadata",
 				"Name",
+				"Policies",
 				"RateLimitQuota",
 				"RateLimitWindow",
 				"RequestID",
 				"Scopes",
+				"SecretHash",
+				"TokenKind",
 				"TokenPrefix",
 				"Visibility",
 			},
@@ -152,14 +169,20 @@ func TestCanonicalFieldNames_ManualMappingStructs(t *testing.T) {
 			want: []string{
 				"ActorID",
 				"AllowedCIDRs",
+				"CreatorEmail",
+				"CreatorID",
+				"CreatorName",
 				"ExpiresAt",
 				"Metadata",
 				"Name",
 				"NewKeyID",
 				"OldKeyID",
+				"Policies",
 				"RateLimitQuota",
 				"RateLimitWindow",
 				"Scopes",
+				"SecretHash",
+				"TokenKind",
 				"TokenPrefix",
 				"Visibility",
 			},
@@ -170,15 +193,20 @@ func TestCanonicalFieldNames_ManualMappingStructs(t *testing.T) {
 			want: []string{
 				"ActorID",
 				"AllowedCIDRs",
+				"CreatorEmail",
+				"CreatorID",
+				"CreatorName",
 				"ExpiresAt",
 				"KeyID",
 				"Metadata",
 				"Name",
+				"Policies",
 				"RateLimitQuota",
 				"RateLimitWindow",
 				"RequestID",
 				"Scopes",
 				"Status",
+				"TokenKind",
 				"Visibility",
 			},
 		},
@@ -187,9 +215,12 @@ func TestCanonicalFieldNames_ManualMappingStructs(t *testing.T) {
 			v:    UpdateIssuedAPIKeyParams{},
 			want: []string{
 				"AllowedCIDRs",
+				"ExpiresAt",
+				"ExpiresAtSet",
 				"KeyID",
 				"Metadata",
 				"Name",
+				"Policies",
 				"RateLimitQuota",
 				"RateLimitWindow",
 				"Scopes",
@@ -200,9 +231,12 @@ func TestCanonicalFieldNames_ManualMappingStructs(t *testing.T) {
 			v:    UpdateImportedKeyParams{},
 			want: []string{
 				"AllowedCIDRs",
+				"ExpiresAt",
+				"ExpiresAtSet",
 				"KeyID",
 				"Metadata",
 				"Name",
+				"Policies",
 				"RateLimitQuota",
 				"RateLimitWindow",
 				"Scopes",

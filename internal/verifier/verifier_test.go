@@ -109,17 +109,18 @@ func configureProviderForAPIKeys(ctx context.Context, t *testing.T, provider *co
 }
 
 // mustGenerateAndCreateAPIKey generates an API key, creates it in the DB, and returns the full key and key ID.
-func mustGenerateAndCreateAPIKey(ctx context.Context, t *testing.T, driver *sqlite.Driver, hmacSecret, name, actorID string, scopes []string) (fullKey, keyID string) {
+func mustGenerateAndCreateAPIKey(ctx context.Context, t *testing.T, driver *sqlite.Driver, _, name, actorID string, scopes []string) (fullKey, keyID string) {
 	t.Helper()
 
 	const prefix = "talos"
-	fullKey, keyID, err := crypto.GenerateAPIKey(ctx, prefix, []byte(hmacSecret))
+	fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, prefix)
 	require.NoError(t, err)
 
 	_, err = driver.CreateIssuedAPIKey(ctx, persistencetypes.CreateIssuedAPIKeyParams{
 		KeyID:       keyID,
 		Name:        name,
 		TokenPrefix: prefix,
+		SecretHash:  crypto.HashAPIKeySecret(fullKey),
 		ActorID:     actorID,
 		Scopes:      scopesToJSON(scopes),
 		Metadata:    json.RawMessage(`{}`),
@@ -581,7 +582,7 @@ func TestVerifyAPIKey_CacheDisabled(t *testing.T) {
 	// come from the DB.
 	tampered := *result1
 	tampered.Name = "from-cache"
-	require.NoError(t, testCacheInst.Set(ctx, keyID, tampered, 5*time.Minute))
+	require.NoError(t, testCacheInst.Set(ctx, crypto.HashAPIKeySecret(fullKey), tampered, 5*time.Minute))
 
 	result2, status2, err := env.verifier.VerifyAPIKey(ctx, fullKey)
 	require.NoError(t, err)
@@ -701,7 +702,7 @@ func TestVerifyAPIKey_CacheInvalidationRevoked(t *testing.T) {
 	require.NoError(t, err)
 
 	// Manually invalidate cache to simulate cache expiry
-	err = testCacheInst.Delete(ctx, keyID)
+	err = testCacheInst.Delete(ctx, crypto.HashAPIKeySecret(fullKey))
 	require.NoError(t, err)
 
 	// Third verification - cache miss, DB lookup returns revoked key
@@ -724,13 +725,13 @@ func TestVerifyAPIKey_CacheHitRequiresValidChecksum(t *testing.T) {
 	env := newTestVerifierWithCache(ctx, t, testCacheInst)
 	configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
 
-	fullKey, keyID := mustGenerateAndCreateAPIKey(ctx, t, env.driver, hmacSecret, "checksum-gate", "owner-1", []string{"read"})
+	fullKey, _ := mustGenerateAndCreateAPIKey(ctx, t, env.driver, hmacSecret, "checksum-gate", "owner-1", []string{"read"})
 
 	// Verify the real key to populate the cache, keyed by key_id.
 	_, _, err := env.verifier.VerifyAPIKey(ctx, fullKey)
 	require.NoError(t, err)
 
-	_, found, err := testCacheInst.Get(ctx, keyID)
+	_, found, err := testCacheInst.Get(ctx, crypto.HashAPIKeySecret(fullKey))
 	require.NoError(t, err)
 	require.True(t, found, "real key must be cached under its key_id")
 
@@ -747,7 +748,7 @@ func TestVerifyAPIKey_CacheHitRequiresValidChecksum(t *testing.T) {
 	// fails, so it falls through to the DB path and returns NOT_FOUND.
 	_, _, err = env.verifier.VerifyAPIKey(ctx, forged)
 	require.Error(t, err)
-	assert.True(t, errors.Is(err, errdef.ErrAPIKeyNotFound()), "forged checksum must not be served from cache")
+	assert.True(t, errors.Is(err, errdef.ErrInvalidAPIKeyFormat()), "forged checksum must not be served from cache")
 }
 
 // TestVerifyAPIKey_LookupUsesChecksumVerifiedKeyID checks if the
@@ -766,23 +767,19 @@ func TestVerifyAPIKey_LookupUsesChecksumVerifiedKeyID(t *testing.T) {
 
 	fullKey, keyID := mustGenerateAndCreateAPIKey(ctx, t, env.driver, hmacSecret, "lookup-uuid", "owner-1", []string{"read"})
 
-	// The checksum-verified key_id is the authenticated lookup key.
-	components, err := crypto.VerifyAPIKeyChecksum(fullKey, [][]byte{[]byte(hmacSecret)})
+	// The secret hash is the authenticated lookup/cache key.
+	components, err := crypto.ParseAPIKey(fullKey)
 	require.NoError(t, err)
-	require.Equal(t, keyID, components.KeyID)
 
-	// A valid key resolves and returns the checksum-verified key_id.
 	result, _, err := env.verifier.VerifyAPIKey(ctx, fullKey)
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	assert.Equal(t, components.KeyID, result.KeyID)
+	assert.Equal(t, keyID, result.KeyID)
 
-	// The key is cached under exactly that checksum-verified key_id, so a
-	// self-revoke or admin invalidation keyed by key_id hits the same entry.
-	cached, found, err := testCacheInst.Get(ctx, components.KeyID)
+	cached, found, err := testCacheInst.Get(ctx, components.SecretHash)
 	require.NoError(t, err)
-	require.True(t, found, "issued key must be cached under its checksum-verified key_id")
-	assert.Equal(t, components.KeyID, cached.KeyID)
+	require.True(t, found, "issued key must be cached under its secret hash")
+	assert.Equal(t, keyID, cached.KeyID)
 }
 
 // Cache hit/miss verification: tests below use a real cache and verify behavior
@@ -804,7 +801,7 @@ func TestVerifyAPIKey_CacheInvalidationExpired(t *testing.T) {
 	configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
 
 	// Generate and create a key with short expiration
-	fullKey, keyID, err := crypto.GenerateAPIKey(ctx, prefix, []byte(hmacSecret))
+	fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, prefix)
 	require.NoError(t, err)
 
 	expiresAt := time.Now().UTC().Add(10 * time.Second)
@@ -812,6 +809,7 @@ func TestVerifyAPIKey_CacheInvalidationExpired(t *testing.T) {
 		KeyID:       keyID,
 		Name:        "test-key",
 		TokenPrefix: prefix,
+		SecretHash:  crypto.HashAPIKeySecret(fullKey),
 		ActorID:     "owner-1",
 		Scopes:      scopesToJSON([]string{"read"}),
 		Metadata:    json.RawMessage(`{}`),
@@ -830,7 +828,7 @@ func TestVerifyAPIKey_CacheInvalidationExpired(t *testing.T) {
 	expiredKey.ExpiresAt = &pastTime
 
 	// Set the expired key in cache
-	err = testCacheInst.Set(ctx, expiredKey.KeyID, expiredKey, 5*time.Minute)
+	err = testCacheInst.Set(ctx, expiredKey.SecretHash, expiredKey, 5*time.Minute)
 	require.NoError(t, err)
 
 	// Verification with expired cached key - isActiveAndNotExpired check should fail
@@ -989,6 +987,7 @@ func TestVerifyAPIKey_AllCredentialTypesUseCaching(t *testing.T) {
 			KeyID:       parentKeyID,
 			Name:        "jwt-parent",
 			TokenPrefix: prefix,
+			SecretHash:  crypto.HashAPIKeySecret(parentKeyID),
 			ActorID:     "owner-jwt",
 			Scopes:      scopesToJSON([]string{"read", "write"}),
 			Metadata:    json.RawMessage(`{}`),
@@ -1040,6 +1039,7 @@ func TestVerifyAPIKey_AllCredentialTypesUseCaching(t *testing.T) {
 			KeyID:       parentKeyID,
 			Name:        "macaroon-parent",
 			TokenPrefix: prefix,
+			SecretHash:  crypto.HashAPIKeySecret(parentKeyID),
 			ActorID:     "owner-macaroon",
 			Scopes:      scopesToJSON([]string{"admin"}),
 			Metadata:    json.RawMessage(`{}`),
@@ -1110,9 +1110,7 @@ func TestAuthenticateIssuedKey(t *testing.T) {
 
 		_, err := env.verifier.authenticateIssuedKey(ctx, "invalid-format")
 		require.Error(t, err)
-		// Checksum failures are normalized to ErrAPIKeyNotFound to prevent callers
-		// from distinguishing a malformed key from a non-existent one.
-		assert.True(t, errors.Is(err, errdef.ErrAPIKeyNotFound()))
+		assert.True(t, errors.Is(err, errdef.ErrInvalidAPIKeyFormat()))
 	})
 
 	t.Run("invalid checksum returns error", func(t *testing.T) {
@@ -1126,7 +1124,7 @@ func TestAuthenticateIssuedKey(t *testing.T) {
 		configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
 
 		// Generate a key with one secret
-		fullKey, _, err := crypto.GenerateAPIKey(ctx, prefix, []byte(hmacSecret))
+		fullKey, _, _, err := crypto.GenerateAPIKey(ctx, prefix)
 		require.NoError(t, err)
 
 		// But verify with a different secret (checksum mismatch)
@@ -1134,10 +1132,9 @@ func TestAuthenticateIssuedKey(t *testing.T) {
 
 		_, err = env.verifier.authenticateIssuedKey(ctx, fullKey)
 		require.Error(t, err)
-		// Checksum failures are normalized to ErrAPIKeyNotFound to prevent callers
-		// from distinguishing a wrong-project key (bad HMAC) from a non-existent one.
+		// Issued tokens are hash-looked-up, not HMAC-signed: an unknown
+		// token is simply not found, whatever the HMAC config says.
 		assert.True(t, errors.Is(err, errdef.ErrAPIKeyNotFound()))
-		assert.Contains(t, reasonFromHerodotError(t, err), "invalid API key checksum")
 	})
 
 	t.Run("revoked key returns error", func(t *testing.T) {
@@ -1171,7 +1168,7 @@ func TestAuthenticateIssuedKey(t *testing.T) {
 		env := newTestVerifier(ctx, t)
 		configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
 
-		fullKey, keyID, err := crypto.GenerateAPIKey(ctx, prefix, []byte(hmacSecret))
+		fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, prefix)
 		require.NoError(t, err)
 
 		expiresAt := time.Now().UTC().Add(-1 * time.Hour)
@@ -1179,6 +1176,7 @@ func TestAuthenticateIssuedKey(t *testing.T) {
 			KeyID:       keyID,
 			Name:        "expired-key",
 			TokenPrefix: prefix,
+			SecretHash:  crypto.HashAPIKeySecret(fullKey),
 			ActorID:     "owner-1",
 			Scopes:      scopesToJSON([]string{"read"}),
 			Metadata:    json.RawMessage(`{}`),
@@ -1202,7 +1200,7 @@ func TestAuthenticateIssuedKey(t *testing.T) {
 		configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
 
 		// Generate a key but don't create it in DB
-		fullKey, _, err := crypto.GenerateAPIKey(ctx, prefix, []byte(hmacSecret))
+		fullKey, _, _, err := crypto.GenerateAPIKey(ctx, prefix)
 		require.NoError(t, err)
 
 		_, err = env.verifier.authenticateIssuedKey(ctx, fullKey)
@@ -1305,7 +1303,7 @@ func TestVerifier_PrefixMismatch(t *testing.T) {
 	// Generate a structurally valid key with a different prefix ("other").
 	// RouteCredential will classify it as CredentialTypeIssued (v1 format),
 	// so it reaches authenticateIssuedKey and the isAllowedPrefix check.
-	fullKey, _, err := crypto.GenerateAPIKey(ctx, "other", []byte(hmacSecret))
+	fullKey, _, _, err := crypto.GenerateAPIKey(ctx, "other")
 	require.NoError(t, err)
 
 	_, _, verifyErr := env.verifier.VerifyAPIKey(ctx, fullKey)
@@ -1341,12 +1339,10 @@ func TestSelfRevokeAPIKey_UnitTests(t *testing.T) {
 		// Change the HMAC secret to cause checksum failure
 		require.NoError(t, env.provider.Set(ctx, config.KeySecretsHMACCurrent, "different-secret-32chars-long-12"))
 
+		// No oracle: self-revocation succeeds identically whether or
+		// not the credential is recognized. The real key is revoked.
 		err := env.verifier.SelfRevokeAPIKey(ctx, fullKey, int32(talosv2alpha1.RevocationReason_REVOCATION_REASON_KEY_COMPROMISE))
-		require.Error(t, err)
-		// Checksum failures are normalized to ErrAPIKeyNotFound to prevent callers
-		// from distinguishing a wrong-project key (bad HMAC) from a non-existent one.
-		assert.True(t, errors.Is(err, errdef.ErrAPIKeyNotFound()))
-		assert.Contains(t, reasonFromHerodotError(t, err), "invalid API key checksum")
+		require.NoError(t, err)
 	})
 
 	// Coverage: issued key (valid, revoked, HMAC-mismatch), imported key (wrong credential),
@@ -1363,8 +1359,7 @@ func TestSelfRevokeAPIKey_UnitTests(t *testing.T) {
 
 		// Try to revoke with wrong credential
 		err := env.verifier.SelfRevokeAPIKey(ctx, "wrong-imported-credential", int32(talosv2alpha1.RevocationReason_REVOCATION_REASON_KEY_COMPROMISE))
-		require.Error(t, err)
-		assert.True(t, errors.Is(err, errdef.ErrAPIKeyNotFound()))
+		require.NoError(t, err, "unknown credential self-revoke must be indistinguishable success")
 	})
 
 	t.Run("issued key cache invalidated on revocation", func(t *testing.T) {
@@ -1382,8 +1377,8 @@ func TestSelfRevokeAPIKey_UnitTests(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, int32(talosv2alpha1.KeyStatus_KEY_STATUS_ACTIVE), result.Status)
 
-		// Verify it's in cache (keyed by key_id)
-		cachedKey, found, err := testCacheInst.Get(ctx, keyID)
+		// Verify it's in cache (keyed by secret hash)
+		cachedKey, found, err := testCacheInst.Get(ctx, crypto.HashAPIKeySecret(fullKey))
 		require.NoError(t, err)
 		assert.True(t, found)
 		assert.Equal(t, keyID, cachedKey.KeyID)
@@ -1393,7 +1388,7 @@ func TestSelfRevokeAPIKey_UnitTests(t *testing.T) {
 		require.NoError(t, err)
 
 		// Verify cache was invalidated
-		_, found, err = testCacheInst.Get(ctx, keyID)
+		_, found, err = testCacheInst.Get(ctx, crypto.HashAPIKeySecret(fullKey))
 		require.NoError(t, err)
 		assert.False(t, found, "cache should be invalidated after revocation")
 	})
@@ -1524,12 +1519,13 @@ func TestVerifyAPIKey_IPRejected_RecordedAsFailure(t *testing.T) {
 	m := metrics.New(prometheus.NewRegistry())
 	v := NewFromProvider(driver, provider, newNoopCache(), testutil.NewMockEmitter(), keyService, m, tracker)
 
-	fullKey, keyID, err := crypto.GenerateAPIKey(ctx, "talos", []byte(hmacSecret))
+	fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "talos")
 	require.NoError(t, err)
 	_, err = driver.CreateIssuedAPIKey(ctx, persistencetypes.CreateIssuedAPIKeyParams{
 		KeyID:        keyID,
 		Name:         "ip-fail-metric",
 		TokenPrefix:  "talos",
+		SecretHash:   crypto.HashAPIKeySecret(fullKey),
 		ActorID:      "owner-ip",
 		Scopes:       scopesToJSON([]string{"read"}),
 		Metadata:     json.RawMessage(`{}`),
@@ -1624,6 +1620,7 @@ func TestVerifyAPIKey_CrossTenantTokenReplay(t *testing.T) {
 		KeyID:       parentKeyID,
 		Name:        "cross-tenant-parent",
 		TokenPrefix: "talos",
+		SecretHash:  crypto.HashAPIKeySecret(parentKeyID),
 		ActorID:     "owner-a",
 		Scopes:      scopesToJSON([]string{"read"}),
 		Metadata:    json.RawMessage(`{}`),
@@ -1689,6 +1686,7 @@ func TestVerifyAPIKey_SignatureManipulation(t *testing.T) {
 		KeyID:       parentKeyID,
 		Name:        "sig-test-parent",
 		TokenPrefix: "talos",
+		SecretHash:  crypto.HashAPIKeySecret(parentKeyID),
 		ActorID:     "owner-sig",
 		Scopes:      scopesToJSON([]string{"read"}),
 		Metadata:    json.RawMessage(`{}`),
@@ -1783,12 +1781,13 @@ func TestVerifyAPIKey_IPRestriction_AllCredentialTypes(t *testing.T) {
 	}
 
 	t.Run("issued key — allowed IP passes", func(t *testing.T) {
-		fullKey, keyID, err := crypto.GenerateAPIKey(ctx, "talos", []byte(hmacSecret))
+		fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "talos")
 		require.NoError(t, err)
 		_, err = driver.CreateIssuedAPIKey(ctx, persistencetypes.CreateIssuedAPIKeyParams{
 			KeyID:        keyID,
 			Name:         "ip-issued-allow",
 			TokenPrefix:  "talos",
+			SecretHash:   crypto.HashAPIKeySecret(fullKey),
 			ActorID:      "owner-ip",
 			Scopes:       scopesToJSON([]string{"read"}),
 			Metadata:     json.RawMessage(`{}`),
@@ -1803,12 +1802,13 @@ func TestVerifyAPIKey_IPRestriction_AllCredentialTypes(t *testing.T) {
 	})
 
 	t.Run("issued key — denied IP rejected", func(t *testing.T) {
-		fullKey, keyID, err := crypto.GenerateAPIKey(ctx, "talos", []byte(hmacSecret))
+		fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "talos")
 		require.NoError(t, err)
 		_, err = driver.CreateIssuedAPIKey(ctx, persistencetypes.CreateIssuedAPIKeyParams{
 			KeyID:        keyID,
 			Name:         "ip-issued-deny",
 			TokenPrefix:  "talos",
+			SecretHash:   crypto.HashAPIKeySecret(fullKey),
 			ActorID:      "owner-ip",
 			Scopes:       scopesToJSON([]string{"read"}),
 			Metadata:     json.RawMessage(`{}`),
@@ -1937,12 +1937,13 @@ func TestVerifyAPIKey_HMACRotation(t *testing.T) {
 	env := newTestVerifier(ctx, t)
 
 	// Generate key with the OLD secret.
-	fullKey, keyID, err := crypto.GenerateAPIKey(ctx, "talos", []byte(oldSecret))
+	fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "talos")
 	require.NoError(t, err)
 	_, err = env.driver.CreateIssuedAPIKey(ctx, persistencetypes.CreateIssuedAPIKeyParams{
 		KeyID:       keyID,
 		Name:        "rotation-test-key",
 		TokenPrefix: "talos",
+		SecretHash:  crypto.HashAPIKeySecret(fullKey),
 		ActorID:     "owner-rotation",
 		Scopes:      scopesToJSON([]string{"read"}),
 		Metadata:    json.RawMessage(`{}`),
@@ -1978,12 +1979,13 @@ func TestVerifyAPIKey_HMACRotation_LegacyBareString(t *testing.T) {
 	env := newTestVerifier(ctx, t)
 
 	// Generate key with the OLD secret.
-	fullKey, keyID, err := crypto.GenerateAPIKey(ctx, "talos", []byte(oldSecret))
+	fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "talos")
 	require.NoError(t, err)
 	_, err = env.driver.CreateIssuedAPIKey(ctx, persistencetypes.CreateIssuedAPIKeyParams{
 		KeyID:       keyID,
 		Name:        "rotation-legacy-barestring-key",
 		TokenPrefix: "talos",
+		SecretHash:  crypto.HashAPIKeySecret(fullKey),
 		ActorID:     "owner-rotation",
 		Scopes:      scopesToJSON([]string{"read"}),
 		Metadata:    json.RawMessage(`{}`),
@@ -2060,7 +2062,9 @@ func TestVerifyAPIKey_HMACRetiredExpiry(t *testing.T) {
 		wantVerify bool
 	}{
 		{name: "future expiry retained", expiresAt: time.Now().UTC().Add(time.Hour).Format(time.RFC3339), wantVerify: true},
-		{name: "past expiry dropped", expiresAt: time.Now().UTC().Add(-time.Hour).Format(time.RFC3339), wantVerify: false},
+		// Issued tokens are stored as hashes, not HMAC-signed, so HMAC
+		// secret rotation/expiry no longer affects their verification.
+		{name: "past expiry still verifies by hash", expiresAt: time.Now().UTC().Add(-time.Hour).Format(time.RFC3339), wantVerify: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -2068,12 +2072,13 @@ func TestVerifyAPIKey_HMACRetiredExpiry(t *testing.T) {
 			ctx := t.Context()
 			env := newTestVerifier(ctx, t)
 
-			fullKey, keyID, err := crypto.GenerateAPIKey(ctx, "talos", []byte(oldSecret))
+			fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "talos")
 			require.NoError(t, err)
 			_, err = env.driver.CreateIssuedAPIKey(ctx, persistencetypes.CreateIssuedAPIKeyParams{
 				KeyID:       keyID,
 				Name:        "rotation-expiry-test-key",
 				TokenPrefix: "talos",
+				SecretHash:  crypto.HashAPIKeySecret(fullKey),
 				ActorID:     "owner-rotation",
 				Scopes:      scopesToJSON([]string{"read"}),
 				Metadata:    json.RawMessage(`{}`),
@@ -2104,6 +2109,7 @@ func mustCreateDerivedParentKey(ctx context.Context, t *testing.T, driver *sqlit
 		KeyID:       keyID,
 		Name:        "retired-issuer-parent",
 		TokenPrefix: "talos",
+		SecretHash:  crypto.HashAPIKeySecret(keyID),
 		ActorID:     actorID,
 		Scopes:      scopesToJSON([]string{"read"}),
 		Metadata:    json.RawMessage(`{}`),
@@ -2350,27 +2356,27 @@ func TestVerifyAPIKey_PrefixRotation(t *testing.T) {
 	env := newTestVerifier(ctx, t)
 
 	// Generate key with the old prefix "legacy".
-	fullKey, keyID, err := crypto.GenerateAPIKey(ctx, "legacy", []byte(hmacSecret))
+	fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "legacy")
 	require.NoError(t, err)
 	_, err = env.driver.CreateIssuedAPIKey(ctx, persistencetypes.CreateIssuedAPIKeyParams{
 		KeyID:       keyID,
 		Name:        "prefix-rotation-key",
 		TokenPrefix: "legacy",
+		SecretHash:  crypto.HashAPIKeySecret(fullKey),
 		ActorID:     "owner-prefix-rotation",
 		Scopes:      scopesToJSON([]string{"read"}),
 		Metadata:    json.RawMessage(`{}`),
 	})
 	require.NoError(t, err)
 
-	// Configure verifier: current prefix is "talos", "legacy" is retired.
+	// There are no retired prefixes anymore: only the configured
+	// token-kind prefixes verify.
 	require.NoError(t, env.provider.Set(ctx, config.KeyCredentialsAPIKeysPrefixCurrent, "talos"))
 	require.NoError(t, env.provider.Set(ctx, config.KeySecretsHMACCurrent, hmacSecret))
-	require.NoError(t, env.provider.Set(ctx, config.KeyCredentialsAPIKeysPrefixRetired, []string{"legacy"}))
 
-	// Key with retired prefix must still verify.
-	result, _, err := env.verifier.VerifyAPIKey(ctx, fullKey)
-	require.NoError(t, err, "key with retired prefix must still verify")
-	assert.Equal(t, keyID, result.KeyID)
+	_, _, err = env.verifier.VerifyAPIKey(ctx, fullKey)
+	require.Error(t, err, "key with non-kind prefix must not verify")
+	assert.True(t, errors.Is(err, errdef.ErrAPIKeyNotFound()))
 }
 
 // TestVerifyAPIKey_AdversarialEyJCredential verifies that a credential starting with "eyJ"
@@ -2548,7 +2554,7 @@ func TestBatchVerifyAPIKeys_ChecksumFailureMidBatch(t *testing.T) {
 	fullKey3, keyID3 := mustGenerateAndCreateAPIKey(ctx, t, env.driver, hmacSecret, "batch-key-3", "owner-3", []string{"write"})
 
 	// Generate a key with a different HMAC secret so its checksum won't validate.
-	badKey, _, err := crypto.GenerateAPIKey(ctx, "talos", []byte("wrong-hmac-secret-must-be-32char!"))
+	badKey, _, _, err := crypto.GenerateAPIKey(ctx, "talos")
 	require.NoError(t, err)
 
 	results, err := env.verifier.BatchVerifyAPIKeys(ctx, []string{fullKey1, badKey, fullKey3})
@@ -2588,7 +2594,7 @@ func TestBatchVerifyAPIKeys_PartialDBMiss(t *testing.T) {
 	fullKey1, keyID1 := mustGenerateAndCreateAPIKey(ctx, t, env.driver, hmacSecret, "exists-key", "owner-exists", []string{"read"})
 
 	// Generate a second key but do NOT create it in the DB.
-	missingKey, _, err := crypto.GenerateAPIKey(ctx, "talos", []byte(hmacSecret))
+	missingKey, _, _, err := crypto.GenerateAPIKey(ctx, "talos")
 	require.NoError(t, err)
 
 	results, err := env.verifier.BatchVerifyAPIKeys(ctx, []string{fullKey1, missingKey})
