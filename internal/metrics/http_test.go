@@ -1,14 +1,18 @@
 package metrics
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/trace"
 )
 
 func TestHTTPMiddleware(t *testing.T) {
@@ -64,6 +68,45 @@ func TestHTTPMiddleware(t *testing.T) {
 		require.Equal(t, 1, testutil.CollectAndCount(m.HTTP.requestSize))
 		require.Equal(t, 1, testutil.CollectAndCount(m.HTTP.responseSize))
 	})
+}
+
+// A request under a sampled trace must attach a trace exemplar to the request
+// counter and duration histogram, visible in the OpenMetrics exposition.
+func TestHTTPMiddlewareAttachesTraceExemplar(t *testing.T) {
+	t.Parallel()
+
+	reg := prometheus.NewRegistry()
+	m := New(reg)
+	handler := m.HTTP.Middleware(WithRoute("/version",
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })))
+
+	traceID := trace.TraceID{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10}
+	spanID := trace.SpanID{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08}
+	ctx := trace.ContextWithSpanContext(t.Context(), trace.NewSpanContext(trace.SpanContextConfig{
+		TraceID:    traceID,
+		SpanID:     spanID,
+		TraceFlags: trace.FlagsSampled,
+		Remote:     true,
+	}))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, http.MethodGet, "/version", nil))
+
+	scrape := httptest.NewServer(promhttp.HandlerFor(reg, promhttp.HandlerOpts{EnableOpenMetrics: true}))
+	t.Cleanup(scrape.Close)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, scrape.URL, nil)
+	require.NoError(t, err)
+	req.Header.Set("Accept", "application/openmetrics-text;version=1.0.0")
+	resp, err := scrape.Client().Do(req)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = resp.Body.Close() })
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Contains(t, resp.Header.Get("Content-Type"), "application/openmetrics-text")
+
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	text := string(body)
+	assert.Contains(t, text, "# EOF")
+	assert.Contains(t, text, `http_requests_total{code="200",endpoint="/version",method="get"} 1.0 # {trace_id="`+traceID.String()+`",span_id="`+spanID.String()+`"}`)
+	assert.Contains(t, text, `trace_id="`+traceID.String()+`"`, "duration histogram bucket carries the exemplar")
 }
 
 func TestSetRouteOutsideMiddlewareIsNoop(t *testing.T) {

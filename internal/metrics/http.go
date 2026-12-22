@@ -6,6 +6,8 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+
+	"github.com/ory/x/prometheusx"
 )
 
 // unmatchedRoute labels requests that no route claimed, so that arbitrary client
@@ -60,14 +62,19 @@ func (h *HTTPMetrics) register(reg prometheus.Registerer) {
 }
 
 // Middleware records metrics for every request served by next. It must wrap the
-// whole handler so that unmatched requests are counted too.
+// whole handler so that unmatched requests are counted too. The request counter
+// and duration histogram carry a trace exemplar when the request runs under a
+// sampled trace, so latency outliers and error spikes can link to their trace in
+// OpenMetrics scrapes. This middleware sits inside the otelhttp handler, so the
+// span is already in the request context when the observation is recorded.
 func (h *HTTPMetrics) Middleware(next http.Handler) http.Handler {
 	endpoint := promhttp.WithLabelFromCtx("endpoint", routeFromContext)
+	exemplar := promhttp.WithExemplarFromContext(prometheusx.ExemplarFromContext)
 
 	handler := promhttp.InstrumentHandlerResponseSize(h.responseSize,
 		promhttp.InstrumentHandlerRequestSize(h.requestSize, next))
-	handler = promhttp.InstrumentHandlerCounter(h.requests, handler, endpoint)
-	handler = promhttp.InstrumentHandlerDuration(h.duration, handler, endpoint)
+	handler = promhttp.InstrumentHandlerCounter(h.requests, handler, endpoint, exemplar)
+	handler = promhttp.InstrumentHandlerDuration(h.duration, handler, endpoint, exemplar)
 	handler = promhttp.InstrumentHandlerInFlight(h.inFlight, handler)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -251,10 +251,13 @@ func createHTTPServerWithMiddleware(ctx context.Context, addr string, deps *boot
 }
 
 // createMetricsHTTPServer creates the metrics HTTP server, which serves Prometheus
-// metrics from gatherer alongside the health endpoints.
+// metrics from gatherer alongside the health endpoints. OpenMetrics is enabled so
+// scrapers that negotiate it (Accept: application/openmetrics-text) receive that
+// exposition format, the only one that carries trace exemplars; all other scrapers
+// keep receiving the classic text format.
 func createMetricsHTTPServer(addr string, healthChecker *health.Checker, gatherer prometheus.Gatherer) *http.Server {
 	mux := http.NewServeMux()
-	mux.Handle("/metrics", promhttp.HandlerFor(gatherer, promhttp.HandlerOpts{}))
+	mux.Handle("/metrics", promhttp.HandlerFor(gatherer, promhttp.HandlerOpts{EnableOpenMetrics: true}))
 
 	healthxHandler := healthChecker.Handler()
 	mux.Handle("/health/alive", healthxHandler.Alive())
