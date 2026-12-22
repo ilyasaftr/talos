@@ -803,18 +803,18 @@ FROM issued_api_keys
 WHERE nid = $1
   AND (actor_id = 'org:' || $2::text
        OR policies @> jsonb_build_array(jsonb_build_object('organization_ids', jsonb_build_array($2::text))))
-  AND ($3 IS NULL OR status = $3)
-  AND ($4 IS NULL OR key_id < $4)
+  AND ($3::int IS NULL OR status = $3)
+  AND ($4::text IS NULL OR key_id < $4)
 ORDER BY key_id DESC
 LIMIT $5
 `
 
 type ListIssuedAPIKeysByOrganizationParams struct {
-	NID            uuid.UUID   `db:"nid" json:"nid"`
-	OrganizationID string      `db:"organization_id" json:"organization_id"`
-	StatusFilter   interface{} `db:"status_filter" json:"status_filter"`
-	CursorKeyID    interface{} `db:"cursor_key_id" json:"cursor_key_id"`
-	PageLimit      int32       `db:"page_limit" json:"page_limit"`
+	NID            uuid.UUID      `db:"nid" json:"nid"`
+	OrganizationID string         `db:"organization_id" json:"organization_id"`
+	StatusFilter   sql.NullInt32  `db:"status_filter" json:"status_filter"`
+	CursorKeyID    sql.NullString `db:"cursor_key_id" json:"cursor_key_id"`
+	PageLimit      int32          `db:"page_limit" json:"page_limit"`
 }
 
 // Organization inventory: account tokens owned by the organization
