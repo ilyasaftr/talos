@@ -121,70 +121,15 @@ func sameStringSet(a, b []string) bool {
 	return true
 }
 
-// policiesFromMetadata reads the policy blocks core stores in key
-// metadata ({"policies":[{"permissions":[...],"resources":[...]}]}).
-// The proto policies field is authoritative when present; metadata is
-// the input shape existing core minting already sends, and the result
-// is persisted to the policies column either way.
-func policiesFromMetadata(metadata json.RawMessage) ([]*talosv2alpha1.TokenPolicy, error) {
-	if len(metadata) == 0 {
-		return nil, nil
-	}
-	var raw struct {
-		Policies []struct {
-			Permissions     []string `json:"permissions"`
-			Scopes          []string `json:"scopes"`
-			OrganizationIDs []string `json:"organization_ids"`
-			Resources       []string `json:"resources"`
-			ResourceIDs     []string `json:"resource_ids"`
-			ResourceKind    string   `json:"resource_kind"`
-			ServiceIDs      []string `json:"service_ids"`
-		} `json:"policies"`
-	}
-	if err := json.Unmarshal(metadata, &raw); err != nil || len(raw.Policies) == 0 {
-		return nil, nil //nolint:nilerr // metadata is free-form; absence of policies is not an error
-	}
-	out := make([]*talosv2alpha1.TokenPolicy, 0, len(raw.Policies))
-	for _, p := range raw.Policies {
-		perms := p.Permissions
-		if len(perms) == 0 {
-			perms = p.Scopes
-		}
-		orgs := p.OrganizationIDs
-		if len(orgs) == 0 {
-			orgs = p.Resources
-		}
-		if len(orgs) == 0 {
-			orgs = p.ResourceIDs
-		}
-		for i, org := range orgs {
-			orgs[i] = strings.TrimPrefix(org, "org:")
-		}
-		out = append(out, &talosv2alpha1.TokenPolicy{
-			Permissions:     perms,
-			OrganizationIds: orgs,
-			ResourceKind:    p.ResourceKind,
-			ServiceIds:      p.ServiceIDs,
-		})
-	}
-	return normalizePolicies(out)
-}
-
-// resolvePolicies merges the proto policies field, metadata policies,
-// and flat scopes into the authoritative policy set plus the flat
-// scope union. When policies exist, scopes must be exactly their
-// union: a mismatched union would reintroduce permission-for-org
-// flattening ambiguity.
-func resolvePolicies(reqPolicies []*talosv2alpha1.TokenPolicy, metadata json.RawMessage, scopes []string) ([]*talosv2alpha1.TokenPolicy, []string, error) {
+// resolvePolicies merges the proto policies field and flat scopes
+// into the authoritative policy set plus the flat scope union.
+// Metadata carries no grant. When policies exist, scopes must be
+// exactly their union: a mismatched union would reintroduce
+// permission-for-org flattening ambiguity.
+func resolvePolicies(reqPolicies []*talosv2alpha1.TokenPolicy, scopes []string) ([]*talosv2alpha1.TokenPolicy, []string, error) {
 	policies, err := normalizePolicies(reqPolicies)
 	if err != nil {
 		return nil, nil, err
-	}
-	if len(policies) == 0 {
-		policies, err = policiesFromMetadata(metadata)
-		if err != nil {
-			return nil, nil, err
-		}
 	}
 	if err := validateCanonicalScopes(scopes); err != nil {
 		return nil, nil, err
@@ -314,17 +259,10 @@ func policiesFromJSON(raw json.RawMessage) []*talosv2alpha1.TokenPolicy {
 	return out
 }
 
-// keyPolicies returns the authoritative policies for a stored key,
-// falling back to metadata policies for rows minted before the
-// policies column existed in this deployment's lifetime. There is no
-// such row after migration 000002 deletes v1 keys, but imported keys
-// survive it.
+// keyPolicies returns the authoritative policies for a stored key:
+// the first-class policies column only. Metadata carries no grant.
 func keyPolicies(key db.IssuedApiKey) []*talosv2alpha1.TokenPolicy {
-	if policies := policiesFromJSON(key.Policies); len(policies) > 0 {
-		return policies
-	}
-	policies, _ := policiesFromMetadata(key.Metadata)
-	return policies
+	return policiesFromJSON(key.Policies)
 }
 
 // filterPoliciesForScopes narrows policies to a derived token's
@@ -377,21 +315,10 @@ func expiringSoon(status int32, expiresAt *time.Time, now time.Time) bool {
 }
 
 // resolveTokenKind picks the token kind from the explicit field,
-// then metadata.kind, then the actor_id convention (user:/org:).
-func resolveTokenKind(reqKind talosv2alpha1.TokenKind, metadata json.RawMessage, actorID string) talosv2alpha1.TokenKind {
+// then the actor_id convention (user:/org:).
+func resolveTokenKind(reqKind talosv2alpha1.TokenKind, actorID string) talosv2alpha1.TokenKind {
 	if reqKind != talosv2alpha1.TokenKind_TOKEN_KIND_UNSPECIFIED {
 		return reqKind
-	}
-	var raw struct {
-		Kind string `json:"kind"`
-	}
-	if len(metadata) > 0 && json.Unmarshal(metadata, &raw) == nil {
-		switch raw.Kind {
-		case "user":
-			return talosv2alpha1.TokenKind_TOKEN_KIND_USER
-		case "account", "org", "organization":
-			return talosv2alpha1.TokenKind_TOKEN_KIND_ACCOUNT
-		}
 	}
 	switch {
 	case strings.HasPrefix(actorID, "user:"):
@@ -403,27 +330,8 @@ func resolveTokenKind(reqKind talosv2alpha1.TokenKind, metadata json.RawMessage,
 	}
 }
 
-func resolveCreator(id, name, email string, metadata json.RawMessage) creatorInfo {
-	c := creatorInfo{ID: strings.TrimSpace(id), Name: strings.TrimSpace(name), Email: strings.TrimSpace(email)}
-	if (c.ID == "" || c.Name == "" || c.Email == "") && len(metadata) > 0 {
-		var raw struct {
-			CreatorID    string `json:"creator_id"`
-			CreatorName  string `json:"creator_name"`
-			CreatorEmail string `json:"creator_email"`
-		}
-		if json.Unmarshal(metadata, &raw) == nil {
-			if c.ID == "" {
-				c.ID = raw.CreatorID
-			}
-			if c.Name == "" {
-				c.Name = raw.CreatorName
-			}
-			if c.Email == "" {
-				c.Email = raw.CreatorEmail
-			}
-		}
-	}
-	return c
+func resolveCreator(id, name, email string) creatorInfo {
+	return creatorInfo{ID: strings.TrimSpace(id), Name: strings.TrimSpace(name), Email: strings.TrimSpace(email)}
 }
 
 // tokenKindFromDB converts the stored kind, treating out-of-range

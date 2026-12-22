@@ -187,7 +187,7 @@ service ApiKeys {
   rpc AdminUpdateIssuedApiKey(UpdateIssuedApiKeyRequest) returns (IssuedApiKey) {
     option (google.api.http) = {
       patch: "/v2alpha1/admin/issuedApiKeys/{issued_api_key.key_id}"
-      body: "issued_api_key"
+      body: "*"
     };
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       operation_id: "adminUpdateIssuedApiKey"
@@ -1249,6 +1249,11 @@ message GetJWKSResponse {
 
 message VerifyApiKeyRequest {
   string credential = 1 [(buf.validate.field).string = {min_len: 1, max_len: 4096}]; // API key or derived token (klawu_uat_/klawu_oat_/klawu_pat_ issued token, imported key, JWT, or macaroon)
+  // Original caller IP for the token IP allowlist, supplied by the
+  // trusted internal verifier (core introspection). Honored only on
+  // the admin verify routes; IP-restricted tokens fail closed when
+  // it is absent.
+  string client_ip = 2 [(buf.validate.field).string = {max_len: 45}];
 }
 
 // VerificationErrorCode provides type-safe error codes for verification failures

@@ -101,8 +101,10 @@ func (s *APIKeyE2ETestSuite) TestObservability_IssuedKeyLifecycle() {
 	s.Run("update emits event", func() {
 		s.testServer.Emitter.Reset()
 
-		body := client.NewAdminUpdateIssuedApiKeyRequest()
-		body.SetName("obs-issued-updated")
+		key := client.NewAdminUpdateIssuedApiKeyBodyIssuedApiKey()
+		key.SetName("obs-issued-updated")
+		body := client.NewAdminUpdateIssuedApiKeyBody()
+		body.SetIssuedApiKey(*key)
 		s.sdkUpdateIssuedAPIKey(ctx, keyID, *body)
 
 		event := s.assertEvent(events.EventIssuedAPIKeyUpdated)
@@ -492,12 +494,14 @@ func (s *APIKeyE2ETestSuite) TestObservability_UpdateUnhappyPaths() {
 	ctx := s.T().Context()
 
 	s.Run("update non-existent issued key returns error", func() {
-		body := client.NewAdminUpdateIssuedApiKeyRequest()
-		body.SetName("ghost")
+		key := client.NewAdminUpdateIssuedApiKeyBodyIssuedApiKey()
+		key.SetName("ghost")
+		body := client.NewAdminUpdateIssuedApiKeyBody()
+		body.SetIssuedApiKey(*key)
 		apiClient := s.setupSDKClient()
 		_, httpResp, err := apiClient.ApiKeysAPI.
 			AdminUpdateIssuedApiKey(ctx, "non-existent-key-id").
-			AdminUpdateIssuedApiKeyRequest(*body).
+			AdminUpdateIssuedApiKeyBody(*body).
 			Execute()
 		if httpResp != nil && httpResp.Body != nil {
 			s.T().Cleanup(func() { _ = httpResp.Body.Close() })

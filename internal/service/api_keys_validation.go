@@ -104,10 +104,10 @@ func dbAPIKeyCommonFields(key db.IssuedApiKey) (dbAPIKeyFields, error) {
 	}
 	f.tokenKind = tokenKindFromDB(key.TokenKind)
 	if f.tokenKind == talosv2alpha1.TokenKind_TOKEN_KIND_UNSPECIFIED {
-		f.tokenKind = resolveTokenKind(f.tokenKind, key.Metadata, f.actorID)
+		f.tokenKind = resolveTokenKind(f.tokenKind, f.actorID)
 	}
 	f.policies = keyPolicies(key)
-	creator := resolveCreator(sqlutil.Deref(key.CreatorID), sqlutil.Deref(key.CreatorName), sqlutil.Deref(key.CreatorEmail), key.Metadata)
+	creator := resolveCreator(sqlutil.Deref(key.CreatorID), sqlutil.Deref(key.CreatorName), sqlutil.Deref(key.CreatorEmail))
 	f.creatorID, f.creatorName, f.creatorEmail = creator.ID, creator.Name, creator.Email
 	f.expiringSoon = expiringSoon(key.Status, key.ExpiresAt, time.Now().UTC())
 	f.displayPrefix = key.TokenPrefix

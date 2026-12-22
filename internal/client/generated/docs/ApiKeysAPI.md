@@ -1158,7 +1158,7 @@ No authorization required
 
 ## AdminUpdateIssuedApiKey
 
-> IssuedApiKey AdminUpdateIssuedApiKey(ctx, issuedApiKeyKeyId).AdminUpdateIssuedApiKeyRequest(adminUpdateIssuedApiKeyRequest).UpdateMask(updateMask).NeverExpireAcknowledged(neverExpireAcknowledged).CeilingAllowNeverExpire(ceilingAllowNeverExpire).Execute()
+> IssuedApiKey AdminUpdateIssuedApiKey(ctx, issuedApiKeyKeyId).AdminUpdateIssuedApiKeyBody(adminUpdateIssuedApiKeyBody).Execute()
 
 Update Issued API Key
 
@@ -1178,14 +1178,11 @@ import (
 
 func main() {
 	issuedApiKeyKeyId := "issuedApiKeyKeyId_example" // string | 
-	adminUpdateIssuedApiKeyRequest := *openapiclient.NewAdminUpdateIssuedApiKeyRequest() // AdminUpdateIssuedApiKeyRequest | 
-	updateMask := "updateMask_example" // string | The list of fields to update. See AIP-134. (optional)
-	neverExpireAcknowledged := true // bool | Required when update_mask clears expire_time (never-expire). (optional)
-	ceilingAllowNeverExpire := true // bool |  (optional)
+	adminUpdateIssuedApiKeyBody := *openapiclient.NewAdminUpdateIssuedApiKeyBody() // AdminUpdateIssuedApiKeyBody | 
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
-	resp, r, err := apiClient.ApiKeysAPI.AdminUpdateIssuedApiKey(context.Background(), issuedApiKeyKeyId).AdminUpdateIssuedApiKeyRequest(adminUpdateIssuedApiKeyRequest).UpdateMask(updateMask).NeverExpireAcknowledged(neverExpireAcknowledged).CeilingAllowNeverExpire(ceilingAllowNeverExpire).Execute()
+	resp, r, err := apiClient.ApiKeysAPI.AdminUpdateIssuedApiKey(context.Background(), issuedApiKeyKeyId).AdminUpdateIssuedApiKeyBody(adminUpdateIssuedApiKeyBody).Execute()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error when calling `ApiKeysAPI.AdminUpdateIssuedApiKey``: %v\n", err)
 		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
@@ -1211,10 +1208,7 @@ Other parameters are passed through a pointer to a apiAdminUpdateIssuedApiKeyReq
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
 
- **adminUpdateIssuedApiKeyRequest** | [**AdminUpdateIssuedApiKeyRequest**](AdminUpdateIssuedApiKeyRequest.md) |  | 
- **updateMask** | **string** | The list of fields to update. See AIP-134. | 
- **neverExpireAcknowledged** | **bool** | Required when update_mask clears expire_time (never-expire). | 
- **ceilingAllowNeverExpire** | **bool** |  | 
+ **adminUpdateIssuedApiKeyBody** | [**AdminUpdateIssuedApiKeyBody**](AdminUpdateIssuedApiKeyBody.md) |  | 
 
 ### Return type
 

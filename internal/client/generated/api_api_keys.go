@@ -22,24 +22,24 @@ import (
 type ApiKeysAPI interface {
 
 	/*
-			AdminBatchCreateImportedApiKeys Batch Import API Keys
+		AdminBatchCreateImportedApiKeys Batch Import API Keys
 
-			Imports up to 1000 external API keys in one request. Returns per-item
-		results. If at least one item succeeds, response is 200 OK. If all items
-		fail, the endpoint returns a non-200 error.
+		Imports up to 1000 external API keys in one request. Returns per-item
+	results. If at least one item succeeds, response is 200 OK. If all items
+	fail, the endpoint returns a non-200 error.
 
-		```http
-		POST /v2alpha1/admin/importedApiKeys:batchCreate
-		{
-		  "requests": [
-		    {"raw_key": "sk_live_abc", "name": "Stripe key", "actor_id": "user_1"},
-		    {"raw_key": "ghp_xyz", "name": "GitHub PAT", "actor_id": "user_2"}
-		  ]
-		}
-		```
+	```http
+	POST /v2alpha1/admin/importedApiKeys:batchCreate
+	{
+	  "requests": [
+	    {"raw_key": "sk_live_abc", "name": "Stripe key", "actor_id": "user_1"},
+	    {"raw_key": "ghp_xyz", "name": "GitHub PAT", "actor_id": "user_2"}
+	  ]
+	}
+	```
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@return ApiKeysAPIAdminBatchCreateImportedApiKeysRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@return ApiKeysAPIAdminBatchCreateImportedApiKeysRequest
 	*/
 	AdminBatchCreateImportedApiKeys(ctx context.Context) ApiKeysAPIAdminBatchCreateImportedApiKeysRequest
 
@@ -48,31 +48,31 @@ type ApiKeysAPI interface {
 	AdminBatchCreateImportedApiKeysExecute(r ApiKeysAPIAdminBatchCreateImportedApiKeysRequest) (*BatchCreateImportedApiKeysResponse, *http.Response, error)
 
 	/*
-			AdminBatchVerifyApiKeys Batch Verify API Keys
+		AdminBatchVerifyApiKeys Batch Verify API Keys
 
-			Verifies multiple credentials in a single request. Efficiently verifies up
-		to 100 credentials in parallel. Each credential is verified independently;
-		partial failures are returned. Admin access only.
+		Verifies multiple credentials in a single request. Efficiently verifies up
+	to 100 credentials in parallel. Each credential is verified independently;
+	partial failures are returned. Admin access only.
 
-		Cache Control (HTTP Headers):
-		  - Cache-Control: no-cache  - Bypasses cache read, forces fresh DB lookup
-		  - Cache-Control: no-store  - Bypasses cache read AND write (never cached)
-		  - Pragma: no-cache         - Same as Cache-Control: no-cache (HTTP/1.0)
+	Cache Control (HTTP Headers):
+	  - Cache-Control: no-cache  - Bypasses cache read, forces fresh DB lookup
+	  - Cache-Control: no-store  - Bypasses cache read AND write (never cached)
+	  - Pragma: no-cache         - Same as Cache-Control: no-cache (HTTP/1.0)
 
-		The cache directive applies to every credential in the batch.
+	The cache directive applies to every credential in the batch.
 
-		```http
-		POST /v2alpha1/admin/apiKeys:batchVerify
-		{
-		  "requests": [
-		    {"credential": "klawu_uat_..."},
-		    {"credential": "eyJhbGciOiJFZERTQSI..."}
-		  ]
-		}
-		```
+	```http
+	POST /v2alpha1/admin/apiKeys:batchVerify
+	{
+	  "requests": [
+	    {"credential": "klawu_uat_..."},
+	    {"credential": "eyJhbGciOiJFZERTQSI..."}
+	  ]
+	}
+	```
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@return ApiKeysAPIAdminBatchVerifyApiKeysRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@return ApiKeysAPIAdminBatchVerifyApiKeysRequest
 	*/
 	AdminBatchVerifyApiKeys(ctx context.Context) ApiKeysAPIAdminBatchVerifyApiKeysRequest
 
@@ -81,18 +81,18 @@ type ApiKeysAPI interface {
 	AdminBatchVerifyApiKeysExecute(r ApiKeysAPIAdminBatchVerifyApiKeysRequest) (*BatchVerifyApiKeysResponse, *http.Response, error)
 
 	/*
-			AdminDeleteImportedApiKey Delete Imported API Key
+		AdminDeleteImportedApiKey Delete Imported API Key
 
-			Permanently deletes an imported key (hard delete). The key is removed from
-		the database. Use AdminRevokeImportedApiKey for soft deletion (recommended).
+		Permanently deletes an imported key (hard delete). The key is removed from
+	the database. Use AdminRevokeImportedApiKey for soft deletion (recommended).
 
-		```http
-		DELETE /v2alpha1/admin/importedApiKeys/{key_id}
-		```
+	```http
+	DELETE /v2alpha1/admin/importedApiKeys/{key_id}
+	```
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@param keyId SHA512/256 hash of the imported key (REQUIRED)
-			@return ApiKeysAPIAdminDeleteImportedApiKeyRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@param keyId SHA512/256 hash of the imported key (REQUIRED)
+		@return ApiKeysAPIAdminDeleteImportedApiKeyRequest
 	*/
 	AdminDeleteImportedApiKey(ctx context.Context, keyId string) ApiKeysAPIAdminDeleteImportedApiKeyRequest
 
@@ -101,22 +101,22 @@ type ApiKeysAPI interface {
 	AdminDeleteImportedApiKeyExecute(r ApiKeysAPIAdminDeleteImportedApiKeyRequest) (map[string]interface{}, *http.Response, error)
 
 	/*
-			AdminDeriveToken Derive Token
+		AdminDeriveToken Derive Token
 
-			Mints a short-lived JWT or Macaroon token from an API key. Works with both
-		issued and imported keys. The derived token inherits the permissions of the
-		parent API key.
+		Mints a short-lived JWT or Macaroon token from an API key. Works with both
+	issued and imported keys. The derived token inherits the permissions of the
+	parent API key.
 
-		```http
-		POST /v2alpha1/admin/apiKeys:derive
-		{
-		  "credential": "eyJhbGciOiJFZERTQSI...",
-		  "ttl": "1h"
-		}
-		```
+	```http
+	POST /v2alpha1/admin/apiKeys:derive
+	{
+	  "credential": "eyJhbGciOiJFZERTQSI...",
+	  "ttl": "1h"
+	}
+	```
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@return ApiKeysAPIAdminDeriveTokenRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@return ApiKeysAPIAdminDeriveTokenRequest
 	*/
 	AdminDeriveToken(ctx context.Context) ApiKeysAPIAdminDeriveTokenRequest
 
@@ -125,18 +125,18 @@ type ApiKeysAPI interface {
 	AdminDeriveTokenExecute(r ApiKeysAPIAdminDeriveTokenRequest) (*DeriveTokenResponse, *http.Response, error)
 
 	/*
-			AdminGetImportedApiKey Get Imported API Key
+		AdminGetImportedApiKey Get Imported API Key
 
-			Retrieves details about a specific imported key. Returns metadata about
-		the imported key. The original raw key is never returned.
+		Retrieves details about a specific imported key. Returns metadata about
+	the imported key. The original raw key is never returned.
 
-		```http
-		GET /v2alpha1/admin/importedApiKeys/{key_id}
-		```
+	```http
+	GET /v2alpha1/admin/importedApiKeys/{key_id}
+	```
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@param keyId SHA512/256 hash of the imported key (REQUIRED)
-			@return ApiKeysAPIAdminGetImportedApiKeyRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@param keyId SHA512/256 hash of the imported key (REQUIRED)
+		@return ApiKeysAPIAdminGetImportedApiKeyRequest
 	*/
 	AdminGetImportedApiKey(ctx context.Context, keyId string) ApiKeysAPIAdminGetImportedApiKeyRequest
 
@@ -145,18 +145,18 @@ type ApiKeysAPI interface {
 	AdminGetImportedApiKeyExecute(r ApiKeysAPIAdminGetImportedApiKeyRequest) (*ImportedApiKey, *http.Response, error)
 
 	/*
-			AdminGetIssuedApiKey Get Issued API Key
+		AdminGetIssuedApiKey Get Issued API Key
 
-			Retrieves details about a specific issued API key including its status,
-		scopes, expiration, and usage statistics. The secret is never returned.
+		Retrieves details about a specific issued API key including its status,
+	scopes, expiration, and usage statistics. The secret is never returned.
 
-		```http
-		GET /v2alpha1/admin/issuedApiKeys/01HQZX9VYQKJB8XQZQXQZQXQXQ
-		```
+	```http
+	GET /v2alpha1/admin/issuedApiKeys/01HQZX9VYQKJB8XQZQXQZQXQXQ
+	```
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@param keyId
-			@return ApiKeysAPIAdminGetIssuedApiKeyRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@param keyId
+		@return ApiKeysAPIAdminGetIssuedApiKeyRequest
 	*/
 	AdminGetIssuedApiKey(ctx context.Context, keyId string) ApiKeysAPIAdminGetIssuedApiKeyRequest
 
@@ -165,24 +165,24 @@ type ApiKeysAPI interface {
 	AdminGetIssuedApiKeyExecute(r ApiKeysAPIAdminGetIssuedApiKeyRequest) (*IssuedApiKey, *http.Response, error)
 
 	/*
-			AdminImportApiKey Import API Key
+		AdminImportApiKey Import API Key
 
-			Imports an external API key into the system. Allows importing keys from
-		legacy systems or external providers. The raw key is hashed and stored
-		securely (HMAC). Imported keys support token derivation (JWT/Macaroon)
-		like issued keys.
+		Imports an external API key into the system. Allows importing keys from
+	legacy systems or external providers. The raw key is hashed and stored
+	securely (HMAC). Imported keys support token derivation (JWT/Macaroon)
+	like issued keys.
 
-		```http
-		POST /v2alpha1/admin/importedApiKeys
-		{
-		  "raw_key": "imported-key-EXAMPLE-not-a-real-secret",
-		  "name": "Example imported key",
-		  "actor_id": "user_123"
-		}
-		```
+	```http
+	POST /v2alpha1/admin/importedApiKeys
+	{
+	  "raw_key": "imported-key-EXAMPLE-not-a-real-secret",
+	  "name": "Example imported key",
+	  "actor_id": "user_123"
+	}
+	```
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@return ApiKeysAPIAdminImportApiKeyRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@return ApiKeysAPIAdminImportApiKeyRequest
 	*/
 	AdminImportApiKey(ctx context.Context) ApiKeysAPIAdminImportApiKeyRequest
 
@@ -191,24 +191,24 @@ type ApiKeysAPI interface {
 	AdminImportApiKeyExecute(r ApiKeysAPIAdminImportApiKeyRequest) (*ImportedApiKey, *http.Response, error)
 
 	/*
-			AdminIssueApiKey Issue API Key
+		AdminIssueApiKey Issue API Key
 
-			Creates a new API key for a given actor. The secret is returned only once
-		in the response and cannot be retrieved later. Keys can be scoped with
-		specific permissions and have optional expiration.
+		Creates a new API key for a given actor. The secret is returned only once
+	in the response and cannot be retrieved later. Keys can be scoped with
+	specific permissions and have optional expiration.
 
-		```http
-		POST /v2alpha1/admin/issuedApiKeys
-		{
-		  "name": "production-service",
-		  "actor_id": "user_123",
-		  "scopes": ["read", "write"],
-		  "ttl": "8760h"
-		}
-		```
+	```http
+	POST /v2alpha1/admin/issuedApiKeys
+	{
+	  "name": "production-service",
+	  "actor_id": "user_123",
+	  "scopes": ["read", "write"],
+	  "ttl": "8760h"
+	}
+	```
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@return ApiKeysAPIAdminIssueApiKeyRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@return ApiKeysAPIAdminIssueApiKeyRequest
 	*/
 	AdminIssueApiKey(ctx context.Context) ApiKeysAPIAdminIssueApiKeyRequest
 
@@ -217,17 +217,17 @@ type ApiKeysAPI interface {
 	AdminIssueApiKeyExecute(r ApiKeysAPIAdminIssueApiKeyRequest) (*IssueApiKeyResponse, *http.Response, error)
 
 	/*
-			AdminListImportedApiKeys List Imported API Keys
+		AdminListImportedApiKeys List Imported API Keys
 
-			Lists all imported keys with filtering. Returns imported keys only (not
-		issued keys). Supports pagination and AIP-160 filter expressions.
+		Lists all imported keys with filtering. Returns imported keys only (not
+	issued keys). Supports pagination and AIP-160 filter expressions.
 
-		```http
-		GET /v2alpha1/admin/importedApiKeys?page_size=50&filter=status%3DKEY_STATUS_ACTIVE
-		```
+	```http
+	GET /v2alpha1/admin/importedApiKeys?page_size=50&filter=status%3DKEY_STATUS_ACTIVE
+	```
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@return ApiKeysAPIAdminListImportedApiKeysRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@return ApiKeysAPIAdminListImportedApiKeysRequest
 	*/
 	AdminListImportedApiKeys(ctx context.Context) ApiKeysAPIAdminListImportedApiKeysRequest
 
@@ -236,18 +236,18 @@ type ApiKeysAPI interface {
 	AdminListImportedApiKeysExecute(r ApiKeysAPIAdminListImportedApiKeysRequest) (*ListImportedApiKeysResponse, *http.Response, error)
 
 	/*
-			AdminListIssuedApiKeys List Issued API Keys
+		AdminListIssuedApiKeys List Issued API Keys
 
-			Lists issued API keys with optional filtering. Supports cursor-based
-		pagination and AIP-160 filter expressions. Returns only issued
-		(generated) API keys; use ListImportedApiKeys for imported keys.
+		Lists issued API keys with optional filtering. Supports cursor-based
+	pagination and AIP-160 filter expressions. Returns only issued
+	(generated) API keys; use ListImportedApiKeys for imported keys.
 
-		```http
-		GET /v2alpha1/admin/issuedApiKeys?page_size=50&filter=actor_id%3D%22user_123%22
-		```
+	```http
+	GET /v2alpha1/admin/issuedApiKeys?page_size=50&filter=actor_id%3D%22user_123%22
+	```
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@return ApiKeysAPIAdminListIssuedApiKeysRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@return ApiKeysAPIAdminListIssuedApiKeysRequest
 	*/
 	AdminListIssuedApiKeys(ctx context.Context) ApiKeysAPIAdminListIssuedApiKeysRequest
 
@@ -256,17 +256,17 @@ type ApiKeysAPI interface {
 	AdminListIssuedApiKeysExecute(r ApiKeysAPIAdminListIssuedApiKeysRequest) (*ListIssuedApiKeysResponse, *http.Response, error)
 
 	/*
-			AdminListOrganizationApiKeys List Organization API Keys
+		AdminListOrganizationApiKeys List Organization API Keys
 
-			Inventory for organization admins: every issued key bound to the
-		organization, including member user tokens whose policies name the
-		organization and account tokens owned by the organization. Callers
-		(core/portal) authorize the organization admin before calling; Talos
-		only scopes the result to the organization.
+		Inventory for organization admins: every issued key bound to the
+	organization, including member user tokens whose policies name the
+	organization and account tokens owned by the organization. Callers
+	(core/portal) authorize the organization admin before calling; Talos
+	only scopes the result to the organization.
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@param organizationId
-			@return ApiKeysAPIAdminListOrganizationApiKeysRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@param organizationId
+		@return ApiKeysAPIAdminListOrganizationApiKeysRequest
 	*/
 	AdminListOrganizationApiKeys(ctx context.Context, organizationId string) ApiKeysAPIAdminListOrganizationApiKeysRequest
 
@@ -275,22 +275,22 @@ type ApiKeysAPI interface {
 	AdminListOrganizationApiKeysExecute(r ApiKeysAPIAdminListOrganizationApiKeysRequest) (*ListOrganizationApiKeysResponse, *http.Response, error)
 
 	/*
-			AdminRevokeImportedApiKey Revoke Imported API Key
+		AdminRevokeImportedApiKey Revoke Imported API Key
 
-			Immediately revokes an imported API key. Once revoked, the key can no longer
-		be used for authentication. This operation is irreversible. Revoked keys
-		are retained for audit purposes.
+		Immediately revokes an imported API key. Once revoked, the key can no longer
+	be used for authentication. This operation is irreversible. Revoked keys
+	are retained for audit purposes.
 
-		```http
-		POST /v2alpha1/admin/importedApiKeys/9a3f051b2c7e8d4f1a6b9c0e5f2d8a3b:revoke
-		{
-		  "reason": "REVOCATION_REASON_KEY_COMPROMISE"
-		}
-		```
+	```http
+	POST /v2alpha1/admin/importedApiKeys/9a3f051b2c7e8d4f1a6b9c0e5f2d8a3b:revoke
+	{
+	  "reason": "REVOCATION_REASON_KEY_COMPROMISE"
+	}
+	```
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@param keyId SHA-512/256 hash of the imported key (REQUIRED)
-			@return ApiKeysAPIAdminRevokeImportedApiKeyRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@param keyId SHA-512/256 hash of the imported key (REQUIRED)
+		@return ApiKeysAPIAdminRevokeImportedApiKeyRequest
 	*/
 	AdminRevokeImportedApiKey(ctx context.Context, keyId string) ApiKeysAPIAdminRevokeImportedApiKeyRequest
 
@@ -299,22 +299,22 @@ type ApiKeysAPI interface {
 	AdminRevokeImportedApiKeyExecute(r ApiKeysAPIAdminRevokeImportedApiKeyRequest) (map[string]interface{}, *http.Response, error)
 
 	/*
-			AdminRevokeIssuedApiKey Revoke Issued API Key
+		AdminRevokeIssuedApiKey Revoke Issued API Key
 
-			Immediately revokes an issued API key. Once revoked, the key can no longer
-		be used for authentication. This operation is irreversible. Revoked keys
-		are retained for audit purposes.
+		Immediately revokes an issued API key. Once revoked, the key can no longer
+	be used for authentication. This operation is irreversible. Revoked keys
+	are retained for audit purposes.
 
-		```http
-		POST /v2alpha1/admin/issuedApiKeys/01HQZX9VYQKJB8XQZQXQZQXQXQ:revoke
-		{
-		  "reason": "REVOCATION_REASON_KEY_COMPROMISE"
-		}
-		```
+	```http
+	POST /v2alpha1/admin/issuedApiKeys/01HQZX9VYQKJB8XQZQXQZQXQXQ:revoke
+	{
+	  "reason": "REVOCATION_REASON_KEY_COMPROMISE"
+	}
+	```
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@param keyId UUID of the issued key (REQUIRED)
-			@return ApiKeysAPIAdminRevokeIssuedApiKeyRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@param keyId UUID of the issued key (REQUIRED)
+		@return ApiKeysAPIAdminRevokeIssuedApiKeyRequest
 	*/
 	AdminRevokeIssuedApiKey(ctx context.Context, keyId string) ApiKeysAPIAdminRevokeIssuedApiKeyRequest
 
@@ -323,16 +323,16 @@ type ApiKeysAPI interface {
 	AdminRevokeIssuedApiKeyExecute(r ApiKeysAPIAdminRevokeIssuedApiKeyRequest) (map[string]interface{}, *http.Response, error)
 
 	/*
-			AdminRevokeOrganizationApiKey Revoke Organization API Key
+		AdminRevokeOrganizationApiKey Revoke Organization API Key
 
-			Revokes a key only if it is bound to the organization (same binding as
-		AdminListOrganizationApiKeys). A key bound to another organization is
-		reported as not found, so this surface cannot revoke across tenants.
+		Revokes a key only if it is bound to the organization (same binding as
+	AdminListOrganizationApiKeys). A key bound to another organization is
+	reported as not found, so this surface cannot revoke across tenants.
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@param organizationId
-			@param keyId
-			@return ApiKeysAPIAdminRevokeOrganizationApiKeyRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@param organizationId
+		@param keyId
+		@return ApiKeysAPIAdminRevokeOrganizationApiKeyRequest
 	*/
 	AdminRevokeOrganizationApiKey(ctx context.Context, organizationId string, keyId string) ApiKeysAPIAdminRevokeOrganizationApiKeyRequest
 
@@ -341,28 +341,28 @@ type ApiKeysAPI interface {
 	AdminRevokeOrganizationApiKeyExecute(r ApiKeysAPIAdminRevokeOrganizationApiKeyRequest) (map[string]interface{}, *http.Response, error)
 
 	/*
-			AdminRotateIssuedApiKey Rotate Issued API Key
+		AdminRotateIssuedApiKey Rotate Issued API Key
 
-			Generates a new secret for an issued API key. Creates a new API key with a
-		new key_id and secret, and immediately revokes the old key. This is the
-		recommended way to update scopes, metadata, or rotate credentials.
+		Generates a new secret for an issued API key. Creates a new API key with a
+	new key_id and secret, and immediately revokes the old key. This is the
+	recommended way to update scopes, metadata, or rotate credentials.
 
-		For zero-downtime rotation, use this workflow instead:
-		  1. IssueApiKey with new credentials
-		  2. Deploy new secret to all services
-		  3. Verify new secret works everywhere
-		  4. AdminRevokeIssuedApiKey to remove the old key
+	For zero-downtime rotation, use this workflow instead:
+	  1. IssueApiKey with new credentials
+	  2. Deploy new secret to all services
+	  3. Verify new secret works everywhere
+	  4. AdminRevokeIssuedApiKey to remove the old key
 
-		```http
-		POST /v2alpha1/admin/issuedApiKeys/01HQZX9VYQKJB8XQZQXQZQXQXQ:rotate
-		{
-		  "scopes": ["read"]
-		}
-		```
+	```http
+	POST /v2alpha1/admin/issuedApiKeys/01HQZX9VYQKJB8XQZQXQZQXQXQ:rotate
+	{
+	  "scopes": ["read"]
+	}
+	```
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@param keyId key_id is the ID of the existing API key to rotate
-			@return ApiKeysAPIAdminRotateIssuedApiKeyRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@param keyId key_id is the ID of the existing API key to rotate
+		@return ApiKeysAPIAdminRotateIssuedApiKeyRequest
 	*/
 	AdminRotateIssuedApiKey(ctx context.Context, keyId string) ApiKeysAPIAdminRotateIssuedApiKeyRequest
 
@@ -371,27 +371,27 @@ type ApiKeysAPI interface {
 	AdminRotateIssuedApiKeyExecute(r ApiKeysAPIAdminRotateIssuedApiKeyRequest) (*RotateIssuedApiKeyResponse, *http.Response, error)
 
 	/*
-			AdminUpdateImportedApiKey Update Imported API Key
+		AdminUpdateImportedApiKey Update Imported API Key
 
-			Updates metadata, scopes, or rate limits of an imported key. Supports
-		partial updates via the update_mask query parameter (AIP-134). Omitting
-		update_mask is equivalent to a mask of every populated field in the body.
-		To clear a field to its zero value, list it explicitly in update_mask and
-		leave it unset (or empty) in the body.
+		Updates metadata, scopes, or rate limits of an imported key. Supports
+	partial updates via the update_mask query parameter (AIP-134). Omitting
+	update_mask is equivalent to a mask of every populated field in the body.
+	To clear a field to its zero value, list it explicitly in update_mask and
+	leave it unset (or empty) in the body.
 
-		```http
-		PATCH /v2alpha1/admin/importedApiKeys/{key_id}?update_mask=name
-		{
-		  "imported_api_key": {
-		    "key_id": "{key_id}",
-		    "name": "New name"
-		  }
-		}
-		```
+	```http
+	PATCH /v2alpha1/admin/importedApiKeys/{key_id}?update_mask=name
+	{
+	  "imported_api_key": {
+	    "key_id": "{key_id}",
+	    "name": "New name"
+	  }
+	}
+	```
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@param importedApiKeyKeyId SHA-512/256 hash of credential
-			@return ApiKeysAPIAdminUpdateImportedApiKeyRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@param importedApiKeyKeyId SHA-512/256 hash of credential
+		@return ApiKeysAPIAdminUpdateImportedApiKeyRequest
 	*/
 	AdminUpdateImportedApiKey(ctx context.Context, importedApiKeyKeyId string) ApiKeysAPIAdminUpdateImportedApiKeyRequest
 
@@ -400,30 +400,30 @@ type ApiKeysAPI interface {
 	AdminUpdateImportedApiKeyExecute(r ApiKeysAPIAdminUpdateImportedApiKeyRequest) (*ImportedApiKey, *http.Response, error)
 
 	/*
-			AdminUpdateIssuedApiKey Update Issued API Key
+		AdminUpdateIssuedApiKey Update Issued API Key
 
-			Updates metadata, scopes, or rate limits of an issued key without rotating
-		the secret. Use RotateIssuedApiKey to change the secret.
+		Updates metadata, scopes, or rate limits of an issued key without rotating
+	the secret. Use RotateIssuedApiKey to change the secret.
 
-		Follows AIP-134: the request body is the IssuedApiKey resource itself,
-		and the update_mask query parameter names the subset of fields to apply.
-		Omitting update_mask is equivalent to a mask of every populated field
-		in the body. To clear a field to its zero value, list it explicitly in
-		update_mask and leave it unset (or empty) in the body.
+	Follows AIP-134: the request body is the IssuedApiKey resource itself,
+	and the update_mask query parameter names the subset of fields to apply.
+	Omitting update_mask is equivalent to a mask of every populated field
+	in the body. To clear a field to its zero value, list it explicitly in
+	update_mask and leave it unset (or empty) in the body.
 
-		```http
-		PATCH /v2alpha1/admin/issuedApiKeys/01HQZX9VYQKJB8XQZQXQZQXQXQ?update_mask=scopes
-		{
-		  "issued_api_key": {
-		    "key_id": "01HQZX9VYQKJB8XQZQXQZQXQXQ",
-		    "scopes": ["read"]
-		  }
-		}
-		```
+	```http
+	PATCH /v2alpha1/admin/issuedApiKeys/01HQZX9VYQKJB8XQZQXQZQXQXQ?update_mask=scopes
+	{
+	  "issued_api_key": {
+	    "key_id": "01HQZX9VYQKJB8XQZQXQZQXQXQ",
+	    "scopes": ["read"]
+	  }
+	}
+	```
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@param issuedApiKeyKeyId
-			@return ApiKeysAPIAdminUpdateIssuedApiKeyRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@param issuedApiKeyKeyId
+		@return ApiKeysAPIAdminUpdateIssuedApiKeyRequest
 	*/
 	AdminUpdateIssuedApiKey(ctx context.Context, issuedApiKeyKeyId string) ApiKeysAPIAdminUpdateIssuedApiKeyRequest
 
@@ -432,27 +432,27 @@ type ApiKeysAPI interface {
 	AdminUpdateIssuedApiKeyExecute(r ApiKeysAPIAdminUpdateIssuedApiKeyRequest) (*IssuedApiKey, *http.Response, error)
 
 	/*
-			AdminVerifyApiKey Verify API Key
+		AdminVerifyApiKey Verify API Key
 
-			Verifies a single API key or derived token. Validates the credential's
-		signature, expiration, and revocation status. Works with any credential
-		type (issued keys, imported keys, JWT, macaroon). The verification result
-		includes decoded claims and metadata — admin access only.
+		Verifies a single API key or derived token. Validates the credential's
+	signature, expiration, and revocation status. Works with any credential
+	type (issued keys, imported keys, JWT, macaroon). The verification result
+	includes decoded claims and metadata — admin access only.
 
-		Cache Control (HTTP Headers):
-		  - Cache-Control: no-cache  - Bypasses cache read, forces fresh DB lookup
-		  - Cache-Control: no-store  - Bypasses cache read AND write (never cached)
-		  - Pragma: no-cache         - Same as Cache-Control: no-cache (HTTP/1.0)
+	Cache Control (HTTP Headers):
+	  - Cache-Control: no-cache  - Bypasses cache read, forces fresh DB lookup
+	  - Cache-Control: no-store  - Bypasses cache read AND write (never cached)
+	  - Pragma: no-cache         - Same as Cache-Control: no-cache (HTTP/1.0)
 
-		```http
-		POST /v2alpha1/admin/apiKeys:verify
-		{
-		  "credential": "klawu_uat_..."
-		}
-		```
+	```http
+	POST /v2alpha1/admin/apiKeys:verify
+	{
+	  "credential": "klawu_uat_..."
+	}
+	```
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@return ApiKeysAPIAdminVerifyApiKeyRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@return ApiKeysAPIAdminVerifyApiKeyRequest
 	*/
 	AdminVerifyApiKey(ctx context.Context) ApiKeysAPIAdminVerifyApiKeyRequest
 
@@ -461,19 +461,19 @@ type ApiKeysAPI interface {
 	AdminVerifyApiKeyExecute(r ApiKeysAPIAdminVerifyApiKeyRequest) (*VerifyApiKeyResponse, *http.Response, error)
 
 	/*
-			GetJwks Get JWKS
+		GetJwks Get JWKS
 
-			Returns the JSON Web Key Set for token verification. Provides the public
-		keys needed to verify JWT tokens issued by this service. Keys are loaded
-		from configuration (file://, https://, or base64:// URIs). Follows the
-		JWKS standard (RFC 7517).
+		Returns the JSON Web Key Set for token verification. Provides the public
+	keys needed to verify JWT tokens issued by this service. Keys are loaded
+	from configuration (file://, https://, or base64:// URIs). Follows the
+	JWKS standard (RFC 7517).
 
-		```http
-		GET /v2alpha1/derivedKeys/jwks.json
-		```
+	```http
+	GET /v2alpha1/derivedKeys/jwks.json
+	```
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@return ApiKeysAPIGetJwksRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@return ApiKeysAPIGetJwksRequest
 	*/
 	GetJwks(ctx context.Context) ApiKeysAPIGetJwksRequest
 
@@ -482,30 +482,30 @@ type ApiKeysAPI interface {
 	GetJwksExecute(r ApiKeysAPIGetJwksRequest) (*GetJWKSResponse, *http.Response, error)
 
 	/*
-			RevokeApiKey Revoke API Key (self-service)
+		RevokeApiKey Revoke API Key (self-service)
 
-			Proof-of-possession variant of revocation. The `Self*` prefix on the
-		request/response messages disambiguates from the admin variants
-		(`AdminRevokeIssuedApiKey` / `AdminRevokeImportedApiKey`).
+		Proof-of-possession variant of revocation. The `Self*` prefix on the
+	request/response messages disambiguates from the admin variants
+	(`AdminRevokeIssuedApiKey` / `AdminRevokeImportedApiKey`).
 
-		Allows an API key holder to revoke their own key. The caller must provide
-		the full API key secret as proof of possession. Supports issued API keys
-		and imported keys. JWT and macaroon tokens cannot be self-revoked (they
-		are stateless).
+	Allows an API key holder to revoke their own key. The caller must provide
+	the full API key secret as proof of possession. Supports issued API keys
+	and imported keys. JWT and macaroon tokens cannot be self-revoked (they
+	are stateless).
 
-		The PRIVILEGE_WITHDRAWN reason is not allowed for self-revocation
-		(admin-only).
+	The PRIVILEGE_WITHDRAWN reason is not allowed for self-revocation
+	(admin-only).
 
-		```http
-		POST /v2alpha1/apiKeys:selfRevoke
-		{
-		  "credential": "klawu_uat_...",
-		  "reason": "REVOCATION_REASON_KEY_COMPROMISE"
-		}
-		```
+	```http
+	POST /v2alpha1/apiKeys:selfRevoke
+	{
+	  "credential": "klawu_uat_...",
+	  "reason": "REVOCATION_REASON_KEY_COMPROMISE"
+	}
+	```
 
-			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@return ApiKeysAPIRevokeApiKeyRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@return ApiKeysAPIRevokeApiKeyRequest
 	*/
 	RevokeApiKey(ctx context.Context) ApiKeysAPIRevokeApiKeyRequest
 
@@ -2696,34 +2696,14 @@ func (a *ApiKeysAPIService) AdminUpdateImportedApiKeyExecute(r ApiKeysAPIAdminUp
 }
 
 type ApiKeysAPIAdminUpdateIssuedApiKeyRequest struct {
-	ctx                            context.Context
-	ApiService                     ApiKeysAPI
-	issuedApiKeyKeyId              string
-	adminUpdateIssuedApiKeyRequest *AdminUpdateIssuedApiKeyRequest
-	updateMask                     *string
-	neverExpireAcknowledged        *bool
-	ceilingAllowNeverExpire        *bool
+	ctx                         context.Context
+	ApiService                  ApiKeysAPI
+	issuedApiKeyKeyId           string
+	adminUpdateIssuedApiKeyBody *AdminUpdateIssuedApiKeyBody
 }
 
-func (r ApiKeysAPIAdminUpdateIssuedApiKeyRequest) AdminUpdateIssuedApiKeyRequest(adminUpdateIssuedApiKeyRequest AdminUpdateIssuedApiKeyRequest) ApiKeysAPIAdminUpdateIssuedApiKeyRequest {
-	r.adminUpdateIssuedApiKeyRequest = &adminUpdateIssuedApiKeyRequest
-	return r
-}
-
-// The list of fields to update. See AIP-134.
-func (r ApiKeysAPIAdminUpdateIssuedApiKeyRequest) UpdateMask(updateMask string) ApiKeysAPIAdminUpdateIssuedApiKeyRequest {
-	r.updateMask = &updateMask
-	return r
-}
-
-// Required when update_mask clears expire_time (never-expire).
-func (r ApiKeysAPIAdminUpdateIssuedApiKeyRequest) NeverExpireAcknowledged(neverExpireAcknowledged bool) ApiKeysAPIAdminUpdateIssuedApiKeyRequest {
-	r.neverExpireAcknowledged = &neverExpireAcknowledged
-	return r
-}
-
-func (r ApiKeysAPIAdminUpdateIssuedApiKeyRequest) CeilingAllowNeverExpire(ceilingAllowNeverExpire bool) ApiKeysAPIAdminUpdateIssuedApiKeyRequest {
-	r.ceilingAllowNeverExpire = &ceilingAllowNeverExpire
+func (r ApiKeysAPIAdminUpdateIssuedApiKeyRequest) AdminUpdateIssuedApiKeyBody(adminUpdateIssuedApiKeyBody AdminUpdateIssuedApiKeyBody) ApiKeysAPIAdminUpdateIssuedApiKeyRequest {
+	r.adminUpdateIssuedApiKeyBody = &adminUpdateIssuedApiKeyBody
 	return r
 }
 
@@ -2789,19 +2769,10 @@ func (a *ApiKeysAPIService) AdminUpdateIssuedApiKeyExecute(r ApiKeysAPIAdminUpda
 	localVarHeaderParams := make(map[string]string)
 	localVarQueryParams := url.Values{}
 	localVarFormParams := url.Values{}
-	if r.adminUpdateIssuedApiKeyRequest == nil {
-		return localVarReturnValue, nil, reportError("adminUpdateIssuedApiKeyRequest is required and must be specified")
+	if r.adminUpdateIssuedApiKeyBody == nil {
+		return localVarReturnValue, nil, reportError("adminUpdateIssuedApiKeyBody is required and must be specified")
 	}
 
-	if r.updateMask != nil {
-		parameterAddToHeaderOrQuery(localVarQueryParams, "update_mask", r.updateMask, "form", "")
-	}
-	if r.neverExpireAcknowledged != nil {
-		parameterAddToHeaderOrQuery(localVarQueryParams, "never_expire_acknowledged", r.neverExpireAcknowledged, "form", "")
-	}
-	if r.ceilingAllowNeverExpire != nil {
-		parameterAddToHeaderOrQuery(localVarQueryParams, "ceiling.allow_never_expire", r.ceilingAllowNeverExpire, "form", "")
-	}
 	// to determine the Content-Type header
 	localVarHTTPContentTypes := []string{"application/json"}
 
@@ -2820,7 +2791,7 @@ func (a *ApiKeysAPIService) AdminUpdateIssuedApiKeyExecute(r ApiKeysAPIAdminUpda
 		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
 	}
 	// body params
-	localVarPostBody = r.adminUpdateIssuedApiKeyRequest
+	localVarPostBody = r.adminUpdateIssuedApiKeyBody
 	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
 	if err != nil {
 		return localVarReturnValue, nil, err

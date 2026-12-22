@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	stderrors "errors"
 	"log/slog"
+	"net"
+	"strings"
 	"time"
 
 	"buf.build/go/protovalidate"
@@ -120,9 +122,9 @@ func dbKeyToVerifyResponse(_ context.Context, dbKey *db.IssuedApiKey) (*talosv2a
 
 	kind := tokenKindFromDB(dbKey.TokenKind)
 	if kind == talosv2alpha1.TokenKind_TOKEN_KIND_UNSPECIFIED {
-		kind = resolveTokenKind(kind, dbKey.Metadata, actorID)
+		kind = resolveTokenKind(kind, actorID)
 	}
-	creator := resolveCreator(sqlutil.Deref(dbKey.CreatorID), sqlutil.Deref(dbKey.CreatorName), sqlutil.Deref(dbKey.CreatorEmail), dbKey.Metadata)
+	creator := resolveCreator(sqlutil.Deref(dbKey.CreatorID), sqlutil.Deref(dbKey.CreatorName), sqlutil.Deref(dbKey.CreatorEmail))
 	displayPrefix := dbKey.TokenPrefix
 	if displayPrefix == "" || displayPrefix == "imported" {
 		switch kind {
@@ -187,12 +189,33 @@ func (s *Public) applyRateLimiting(ctx context.Context, keyID string, response *
 }
 
 // VerifyAPIKey verifies a single credential (API key or derived token)
+// forwardedIPContext applies the admin verify request's client_ip
+// (original caller IP from the trusted internal verifier) so the
+// token IP allowlist checks the caller, not the verifier container.
+// A malformed value is a caller bug and fails loud.
+func forwardedIPContext(ctx context.Context, raw string) (context.Context, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ctx, nil
+	}
+	ip := net.ParseIP(raw)
+	if ip == nil {
+		return ctx, errdef.BadRequest("client_ip is not a valid IP address")
+	}
+	return clientip.WithForwardedIP(ctx, ip), nil
+}
+
+// VerifyAPIKey verifies one credential (admin route; see forwardedIPContext).
 func (s *Public) VerifyAPIKey(ctx context.Context, req *talosv2alpha1.VerifyApiKeyRequest) (resp *talosv2alpha1.VerifyApiKeyResponse, err error) {
 	ctx, span := tracing.Start(ctx, "public.VerifyAPIKey")
 	defer otelx.End(span, &err)
 
 	if err := s.protoValidator.Validate(req); err != nil {
 		return nil, errdef.BadRequest(err.Error())
+	}
+	ctx, err = forwardedIPContext(ctx, req.GetClientIp())
+	if err != nil {
+		return nil, err
 	}
 
 	dbKey, cacheStatus, verifyErr := s.apiKeyVerifier.VerifyAPIKey(ctx, req.GetCredential())
@@ -284,6 +307,17 @@ func (s *Public) BatchVerifyAPIKeys(ctx context.Context, req *talosv2alpha1.Batc
 				ErrorCode:    talosv2alpha1.VerificationErrorCode_VERIFICATION_ERROR_INVALID_FORMAT.Enum(),
 				ErrorMessage: &msg,
 			}
+			continue
+		}
+
+		if strings.TrimSpace(credReq.GetClientIp()) != "" {
+			// Per-entry caller IP: verify individually so the IP
+			// allowlist sees this entry's caller, not the batch peer.
+			res, verifyErr := s.VerifyAPIKey(ctx, credReq)
+			if verifyErr != nil {
+				return nil, verifyErr
+			}
+			results[i] = res
 			continue
 		}
 

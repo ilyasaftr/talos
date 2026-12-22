@@ -15,11 +15,11 @@ import (
 	"time"
 )
 
-// checks if the AdminUpdateIssuedApiKeyRequest type satisfies the MappedNullable interface at compile time
-var _ MappedNullable = &AdminUpdateIssuedApiKeyRequest{}
+// checks if the AdminUpdateIssuedApiKeyBodyIssuedApiKey type satisfies the MappedNullable interface at compile time
+var _ MappedNullable = &AdminUpdateIssuedApiKeyBodyIssuedApiKey{}
 
-// AdminUpdateIssuedApiKeyRequest IssuedApiKey represents an API key issued (generated) by Talos. Root keys are opaque checksummed tokens (klawu_uat_/klawu_oat_/klawu_pat_) stored only as a SHA-256 hash. The pre-2026 v1 format is rejected. Derived tokens (JWT/Macaroon) are created via DeriveToken and are stateless (not stored).
-type AdminUpdateIssuedApiKeyRequest struct {
+// AdminUpdateIssuedApiKeyBodyIssuedApiKey IssuedApiKey represents an API key issued (generated) by Talos. Root keys are opaque checksummed tokens (klawu_uat_/klawu_oat_/klawu_pat_) stored only as a SHA-256 hash. The pre-2026 v1 format is rejected. Derived tokens (JWT/Macaroon) are created via DeriveToken and are stateless (not stored).
+type AdminUpdateIssuedApiKeyBodyIssuedApiKey struct {
 	ActorId      *string    `json:"actor_id,omitempty"`
 	CreateTime   *time.Time `json:"create_time,omitempty"`
 	CreatorEmail *string    `json:"creator_email,omitempty"`
@@ -49,14 +49,14 @@ type AdminUpdateIssuedApiKeyRequest struct {
 	AdditionalProperties  map[string]interface{}
 }
 
-type _AdminUpdateIssuedApiKeyRequest AdminUpdateIssuedApiKeyRequest
+type _AdminUpdateIssuedApiKeyBodyIssuedApiKey AdminUpdateIssuedApiKeyBodyIssuedApiKey
 
-// NewAdminUpdateIssuedApiKeyRequest instantiates a new AdminUpdateIssuedApiKeyRequest object
+// NewAdminUpdateIssuedApiKeyBodyIssuedApiKey instantiates a new AdminUpdateIssuedApiKeyBodyIssuedApiKey object
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewAdminUpdateIssuedApiKeyRequest() *AdminUpdateIssuedApiKeyRequest {
-	this := AdminUpdateIssuedApiKeyRequest{}
+func NewAdminUpdateIssuedApiKeyBodyIssuedApiKey() *AdminUpdateIssuedApiKeyBodyIssuedApiKey {
+	this := AdminUpdateIssuedApiKeyBodyIssuedApiKey{}
 	var revocationReason RevocationReason = REVOCATIONREASON_REVOCATION_REASON_UNSPECIFIED
 	this.RevocationReason = &revocationReason
 	var status KeyStatus = KEYSTATUS_KEY_STATUS_UNSPECIFIED
@@ -68,11 +68,11 @@ func NewAdminUpdateIssuedApiKeyRequest() *AdminUpdateIssuedApiKeyRequest {
 	return &this
 }
 
-// NewAdminUpdateIssuedApiKeyRequestWithDefaults instantiates a new AdminUpdateIssuedApiKeyRequest object
+// NewAdminUpdateIssuedApiKeyBodyIssuedApiKeyWithDefaults instantiates a new AdminUpdateIssuedApiKeyBodyIssuedApiKey object
 // This constructor will only assign default values to properties that have it defined,
 // but it doesn't guarantee that properties required by API are set
-func NewAdminUpdateIssuedApiKeyRequestWithDefaults() *AdminUpdateIssuedApiKeyRequest {
-	this := AdminUpdateIssuedApiKeyRequest{}
+func NewAdminUpdateIssuedApiKeyBodyIssuedApiKeyWithDefaults() *AdminUpdateIssuedApiKeyBodyIssuedApiKey {
+	this := AdminUpdateIssuedApiKeyBodyIssuedApiKey{}
 	var revocationReason RevocationReason = REVOCATIONREASON_REVOCATION_REASON_UNSPECIFIED
 	this.RevocationReason = &revocationReason
 	var status KeyStatus = KEYSTATUS_KEY_STATUS_UNSPECIFIED
@@ -85,7 +85,7 @@ func NewAdminUpdateIssuedApiKeyRequestWithDefaults() *AdminUpdateIssuedApiKeyReq
 }
 
 // GetActorId returns the ActorId field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetActorId() string {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetActorId() string {
 	if o == nil || IsNil(o.ActorId) {
 		var ret string
 		return ret
@@ -95,7 +95,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetActorId() string {
 
 // GetActorIdOk returns a tuple with the ActorId field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetActorIdOk() (*string, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetActorIdOk() (*string, bool) {
 	if o == nil || IsNil(o.ActorId) {
 		return nil, false
 	}
@@ -103,7 +103,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetActorIdOk() (*string, bool) {
 }
 
 // HasActorId returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasActorId() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasActorId() bool {
 	if o != nil && !IsNil(o.ActorId) {
 		return true
 	}
@@ -112,12 +112,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasActorId() bool {
 }
 
 // SetActorId gets a reference to the given string and assigns it to the ActorId field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetActorId(v string) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetActorId(v string) {
 	o.ActorId = &v
 }
 
 // GetCreateTime returns the CreateTime field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetCreateTime() time.Time {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetCreateTime() time.Time {
 	if o == nil || IsNil(o.CreateTime) {
 		var ret time.Time
 		return ret
@@ -127,7 +127,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetCreateTime() time.Time {
 
 // GetCreateTimeOk returns a tuple with the CreateTime field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetCreateTimeOk() (*time.Time, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetCreateTimeOk() (*time.Time, bool) {
 	if o == nil || IsNil(o.CreateTime) {
 		return nil, false
 	}
@@ -135,7 +135,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetCreateTimeOk() (*time.Time, bool) {
 }
 
 // HasCreateTime returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasCreateTime() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasCreateTime() bool {
 	if o != nil && !IsNil(o.CreateTime) {
 		return true
 	}
@@ -144,12 +144,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasCreateTime() bool {
 }
 
 // SetCreateTime gets a reference to the given time.Time and assigns it to the CreateTime field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetCreateTime(v time.Time) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetCreateTime(v time.Time) {
 	o.CreateTime = &v
 }
 
 // GetCreatorEmail returns the CreatorEmail field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetCreatorEmail() string {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetCreatorEmail() string {
 	if o == nil || IsNil(o.CreatorEmail) {
 		var ret string
 		return ret
@@ -159,7 +159,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetCreatorEmail() string {
 
 // GetCreatorEmailOk returns a tuple with the CreatorEmail field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetCreatorEmailOk() (*string, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetCreatorEmailOk() (*string, bool) {
 	if o == nil || IsNil(o.CreatorEmail) {
 		return nil, false
 	}
@@ -167,7 +167,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetCreatorEmailOk() (*string, bool) {
 }
 
 // HasCreatorEmail returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasCreatorEmail() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasCreatorEmail() bool {
 	if o != nil && !IsNil(o.CreatorEmail) {
 		return true
 	}
@@ -176,12 +176,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasCreatorEmail() bool {
 }
 
 // SetCreatorEmail gets a reference to the given string and assigns it to the CreatorEmail field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetCreatorEmail(v string) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetCreatorEmail(v string) {
 	o.CreatorEmail = &v
 }
 
 // GetCreatorId returns the CreatorId field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetCreatorId() string {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetCreatorId() string {
 	if o == nil || IsNil(o.CreatorId) {
 		var ret string
 		return ret
@@ -191,7 +191,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetCreatorId() string {
 
 // GetCreatorIdOk returns a tuple with the CreatorId field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetCreatorIdOk() (*string, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetCreatorIdOk() (*string, bool) {
 	if o == nil || IsNil(o.CreatorId) {
 		return nil, false
 	}
@@ -199,7 +199,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetCreatorIdOk() (*string, bool) {
 }
 
 // HasCreatorId returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasCreatorId() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasCreatorId() bool {
 	if o != nil && !IsNil(o.CreatorId) {
 		return true
 	}
@@ -208,12 +208,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasCreatorId() bool {
 }
 
 // SetCreatorId gets a reference to the given string and assigns it to the CreatorId field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetCreatorId(v string) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetCreatorId(v string) {
 	o.CreatorId = &v
 }
 
 // GetCreatorName returns the CreatorName field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetCreatorName() string {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetCreatorName() string {
 	if o == nil || IsNil(o.CreatorName) {
 		var ret string
 		return ret
@@ -223,7 +223,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetCreatorName() string {
 
 // GetCreatorNameOk returns a tuple with the CreatorName field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetCreatorNameOk() (*string, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetCreatorNameOk() (*string, bool) {
 	if o == nil || IsNil(o.CreatorName) {
 		return nil, false
 	}
@@ -231,7 +231,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetCreatorNameOk() (*string, bool) {
 }
 
 // HasCreatorName returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasCreatorName() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasCreatorName() bool {
 	if o != nil && !IsNil(o.CreatorName) {
 		return true
 	}
@@ -240,12 +240,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasCreatorName() bool {
 }
 
 // SetCreatorName gets a reference to the given string and assigns it to the CreatorName field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetCreatorName(v string) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetCreatorName(v string) {
 	o.CreatorName = &v
 }
 
 // GetDisplayPrefix returns the DisplayPrefix field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetDisplayPrefix() string {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetDisplayPrefix() string {
 	if o == nil || IsNil(o.DisplayPrefix) {
 		var ret string
 		return ret
@@ -255,7 +255,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetDisplayPrefix() string {
 
 // GetDisplayPrefixOk returns a tuple with the DisplayPrefix field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetDisplayPrefixOk() (*string, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetDisplayPrefixOk() (*string, bool) {
 	if o == nil || IsNil(o.DisplayPrefix) {
 		return nil, false
 	}
@@ -263,7 +263,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetDisplayPrefixOk() (*string, bool) {
 }
 
 // HasDisplayPrefix returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasDisplayPrefix() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasDisplayPrefix() bool {
 	if o != nil && !IsNil(o.DisplayPrefix) {
 		return true
 	}
@@ -272,12 +272,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasDisplayPrefix() bool {
 }
 
 // SetDisplayPrefix gets a reference to the given string and assigns it to the DisplayPrefix field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetDisplayPrefix(v string) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetDisplayPrefix(v string) {
 	o.DisplayPrefix = &v
 }
 
 // GetExpireTime returns the ExpireTime field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetExpireTime() time.Time {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetExpireTime() time.Time {
 	if o == nil || IsNil(o.ExpireTime) {
 		var ret time.Time
 		return ret
@@ -287,7 +287,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetExpireTime() time.Time {
 
 // GetExpireTimeOk returns a tuple with the ExpireTime field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetExpireTimeOk() (*time.Time, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetExpireTimeOk() (*time.Time, bool) {
 	if o == nil || IsNil(o.ExpireTime) {
 		return nil, false
 	}
@@ -295,7 +295,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetExpireTimeOk() (*time.Time, bool) {
 }
 
 // HasExpireTime returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasExpireTime() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasExpireTime() bool {
 	if o != nil && !IsNil(o.ExpireTime) {
 		return true
 	}
@@ -304,12 +304,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasExpireTime() bool {
 }
 
 // SetExpireTime gets a reference to the given time.Time and assigns it to the ExpireTime field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetExpireTime(v time.Time) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetExpireTime(v time.Time) {
 	o.ExpireTime = &v
 }
 
 // GetExpiringSoon returns the ExpiringSoon field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetExpiringSoon() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetExpiringSoon() bool {
 	if o == nil || IsNil(o.ExpiringSoon) {
 		var ret bool
 		return ret
@@ -319,7 +319,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetExpiringSoon() bool {
 
 // GetExpiringSoonOk returns a tuple with the ExpiringSoon field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetExpiringSoonOk() (*bool, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetExpiringSoonOk() (*bool, bool) {
 	if o == nil || IsNil(o.ExpiringSoon) {
 		return nil, false
 	}
@@ -327,7 +327,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetExpiringSoonOk() (*bool, bool) {
 }
 
 // HasExpiringSoon returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasExpiringSoon() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasExpiringSoon() bool {
 	if o != nil && !IsNil(o.ExpiringSoon) {
 		return true
 	}
@@ -336,12 +336,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasExpiringSoon() bool {
 }
 
 // SetExpiringSoon gets a reference to the given bool and assigns it to the ExpiringSoon field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetExpiringSoon(v bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetExpiringSoon(v bool) {
 	o.ExpiringSoon = &v
 }
 
 // GetIpRestriction returns the IpRestriction field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetIpRestriction() IPRestriction {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetIpRestriction() IPRestriction {
 	if o == nil || IsNil(o.IpRestriction) {
 		var ret IPRestriction
 		return ret
@@ -351,7 +351,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetIpRestriction() IPRestriction {
 
 // GetIpRestrictionOk returns a tuple with the IpRestriction field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetIpRestrictionOk() (*IPRestriction, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetIpRestrictionOk() (*IPRestriction, bool) {
 	if o == nil || IsNil(o.IpRestriction) {
 		return nil, false
 	}
@@ -359,7 +359,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetIpRestrictionOk() (*IPRestriction, b
 }
 
 // HasIpRestriction returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasIpRestriction() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasIpRestriction() bool {
 	if o != nil && !IsNil(o.IpRestriction) {
 		return true
 	}
@@ -368,12 +368,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasIpRestriction() bool {
 }
 
 // SetIpRestriction gets a reference to the given IPRestriction and assigns it to the IpRestriction field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetIpRestriction(v IPRestriction) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetIpRestriction(v IPRestriction) {
 	o.IpRestriction = &v
 }
 
 // GetLastUsedTime returns the LastUsedTime field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetLastUsedTime() time.Time {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetLastUsedTime() time.Time {
 	if o == nil || IsNil(o.LastUsedTime) {
 		var ret time.Time
 		return ret
@@ -383,7 +383,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetLastUsedTime() time.Time {
 
 // GetLastUsedTimeOk returns a tuple with the LastUsedTime field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetLastUsedTimeOk() (*time.Time, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetLastUsedTimeOk() (*time.Time, bool) {
 	if o == nil || IsNil(o.LastUsedTime) {
 		return nil, false
 	}
@@ -391,7 +391,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetLastUsedTimeOk() (*time.Time, bool) 
 }
 
 // HasLastUsedTime returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasLastUsedTime() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasLastUsedTime() bool {
 	if o != nil && !IsNil(o.LastUsedTime) {
 		return true
 	}
@@ -400,12 +400,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasLastUsedTime() bool {
 }
 
 // SetLastUsedTime gets a reference to the given time.Time and assigns it to the LastUsedTime field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetLastUsedTime(v time.Time) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetLastUsedTime(v time.Time) {
 	o.LastUsedTime = &v
 }
 
 // GetMetadata returns the Metadata field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetMetadata() map[string]interface{} {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetMetadata() map[string]interface{} {
 	if o == nil || IsNil(o.Metadata) {
 		var ret map[string]interface{}
 		return ret
@@ -415,7 +415,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetMetadata() map[string]interface{} {
 
 // GetMetadataOk returns a tuple with the Metadata field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetMetadataOk() (map[string]interface{}, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetMetadataOk() (map[string]interface{}, bool) {
 	if o == nil || IsNil(o.Metadata) {
 		return map[string]interface{}{}, false
 	}
@@ -423,7 +423,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetMetadataOk() (map[string]interface{}
 }
 
 // HasMetadata returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasMetadata() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasMetadata() bool {
 	if o != nil && !IsNil(o.Metadata) {
 		return true
 	}
@@ -432,12 +432,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasMetadata() bool {
 }
 
 // SetMetadata gets a reference to the given map[string]interface{} and assigns it to the Metadata field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetMetadata(v map[string]interface{}) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetMetadata(v map[string]interface{}) {
 	o.Metadata = v
 }
 
 // GetName returns the Name field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetName() string {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetName() string {
 	if o == nil || IsNil(o.Name) {
 		var ret string
 		return ret
@@ -447,7 +447,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetName() string {
 
 // GetNameOk returns a tuple with the Name field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetNameOk() (*string, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetNameOk() (*string, bool) {
 	if o == nil || IsNil(o.Name) {
 		return nil, false
 	}
@@ -455,7 +455,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetNameOk() (*string, bool) {
 }
 
 // HasName returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasName() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasName() bool {
 	if o != nil && !IsNil(o.Name) {
 		return true
 	}
@@ -464,12 +464,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasName() bool {
 }
 
 // SetName gets a reference to the given string and assigns it to the Name field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetName(v string) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetName(v string) {
 	o.Name = &v
 }
 
 // GetPolicies returns the Policies field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetPolicies() []TokenPolicy {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetPolicies() []TokenPolicy {
 	if o == nil || IsNil(o.Policies) {
 		var ret []TokenPolicy
 		return ret
@@ -479,7 +479,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetPolicies() []TokenPolicy {
 
 // GetPoliciesOk returns a tuple with the Policies field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetPoliciesOk() ([]TokenPolicy, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetPoliciesOk() ([]TokenPolicy, bool) {
 	if o == nil || IsNil(o.Policies) {
 		return nil, false
 	}
@@ -487,7 +487,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetPoliciesOk() ([]TokenPolicy, bool) {
 }
 
 // HasPolicies returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasPolicies() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasPolicies() bool {
 	if o != nil && !IsNil(o.Policies) {
 		return true
 	}
@@ -496,12 +496,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasPolicies() bool {
 }
 
 // SetPolicies gets a reference to the given []TokenPolicy and assigns it to the Policies field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetPolicies(v []TokenPolicy) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetPolicies(v []TokenPolicy) {
 	o.Policies = v
 }
 
 // GetRateLimitPolicy returns the RateLimitPolicy field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetRateLimitPolicy() RateLimitPolicy {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetRateLimitPolicy() RateLimitPolicy {
 	if o == nil || IsNil(o.RateLimitPolicy) {
 		var ret RateLimitPolicy
 		return ret
@@ -511,7 +511,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetRateLimitPolicy() RateLimitPolicy {
 
 // GetRateLimitPolicyOk returns a tuple with the RateLimitPolicy field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetRateLimitPolicyOk() (*RateLimitPolicy, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetRateLimitPolicyOk() (*RateLimitPolicy, bool) {
 	if o == nil || IsNil(o.RateLimitPolicy) {
 		return nil, false
 	}
@@ -519,7 +519,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetRateLimitPolicyOk() (*RateLimitPolic
 }
 
 // HasRateLimitPolicy returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasRateLimitPolicy() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasRateLimitPolicy() bool {
 	if o != nil && !IsNil(o.RateLimitPolicy) {
 		return true
 	}
@@ -528,12 +528,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasRateLimitPolicy() bool {
 }
 
 // SetRateLimitPolicy gets a reference to the given RateLimitPolicy and assigns it to the RateLimitPolicy field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetRateLimitPolicy(v RateLimitPolicy) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetRateLimitPolicy(v RateLimitPolicy) {
 	o.RateLimitPolicy = &v
 }
 
 // GetRevocationDescription returns the RevocationDescription field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetRevocationDescription() string {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetRevocationDescription() string {
 	if o == nil || IsNil(o.RevocationDescription) {
 		var ret string
 		return ret
@@ -543,7 +543,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetRevocationDescription() string {
 
 // GetRevocationDescriptionOk returns a tuple with the RevocationDescription field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetRevocationDescriptionOk() (*string, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetRevocationDescriptionOk() (*string, bool) {
 	if o == nil || IsNil(o.RevocationDescription) {
 		return nil, false
 	}
@@ -551,7 +551,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetRevocationDescriptionOk() (*string, 
 }
 
 // HasRevocationDescription returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasRevocationDescription() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasRevocationDescription() bool {
 	if o != nil && !IsNil(o.RevocationDescription) {
 		return true
 	}
@@ -560,12 +560,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasRevocationDescription() bool {
 }
 
 // SetRevocationDescription gets a reference to the given string and assigns it to the RevocationDescription field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetRevocationDescription(v string) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetRevocationDescription(v string) {
 	o.RevocationDescription = &v
 }
 
 // GetRevocationReason returns the RevocationReason field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetRevocationReason() RevocationReason {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetRevocationReason() RevocationReason {
 	if o == nil || IsNil(o.RevocationReason) {
 		var ret RevocationReason
 		return ret
@@ -575,7 +575,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetRevocationReason() RevocationReason 
 
 // GetRevocationReasonOk returns a tuple with the RevocationReason field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetRevocationReasonOk() (*RevocationReason, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetRevocationReasonOk() (*RevocationReason, bool) {
 	if o == nil || IsNil(o.RevocationReason) {
 		return nil, false
 	}
@@ -583,7 +583,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetRevocationReasonOk() (*RevocationRea
 }
 
 // HasRevocationReason returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasRevocationReason() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasRevocationReason() bool {
 	if o != nil && !IsNil(o.RevocationReason) {
 		return true
 	}
@@ -592,12 +592,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasRevocationReason() bool {
 }
 
 // SetRevocationReason gets a reference to the given RevocationReason and assigns it to the RevocationReason field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetRevocationReason(v RevocationReason) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetRevocationReason(v RevocationReason) {
 	o.RevocationReason = &v
 }
 
 // GetScopes returns the Scopes field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetScopes() []string {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetScopes() []string {
 	if o == nil || IsNil(o.Scopes) {
 		var ret []string
 		return ret
@@ -607,7 +607,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetScopes() []string {
 
 // GetScopesOk returns a tuple with the Scopes field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetScopesOk() ([]string, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetScopesOk() ([]string, bool) {
 	if o == nil || IsNil(o.Scopes) {
 		return nil, false
 	}
@@ -615,7 +615,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetScopesOk() ([]string, bool) {
 }
 
 // HasScopes returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasScopes() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasScopes() bool {
 	if o != nil && !IsNil(o.Scopes) {
 		return true
 	}
@@ -624,12 +624,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasScopes() bool {
 }
 
 // SetScopes gets a reference to the given []string and assigns it to the Scopes field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetScopes(v []string) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetScopes(v []string) {
 	o.Scopes = v
 }
 
 // GetStatus returns the Status field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetStatus() KeyStatus {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetStatus() KeyStatus {
 	if o == nil || IsNil(o.Status) {
 		var ret KeyStatus
 		return ret
@@ -639,7 +639,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetStatus() KeyStatus {
 
 // GetStatusOk returns a tuple with the Status field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetStatusOk() (*KeyStatus, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetStatusOk() (*KeyStatus, bool) {
 	if o == nil || IsNil(o.Status) {
 		return nil, false
 	}
@@ -647,7 +647,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetStatusOk() (*KeyStatus, bool) {
 }
 
 // HasStatus returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasStatus() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasStatus() bool {
 	if o != nil && !IsNil(o.Status) {
 		return true
 	}
@@ -656,12 +656,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasStatus() bool {
 }
 
 // SetStatus gets a reference to the given KeyStatus and assigns it to the Status field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetStatus(v KeyStatus) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetStatus(v KeyStatus) {
 	o.Status = &v
 }
 
 // GetTokenKind returns the TokenKind field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetTokenKind() TokenKind {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetTokenKind() TokenKind {
 	if o == nil || IsNil(o.TokenKind) {
 		var ret TokenKind
 		return ret
@@ -671,7 +671,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetTokenKind() TokenKind {
 
 // GetTokenKindOk returns a tuple with the TokenKind field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetTokenKindOk() (*TokenKind, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetTokenKindOk() (*TokenKind, bool) {
 	if o == nil || IsNil(o.TokenKind) {
 		return nil, false
 	}
@@ -679,7 +679,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetTokenKindOk() (*TokenKind, bool) {
 }
 
 // HasTokenKind returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasTokenKind() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasTokenKind() bool {
 	if o != nil && !IsNil(o.TokenKind) {
 		return true
 	}
@@ -688,12 +688,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasTokenKind() bool {
 }
 
 // SetTokenKind gets a reference to the given TokenKind and assigns it to the TokenKind field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetTokenKind(v TokenKind) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetTokenKind(v TokenKind) {
 	o.TokenKind = &v
 }
 
 // GetUpdateTime returns the UpdateTime field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetUpdateTime() time.Time {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetUpdateTime() time.Time {
 	if o == nil || IsNil(o.UpdateTime) {
 		var ret time.Time
 		return ret
@@ -703,7 +703,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetUpdateTime() time.Time {
 
 // GetUpdateTimeOk returns a tuple with the UpdateTime field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetUpdateTimeOk() (*time.Time, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetUpdateTimeOk() (*time.Time, bool) {
 	if o == nil || IsNil(o.UpdateTime) {
 		return nil, false
 	}
@@ -711,7 +711,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetUpdateTimeOk() (*time.Time, bool) {
 }
 
 // HasUpdateTime returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasUpdateTime() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasUpdateTime() bool {
 	if o != nil && !IsNil(o.UpdateTime) {
 		return true
 	}
@@ -720,12 +720,12 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasUpdateTime() bool {
 }
 
 // SetUpdateTime gets a reference to the given time.Time and assigns it to the UpdateTime field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetUpdateTime(v time.Time) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetUpdateTime(v time.Time) {
 	o.UpdateTime = &v
 }
 
 // GetVisibility returns the Visibility field value if set, zero value otherwise.
-func (o *AdminUpdateIssuedApiKeyRequest) GetVisibility() KeyVisibility {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetVisibility() KeyVisibility {
 	if o == nil || IsNil(o.Visibility) {
 		var ret KeyVisibility
 		return ret
@@ -735,7 +735,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetVisibility() KeyVisibility {
 
 // GetVisibilityOk returns a tuple with the Visibility field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) GetVisibilityOk() (*KeyVisibility, bool) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetVisibilityOk() (*KeyVisibility, bool) {
 	if o == nil || IsNil(o.Visibility) {
 		return nil, false
 	}
@@ -743,7 +743,7 @@ func (o *AdminUpdateIssuedApiKeyRequest) GetVisibilityOk() (*KeyVisibility, bool
 }
 
 // HasVisibility returns a boolean if a field has been set.
-func (o *AdminUpdateIssuedApiKeyRequest) HasVisibility() bool {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasVisibility() bool {
 	if o != nil && !IsNil(o.Visibility) {
 		return true
 	}
@@ -752,11 +752,11 @@ func (o *AdminUpdateIssuedApiKeyRequest) HasVisibility() bool {
 }
 
 // SetVisibility gets a reference to the given KeyVisibility and assigns it to the Visibility field.
-func (o *AdminUpdateIssuedApiKeyRequest) SetVisibility(v KeyVisibility) {
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetVisibility(v KeyVisibility) {
 	o.Visibility = &v
 }
 
-func (o AdminUpdateIssuedApiKeyRequest) MarshalJSON() ([]byte, error) {
+func (o AdminUpdateIssuedApiKeyBodyIssuedApiKey) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
 		return []byte{}, err
@@ -764,7 +764,7 @@ func (o AdminUpdateIssuedApiKeyRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal(toSerialize)
 }
 
-func (o AdminUpdateIssuedApiKeyRequest) ToMap() (map[string]interface{}, error) {
+func (o AdminUpdateIssuedApiKeyBodyIssuedApiKey) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	if !IsNil(o.ActorId) {
 		toSerialize["actor_id"] = o.ActorId
@@ -837,16 +837,16 @@ func (o AdminUpdateIssuedApiKeyRequest) ToMap() (map[string]interface{}, error) 
 	return toSerialize, nil
 }
 
-func (o *AdminUpdateIssuedApiKeyRequest) UnmarshalJSON(data []byte) (err error) {
-	varAdminUpdateIssuedApiKeyRequest := _AdminUpdateIssuedApiKeyRequest{}
+func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) UnmarshalJSON(data []byte) (err error) {
+	varAdminUpdateIssuedApiKeyBodyIssuedApiKey := _AdminUpdateIssuedApiKeyBodyIssuedApiKey{}
 
-	err = json.Unmarshal(data, &varAdminUpdateIssuedApiKeyRequest)
+	err = json.Unmarshal(data, &varAdminUpdateIssuedApiKeyBodyIssuedApiKey)
 
 	if err != nil {
 		return err
 	}
 
-	*o = AdminUpdateIssuedApiKeyRequest(varAdminUpdateIssuedApiKeyRequest)
+	*o = AdminUpdateIssuedApiKeyBodyIssuedApiKey(varAdminUpdateIssuedApiKeyBodyIssuedApiKey)
 
 	additionalProperties := make(map[string]interface{})
 
@@ -878,38 +878,38 @@ func (o *AdminUpdateIssuedApiKeyRequest) UnmarshalJSON(data []byte) (err error) 
 	return err
 }
 
-type NullableAdminUpdateIssuedApiKeyRequest struct {
-	value *AdminUpdateIssuedApiKeyRequest
+type NullableAdminUpdateIssuedApiKeyBodyIssuedApiKey struct {
+	value *AdminUpdateIssuedApiKeyBodyIssuedApiKey
 	isSet bool
 }
 
-func (v NullableAdminUpdateIssuedApiKeyRequest) Get() *AdminUpdateIssuedApiKeyRequest {
+func (v NullableAdminUpdateIssuedApiKeyBodyIssuedApiKey) Get() *AdminUpdateIssuedApiKeyBodyIssuedApiKey {
 	return v.value
 }
 
-func (v *NullableAdminUpdateIssuedApiKeyRequest) Set(val *AdminUpdateIssuedApiKeyRequest) {
+func (v *NullableAdminUpdateIssuedApiKeyBodyIssuedApiKey) Set(val *AdminUpdateIssuedApiKeyBodyIssuedApiKey) {
 	v.value = val
 	v.isSet = true
 }
 
-func (v NullableAdminUpdateIssuedApiKeyRequest) IsSet() bool {
+func (v NullableAdminUpdateIssuedApiKeyBodyIssuedApiKey) IsSet() bool {
 	return v.isSet
 }
 
-func (v *NullableAdminUpdateIssuedApiKeyRequest) Unset() {
+func (v *NullableAdminUpdateIssuedApiKeyBodyIssuedApiKey) Unset() {
 	v.value = nil
 	v.isSet = false
 }
 
-func NewNullableAdminUpdateIssuedApiKeyRequest(val *AdminUpdateIssuedApiKeyRequest) *NullableAdminUpdateIssuedApiKeyRequest {
-	return &NullableAdminUpdateIssuedApiKeyRequest{value: val, isSet: true}
+func NewNullableAdminUpdateIssuedApiKeyBodyIssuedApiKey(val *AdminUpdateIssuedApiKeyBodyIssuedApiKey) *NullableAdminUpdateIssuedApiKeyBodyIssuedApiKey {
+	return &NullableAdminUpdateIssuedApiKeyBodyIssuedApiKey{value: val, isSet: true}
 }
 
-func (v NullableAdminUpdateIssuedApiKeyRequest) MarshalJSON() ([]byte, error) {
+func (v NullableAdminUpdateIssuedApiKeyBodyIssuedApiKey) MarshalJSON() ([]byte, error) {
 	return json.Marshal(v.value)
 }
 
-func (v *NullableAdminUpdateIssuedApiKeyRequest) UnmarshalJSON(src []byte) error {
+func (v *NullableAdminUpdateIssuedApiKeyBodyIssuedApiKey) UnmarshalJSON(src []byte) error {
 	v.isSet = true
 	return json.Unmarshal(src, &v.value)
 }

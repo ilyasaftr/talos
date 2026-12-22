@@ -19,6 +19,8 @@ var _ MappedNullable = &VerifyApiKeyRequest{}
 
 // VerifyApiKeyRequest struct for VerifyApiKeyRequest
 type VerifyApiKeyRequest struct {
+	// Original caller IP for the token IP allowlist, supplied by the trusted internal verifier (core introspection). Honored only on the admin verify routes; IP-restricted tokens fail closed when it is absent.
+	ClientIp             *string `json:"client_ip,omitempty"`
 	Credential           *string `json:"credential,omitempty"`
 	AdditionalProperties map[string]interface{}
 }
@@ -40,6 +42,38 @@ func NewVerifyApiKeyRequest() *VerifyApiKeyRequest {
 func NewVerifyApiKeyRequestWithDefaults() *VerifyApiKeyRequest {
 	this := VerifyApiKeyRequest{}
 	return &this
+}
+
+// GetClientIp returns the ClientIp field value if set, zero value otherwise.
+func (o *VerifyApiKeyRequest) GetClientIp() string {
+	if o == nil || IsNil(o.ClientIp) {
+		var ret string
+		return ret
+	}
+	return *o.ClientIp
+}
+
+// GetClientIpOk returns a tuple with the ClientIp field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *VerifyApiKeyRequest) GetClientIpOk() (*string, bool) {
+	if o == nil || IsNil(o.ClientIp) {
+		return nil, false
+	}
+	return o.ClientIp, true
+}
+
+// HasClientIp returns a boolean if a field has been set.
+func (o *VerifyApiKeyRequest) HasClientIp() bool {
+	if o != nil && !IsNil(o.ClientIp) {
+		return true
+	}
+
+	return false
+}
+
+// SetClientIp gets a reference to the given string and assigns it to the ClientIp field.
+func (o *VerifyApiKeyRequest) SetClientIp(v string) {
+	o.ClientIp = &v
 }
 
 // GetCredential returns the Credential field value if set, zero value otherwise.
@@ -84,6 +118,9 @@ func (o VerifyApiKeyRequest) MarshalJSON() ([]byte, error) {
 
 func (o VerifyApiKeyRequest) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
+	if !IsNil(o.ClientIp) {
+		toSerialize["client_ip"] = o.ClientIp
+	}
 	if !IsNil(o.Credential) {
 		toSerialize["credential"] = o.Credential
 	}
@@ -109,6 +146,7 @@ func (o *VerifyApiKeyRequest) UnmarshalJSON(data []byte) (err error) {
 	additionalProperties := make(map[string]interface{})
 
 	if err = json.Unmarshal(data, &additionalProperties); err == nil {
+		delete(additionalProperties, "client_ip")
 		delete(additionalProperties, "credential")
 		o.AdditionalProperties = additionalProperties
 	}

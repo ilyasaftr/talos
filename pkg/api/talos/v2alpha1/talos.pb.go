@@ -7,10 +7,6 @@
 package talosv2alpha1
 
 import (
-	reflect "reflect"
-	sync "sync"
-	unsafe "unsafe"
-
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-openapiv2/options"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
@@ -21,6 +17,9 @@ import (
 	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
 	structpb "google.golang.org/protobuf/types/known/structpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
+	reflect "reflect"
+	sync "sync"
+	unsafe "unsafe"
 )
 
 const (
@@ -2971,8 +2970,13 @@ func (x *GetJWKSResponse) GetJwks() *structpb.Struct {
 }
 
 type VerifyApiKeyRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Credential    string                 `protobuf:"bytes,1,opt,name=credential,proto3" json:"credential,omitempty"` // API key or derived token (klawu_uat_/klawu_oat_/klawu_pat_ issued token, imported key, JWT, or macaroon)
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Credential string                 `protobuf:"bytes,1,opt,name=credential,proto3" json:"credential,omitempty"` // API key or derived token (klawu_uat_/klawu_oat_/klawu_pat_ issued token, imported key, JWT, or macaroon)
+	// Original caller IP for the token IP allowlist, supplied by the
+	// trusted internal verifier (core introspection). Honored only on
+	// the admin verify routes; IP-restricted tokens fail closed when
+	// it is absent.
+	ClientIp      string `protobuf:"bytes,2,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3010,6 +3014,13 @@ func (*VerifyApiKeyRequest) Descriptor() ([]byte, []int) {
 func (x *VerifyApiKeyRequest) GetCredential() string {
 	if x != nil {
 		return x.Credential
+	}
+	return ""
+}
+
+func (x *VerifyApiKeyRequest) GetClientIp() string {
+	if x != nil {
+		return x.ClientIp
 	}
 	return ""
 }
@@ -3902,12 +3913,13 @@ const file_api_talos_v2alpha1_talos_proto_rawDesc = "" +
 	"\x05token\x18\x01 \x01(\v2\x15.talos.v2alpha1.TokenR\x05token\"\x10\n" +
 	"\x0eGetJWKSRequest\">\n" +
 	"\x0fGetJWKSResponse\x12+\n" +
-	"\x04jwks\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x04jwks\"A\n" +
+	"\x04jwks\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x04jwks\"g\n" +
 	"\x13VerifyApiKeyRequest\x12*\n" +
 	"\n" +
 	"credential\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\x80 R\n" +
-	"credential\"\xb3\t\n" +
+	"credential\x12$\n" +
+	"\tclient_ip\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x18-R\bclientIp\"\xb3\t\n" +
 	"\x14VerifyApiKeyResponse\x12\x19\n" +
 	"\bis_valid\x18\x01 \x01(\bR\aisValid\x12\x15\n" +
 	"\x06key_id\x18\x02 \x01(\tR\x05keyId\x12\x19\n" +
@@ -4014,7 +4026,7 @@ const file_api_talos_v2alpha1_talos_proto_rawDesc = "" +
 	"$VERIFICATION_ERROR_SIGNATURE_INVALID\x10\x05\x12\x1f\n" +
 	"\x1bVERIFICATION_ERROR_INTERNAL\x10\x06\x12%\n" +
 	"!VERIFICATION_ERROR_IP_NOT_ALLOWED\x10\a\x12#\n" +
-	"\x1fVERIFICATION_ERROR_RATE_LIMITED\x10\b2\xf3%\n" +
+	"\x1fVERIFICATION_ERROR_RATE_LIMITED\x10\b2\xe6%\n" +
 	"\aApiKeys\x12\xc1\x01\n" +
 	"\x10AdminIssueApiKey\x12\".talos.v2alpha1.IssueApiKeyRequest\x1a#.talos.v2alpha1.IssueApiKeyResponse\"d\x92A9*\x10adminIssueApiKeyJ%\n" +
 	"\x03201\x12\x1e\n" +
@@ -4024,8 +4036,8 @@ const file_api_talos_v2alpha1_talos_proto_rawDesc = "" +
 	"\x1cAdminListOrganizationApiKeys\x12..talos.v2alpha1.ListOrganizationApiKeysRequest\x1a/.talos.v2alpha1.ListOrganizationApiKeysResponse\"f\x92A\x1e*\x1cadminListOrganizationApiKeys\x82\xd3\xe4\x93\x02?\x12=/v2alpha1/admin/organizations/{organization_id}/issuedApiKeys\x12\x8d\x02\n" +
 	"\x1dAdminRevokeOrganizationApiKey\x12/.talos.v2alpha1.RevokeOrganizationApiKeyRequest\x1a\x16.google.protobuf.Empty\"\xa2\x01\x92AG*\x1dadminRevokeOrganizationApiKeyJ&\n" +
 	"\x03204\x12\x1f\n" +
-	"\x1dAPI key revoked successfully.\x82\xd3\xe4\x93\x02R:\x01*\"M/v2alpha1/admin/organizations/{organization_id}/issuedApiKeys/{key_id}:revoke\x12\xcd\x01\n" +
-	"\x17AdminUpdateIssuedApiKey\x12).talos.v2alpha1.UpdateIssuedApiKeyRequest\x1a\x1c.talos.v2alpha1.IssuedApiKey\"i\x92A\x19*\x17adminUpdateIssuedApiKey\x82\xd3\xe4\x93\x02G:\x0eissued_api_key25/v2alpha1/admin/issuedApiKeys/{issued_api_key.key_id}\x12\x90\x02\n" +
+	"\x1dAPI key revoked successfully.\x82\xd3\xe4\x93\x02R:\x01*\"M/v2alpha1/admin/organizations/{organization_id}/issuedApiKeys/{key_id}:revoke\x12\xc0\x01\n" +
+	"\x17AdminUpdateIssuedApiKey\x12).talos.v2alpha1.UpdateIssuedApiKeyRequest\x1a\x1c.talos.v2alpha1.IssuedApiKey\"\\\x92A\x19*\x17adminUpdateIssuedApiKey\x82\xd3\xe4\x93\x02::\x01*25/v2alpha1/admin/issuedApiKeys/{issued_api_key.key_id}\x12\x90\x02\n" +
 	"\x17AdminRotateIssuedApiKey\x12).talos.v2alpha1.RotateIssuedApiKeyRequest\x1a*.talos.v2alpha1.RotateIssuedApiKeyResponse\"\x9d\x01\x92Ab*\x17adminRotateIssuedApiKeyJG\n" +
 	"\x03201\x12@\n" +
 	">API key rotated successfully. New key issued, old key revoked.\x82\xd3\xe4\x93\x022:\x01*\"-/v2alpha1/admin/issuedApiKeys/{key_id}:rotate\x12\xda\x01\n" +

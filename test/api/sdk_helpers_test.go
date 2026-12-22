@@ -605,12 +605,12 @@ func (s *APIKeyE2ETestSuite) sdkVerifyRaw(ctx context.Context, credential string
 	return resp
 }
 
-func (s *APIKeyE2ETestSuite) sdkUpdateIssuedAPIKey(ctx context.Context, keyID string, body client.AdminUpdateIssuedApiKeyRequest) *client.IssuedApiKey {
+func (s *APIKeyE2ETestSuite) sdkUpdateIssuedAPIKey(ctx context.Context, keyID string, body client.AdminUpdateIssuedApiKeyBody) *client.IssuedApiKey {
 	s.T().Helper()
 	apiClient := s.setupSDKClient()
 	resp, httpResp, err := apiClient.ApiKeysAPI.
 		AdminUpdateIssuedApiKey(ctx, keyID).
-		AdminUpdateIssuedApiKeyRequest(body).
+		AdminUpdateIssuedApiKeyBody(body).
 		Execute()
 	s.closeBody(httpResp)
 	s.Require().NoError(err, "update issued API key")

@@ -276,8 +276,6 @@ func local_request_ApiKeys_AdminRevokeOrganizationApiKey_0(ctx context.Context, 
 	return msg, metadata, err
 }
 
-var filter_ApiKeys_AdminUpdateIssuedApiKey_0 = &utilities.DoubleArray{Encoding: map[string]int{"issued_api_key": 0, "key_id": 1}, Base: []int{1, 1, 2, 0, 0}, Check: []int{0, 1, 2, 2, 3}}
-
 func request_ApiKeys_AdminUpdateIssuedApiKey_0(ctx context.Context, marshaler runtime.Marshaler, client ApiKeysClient, req *http.Request, pathParams map[string]string) (proto.Message, runtime.ServerMetadata, error) {
 	var (
 		protoReq UpdateIssuedApiKeyRequest
@@ -285,7 +283,7 @@ func request_ApiKeys_AdminUpdateIssuedApiKey_0(ctx context.Context, marshaler ru
 		err      error
 	)
 	dec := marshaler.NewDecoder(req.Body)
-	if err := dec.Decode(&protoReq.IssuedApiKey); err != nil && !errors.Is(err, io.EOF) {
+	if err := dec.Decode(&protoReq); err != nil && !errors.Is(err, io.EOF) {
 		return nil, metadata, status.Errorf(codes.InvalidArgument, "%v", err)
 	}
 	if td, ok := dec.(interface{ Token() (json.Token, error) }); ok {
@@ -300,12 +298,6 @@ func request_ApiKeys_AdminUpdateIssuedApiKey_0(ctx context.Context, marshaler ru
 	err = runtime.PopulateFieldFromPath(&protoReq, "issued_api_key.key_id", val)
 	if err != nil {
 		return nil, metadata, status.Errorf(codes.InvalidArgument, "type mismatch, parameter: %s, error: %v", "issued_api_key.key_id", err)
-	}
-	if err := req.ParseForm(); err != nil {
-		return nil, metadata, status.Errorf(codes.InvalidArgument, "%v", err)
-	}
-	if err := runtime.PopulateQueryParameters(&protoReq, req.Form, filter_ApiKeys_AdminUpdateIssuedApiKey_0); err != nil {
-		return nil, metadata, status.Errorf(codes.InvalidArgument, "%v", err)
 	}
 	if req.Body != nil {
 		_, _ = io.Copy(io.Discard, req.Body)
@@ -321,7 +313,7 @@ func local_request_ApiKeys_AdminUpdateIssuedApiKey_0(ctx context.Context, marsha
 		err      error
 	)
 	dec := marshaler.NewDecoder(req.Body)
-	if err := dec.Decode(&protoReq.IssuedApiKey); err != nil && !errors.Is(err, io.EOF) {
+	if err := dec.Decode(&protoReq); err != nil && !errors.Is(err, io.EOF) {
 		return nil, metadata, status.Errorf(codes.InvalidArgument, "%v", err)
 	}
 	if td, ok := dec.(interface{ Token() (json.Token, error) }); ok {
@@ -336,12 +328,6 @@ func local_request_ApiKeys_AdminUpdateIssuedApiKey_0(ctx context.Context, marsha
 	err = runtime.PopulateFieldFromPath(&protoReq, "issued_api_key.key_id", val)
 	if err != nil {
 		return nil, metadata, status.Errorf(codes.InvalidArgument, "type mismatch, parameter: %s, error: %v", "issued_api_key.key_id", err)
-	}
-	if err := req.ParseForm(); err != nil {
-		return nil, metadata, status.Errorf(codes.InvalidArgument, "%v", err)
-	}
-	if err := runtime.PopulateQueryParameters(&protoReq, req.Form, filter_ApiKeys_AdminUpdateIssuedApiKey_0); err != nil {
-		return nil, metadata, status.Errorf(codes.InvalidArgument, "%v", err)
 	}
 	msg, err := server.AdminUpdateIssuedApiKey(ctx, &protoReq)
 	return msg, metadata, err

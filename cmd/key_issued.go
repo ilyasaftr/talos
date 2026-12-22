@@ -14,6 +14,23 @@ import (
 	client "github.com/ory/talos/internal/client/generated"
 )
 
+// camelMaskPaths converts snake_case update-mask paths (the CLI flag
+// spelling) to the lowerCamelCase FieldMask JSON encoding the update
+// body requires; the server normalizes back to proto field names.
+func camelMaskPaths(mask string) string {
+	paths := strings.Split(mask, ",")
+	for i, path := range paths {
+		parts := strings.Split(strings.TrimSpace(path), "_")
+		for j := 1; j < len(parts); j++ {
+			if parts[j] != "" {
+				parts[j] = strings.ToUpper(parts[j][:1]) + parts[j][1:]
+			}
+		}
+		paths[i] = strings.Join(parts, "")
+	}
+	return strings.Join(paths, ",")
+}
+
 // registerListFlags adds the standard list/filter flags shared by issued and imported key commands.
 func registerListFlags(cmd *cobra.Command, status, actorID *string, pageSize *int32, pageToken *string) {
 	cmd.Flags().StringVar(status, "status", "", "Filter by status (KEY_STATUS_ACTIVE, KEY_STATUS_REVOKED, KEY_STATUS_EXPIRED)")
@@ -196,16 +213,16 @@ func newUpdateIssuedAPIKeyCmd() *cobra.Command {
 				return err
 			}
 
-			body := client.AdminUpdateIssuedApiKeyRequest{}
+			key := client.AdminUpdateIssuedApiKeyBodyIssuedApiKey{}
 
 			anyChanged := false
 
 			if cmd.Flags().Changed("name") {
-				body.SetName(name)
+				key.SetName(name)
 				anyChanged = true
 			}
 			if cmd.Flags().Changed("scopes") {
-				body.SetScopes(parseScopes(scopesStr))
+				key.SetScopes(parseScopes(scopesStr))
 				anyChanged = true
 			}
 			if cmd.Flags().Changed("metadata") {
@@ -216,18 +233,18 @@ func newUpdateIssuedAPIKeyCmd() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				body.SetMetadata(metadata)
+				key.SetMetadata(metadata)
 				anyChanged = true
 			}
 
 			if cmd.Flags().Changed("allowed-cidrs") {
 				ipRestriction := client.IPRestriction{}
 				ipRestriction.SetAllowedCidrs(parseCIDRs(allowedCIDRs))
-				body.SetIpRestriction(ipRestriction)
+				key.SetIpRestriction(ipRestriction)
 				anyChanged = true
 			}
 
-			rlChanged, err := applyRateLimitUpdate(cmd, &body, rateLimitQuota, rateLimitWindow)
+			rlChanged, err := applyRateLimitUpdate(cmd, &key, rateLimitQuota, rateLimitWindow)
 			if err != nil {
 				return err
 			}
@@ -241,12 +258,14 @@ func newUpdateIssuedAPIKeyCmd() *cobra.Command {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Second)
 			defer cancel()
 
+			body := client.AdminUpdateIssuedApiKeyBody{}
+			body.SetIssuedApiKey(key)
+			if useMask {
+				body.SetUpdateMask(camelMaskPaths(updateMask))
+			}
 			req := newSDKClient(serverAddr).ApiKeysAPI.
 				AdminUpdateIssuedApiKey(ctx, keyID).
-				AdminUpdateIssuedApiKeyRequest(body)
-			if useMask {
-				req = req.UpdateMask(updateMask)
-			}
+				AdminUpdateIssuedApiKeyBody(body)
 
 			resp, httpResp, err := req.Execute()
 			if httpResp != nil {

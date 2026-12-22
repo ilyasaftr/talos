@@ -685,36 +685,13 @@ paths:
         schema:
           type: string
         style: simple
-      - description: The list of fields to update. See AIP-134.
-        explode: true
-        in: query
-        name: update_mask
-        required: false
-        schema:
-          type: string
-        style: form
-      - description: Required when update_mask clears expire_time (never-expire).
-        explode: true
-        in: query
-        name: never_expire_acknowledged
-        required: false
-        schema:
-          type: boolean
-        style: form
-      - explode: true
-        in: query
-        name: ceiling.allow_never_expire
-        required: false
-        schema:
-          type: boolean
-        style: form
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/adminUpdateIssuedApiKey_request"
+              $ref: "#/components/schemas/AdminUpdateIssuedApiKeyBody"
         required: true
-        x-originalParamName: issued_api_key
+        x-originalParamName: body
       responses:
         "200":
           content:
@@ -1596,7 +1573,9 @@ components:
       example:
         requests:
         - credential: credential
+          client_ip: client_ip
         - credential: credential
+          client_ip: client_ip
       properties:
         requests:
           items:
@@ -3153,7 +3132,15 @@ components:
     VerifyApiKeyRequest:
       example:
         credential: credential
+        client_ip: client_ip
       properties:
+        client_ip:
+          description: |-
+            Original caller IP for the token IP allowlist, supplied by the
+            trusted internal verifier (core introspection). Honored only on
+            the admin verify routes; IP-restricted tokens fail closed when
+            it is absent.
+          type: string
         credential:
           title: "API key or derived token (klawu_uat_/klawu_oat_/klawu_pat_ issued\
             \ token, imported key, JWT, or macaroon)"
@@ -3285,88 +3272,106 @@ components:
         visibility:
           $ref: "#/components/schemas/KeyVisibility"
       type: object
+    AdminUpdateIssuedApiKeyBody:
+      description: |-
+        UpdateIssuedApiKeyRequest is the request for AdminUpdateIssuedApiKey.
+
+        Follows AIP-134: the resource being updated is embedded directly. The
+        `key_id` inside `issued_api_key` identifies which key to update, and only
+        fields listed in `update_mask` are applied. Server-managed fields on
+        IssuedApiKey (status, timestamps, revocation_*) are ignored on input.
+      example:
+        ceiling:
+          allow_never_expire: true
+          policies:
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+        issued_api_key:
+          metadata: "{}"
+          create_time: 2000-01-23T04:56:07.000+00:00
+          expiring_soon: true
+          rate_limit_policy:
+            unit: unit
+            quota: quota
+            window: window
+          visibility: KEY_VISIBILITY_UNSPECIFIED
+          policies:
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          - permissions:
+            - permissions
+            - permissions
+            resource_kind: resource_kind
+            service_ids:
+            - service_ids
+            - service_ids
+            organization_ids:
+            - organization_ids
+            - organization_ids
+          expire_time: 2000-01-23T04:56:07.000+00:00
+          revocation_description: revocation_description
+          token_kind: TOKEN_KIND_UNSPECIFIED
+          update_time: 2000-01-23T04:56:07.000+00:00
+          creator_email: creator_email
+          display_prefix: display_prefix
+          creator_id: creator_id
+          last_used_time: 2000-01-23T04:56:07.000+00:00
+          name: name
+          revocation_reason: REVOCATION_REASON_UNSPECIFIED
+          creator_name: creator_name
+          actor_id: actor_id
+          scopes:
+          - scopes
+          - scopes
+          ip_restriction:
+            allowed_cidrs:
+            - allowed_cidrs
+            - allowed_cidrs
+          status: KEY_STATUS_UNSPECIFIED
+        update_mask: update_mask
+        never_expire_acknowledged: true
+      properties:
+        ceiling:
+          $ref: "#/components/schemas/PermissionCeiling"
+        issued_api_key:
+          $ref: "#/components/schemas/AdminUpdateIssuedApiKeyBody_issued_api_key"
+        never_expire_acknowledged:
+          description: Required when update_mask clears expire_time (never-expire).
+          type: boolean
+        update_mask:
+          description: The list of fields to update. See AIP-134.
+          type: string
+      type: object
     adminUpdateImportedApiKey_request:
       description: |-
         ImportedApiKey represents an API key imported from an external system.
         The raw key is hashed (SHA-512/256) and stored. The original key is never retained.
-      properties:
-        actor_id:
-          type: string
-        create_time:
-          format: date-time
-          type: string
-        creator_email:
-          type: string
-        creator_id:
-          type: string
-        creator_name:
-          type: string
-        display_prefix:
-          description: |-
-            display_prefix is the token prefix without the trailing underscore
-            (for example "klawu_uat"), safe to show in inventory UIs.
-          type: string
-        expire_time:
-          format: date-time
-          type: string
-        expiring_soon:
-          description: |-
-            expiring_soon is true when the key is active and expires within
-            14 days. Computed at read time, never persisted.
-          type: boolean
-        ip_restriction:
-          $ref: "#/components/schemas/IPRestriction"
-        last_used_time:
-          format: date-time
-          type: string
-        metadata:
-          description: |-
-            metadata is a free-form JSON object for caller-defined attributes
-            (e.g., source, environment, tags). Values may be strings, numbers,
-            booleans, arrays, objects, or null. Total serialized size is capped
-            at 4KB. AIP-148 metadata field.
-          type: object
-        name:
-          type: string
-        policies:
-          description: |-
-            policies is the authoritative per-organization permission binding.
-            scopes remains the flat union for display only; enforcement must
-            use policies.
-          items:
-            $ref: "#/components/schemas/TokenPolicy"
-          type: array
-        rate_limit_policy:
-          $ref: "#/components/schemas/RateLimitPolicy"
-        revocation_description:
-          description: |-
-            revocation_description provides free-form context for a revocation.
-            Only set when revocation_reason is PRIVILEGE_WITHDRAWN.
-            JSON API change: field was formerly revocation_reason_text. Field number 13
-            is unchanged so the change is wire-compatible for binary proto encoding.
-          type: string
-        revocation_reason:
-          $ref: "#/components/schemas/RevocationReason"
-        scopes:
-          items:
-            type: string
-          type: array
-        status:
-          $ref: "#/components/schemas/KeyStatus"
-        token_kind:
-          $ref: "#/components/schemas/TokenKind"
-        update_time:
-          format: date-time
-          type: string
-        visibility:
-          $ref: "#/components/schemas/KeyVisibility"
-      type: object
-    adminUpdateIssuedApiKey_request:
-      description: |-
-        IssuedApiKey represents an API key issued (generated) by Talos.
-        Root keys are opaque checksummed tokens (klawu_uat_/klawu_oat_/klawu_pat_)
-        stored only as a SHA-256 hash. The pre-2026 v1 format is rejected.
-        Derived tokens (JWT/Macaroon) are created via DeriveToken and are stateless (not stored).
       properties:
         actor_id:
           type: string
@@ -3485,4 +3490,132 @@ components:
           type: array
       required:
       - keys
+      type: object
+    AdminUpdateIssuedApiKeyBody_issued_api_key:
+      description: |-
+        IssuedApiKey represents an API key issued (generated) by Talos.
+        Root keys are opaque checksummed tokens (klawu_uat_/klawu_oat_/klawu_pat_)
+        stored only as a SHA-256 hash. The pre-2026 v1 format is rejected.
+        Derived tokens (JWT/Macaroon) are created via DeriveToken and are stateless (not stored).
+      example:
+        metadata: "{}"
+        create_time: 2000-01-23T04:56:07.000+00:00
+        expiring_soon: true
+        rate_limit_policy:
+          unit: unit
+          quota: quota
+          window: window
+        visibility: KEY_VISIBILITY_UNSPECIFIED
+        policies:
+        - permissions:
+          - permissions
+          - permissions
+          resource_kind: resource_kind
+          service_ids:
+          - service_ids
+          - service_ids
+          organization_ids:
+          - organization_ids
+          - organization_ids
+        - permissions:
+          - permissions
+          - permissions
+          resource_kind: resource_kind
+          service_ids:
+          - service_ids
+          - service_ids
+          organization_ids:
+          - organization_ids
+          - organization_ids
+        expire_time: 2000-01-23T04:56:07.000+00:00
+        revocation_description: revocation_description
+        token_kind: TOKEN_KIND_UNSPECIFIED
+        update_time: 2000-01-23T04:56:07.000+00:00
+        creator_email: creator_email
+        display_prefix: display_prefix
+        creator_id: creator_id
+        last_used_time: 2000-01-23T04:56:07.000+00:00
+        name: name
+        revocation_reason: REVOCATION_REASON_UNSPECIFIED
+        creator_name: creator_name
+        actor_id: actor_id
+        scopes:
+        - scopes
+        - scopes
+        ip_restriction:
+          allowed_cidrs:
+          - allowed_cidrs
+          - allowed_cidrs
+        status: KEY_STATUS_UNSPECIFIED
+      properties:
+        actor_id:
+          type: string
+        create_time:
+          format: date-time
+          type: string
+        creator_email:
+          type: string
+        creator_id:
+          type: string
+        creator_name:
+          type: string
+        display_prefix:
+          description: |-
+            display_prefix is the token prefix without the trailing underscore
+            (for example "klawu_uat"), safe to show in inventory UIs.
+          type: string
+        expire_time:
+          format: date-time
+          type: string
+        expiring_soon:
+          description: |-
+            expiring_soon is true when the key is active and expires within
+            14 days. Computed at read time, never persisted.
+          type: boolean
+        ip_restriction:
+          $ref: "#/components/schemas/IPRestriction"
+        last_used_time:
+          format: date-time
+          type: string
+        metadata:
+          description: |-
+            metadata is a free-form JSON object for caller-defined attributes
+            (e.g., source, environment, tags). Values may be strings, numbers,
+            booleans, arrays, objects, or null. Total serialized size is capped
+            at 4KB. AIP-148 metadata field.
+          type: object
+        name:
+          type: string
+        policies:
+          description: |-
+            policies is the authoritative per-organization permission binding.
+            scopes remains the flat union for display only; enforcement must
+            use policies.
+          items:
+            $ref: "#/components/schemas/TokenPolicy"
+          type: array
+        rate_limit_policy:
+          $ref: "#/components/schemas/RateLimitPolicy"
+        revocation_description:
+          description: |-
+            revocation_description provides free-form context for a revocation.
+            Only set when revocation_reason is PRIVILEGE_WITHDRAWN.
+            JSON API change: field was formerly revocation_reason_text. Field number 13
+            is unchanged so the change is wire-compatible for binary proto encoding.
+          type: string
+        revocation_reason:
+          $ref: "#/components/schemas/RevocationReason"
+        scopes:
+          items:
+            type: string
+          type: array
+        status:
+          $ref: "#/components/schemas/KeyStatus"
+        token_kind:
+          $ref: "#/components/schemas/TokenKind"
+        update_time:
+          format: date-time
+          type: string
+        visibility:
+          $ref: "#/components/schemas/KeyVisibility"
       type: object

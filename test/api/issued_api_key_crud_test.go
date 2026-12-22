@@ -502,13 +502,15 @@ func (s *APIKeyE2ETestSuite) TestUpdateIssuedAPIKey() {
 
 	s.Run("update metadata and scopes via PATCH", func() {
 		apiClient := s.setupSDKClient()
-		body := client.NewAdminUpdateIssuedApiKeyRequest()
-		body.SetScopes([]string{"chat:read", "chat:write", "models:list"})
-		body.SetMetadata(map[string]any{"plan": "pro", "max_tokens": float64(4000)})
+		key := client.NewAdminUpdateIssuedApiKeyBodyIssuedApiKey()
+		key.SetScopes([]string{"chat:read", "chat:write", "models:list"})
+		key.SetMetadata(map[string]any{"plan": "pro", "max_tokens": float64(4000)})
 
+		body := client.NewAdminUpdateIssuedApiKeyBody()
+		body.SetIssuedApiKey(*key)
 		updatedKey, httpResp, err := apiClient.ApiKeysAPI.
 			AdminUpdateIssuedApiKey(ctx, keyID).
-			AdminUpdateIssuedApiKeyRequest(*body).
+			AdminUpdateIssuedApiKeyBody(*body).
 			Execute()
 		s.closeBody(httpResp)
 
@@ -568,12 +570,14 @@ func (s *APIKeyE2ETestSuite) TestUpdateMask() {
 		keyID := createResp.IssuedApiKey.GetKeyId()
 
 		apiClient := s.setupSDKClient()
-		body := client.NewAdminUpdateIssuedApiKeyRequest()
-		body.SetName("Updated Name")
+		key := client.NewAdminUpdateIssuedApiKeyBodyIssuedApiKey()
+		key.SetName("Updated Name")
 
+		body := client.NewAdminUpdateIssuedApiKeyBody()
+		body.SetIssuedApiKey(*key)
 		updated, httpResp, err := apiClient.ApiKeysAPI.
 			AdminUpdateIssuedApiKey(ctx, keyID).
-			AdminUpdateIssuedApiKeyRequest(*body).
+			AdminUpdateIssuedApiKeyBody(*body).
 			Execute()
 		s.closeBody(httpResp)
 		s.Require().NoError(err)
@@ -592,13 +596,15 @@ func (s *APIKeyE2ETestSuite) TestUpdateMask() {
 		keyID := createResp.IssuedApiKey.GetKeyId()
 
 		apiClient := s.setupSDKClient()
-		body := client.NewAdminUpdateIssuedApiKeyRequest()
-		body.SetName("Multi Updated")
-		body.SetScopes([]string{"read", "write", "admin"})
+		key := client.NewAdminUpdateIssuedApiKeyBodyIssuedApiKey()
+		key.SetName("Multi Updated")
+		key.SetScopes([]string{"read", "write", "admin"})
 
+		body := client.NewAdminUpdateIssuedApiKeyBody()
+		body.SetIssuedApiKey(*key)
 		updated, httpResp, err := apiClient.ApiKeysAPI.
 			AdminUpdateIssuedApiKey(ctx, keyID).
-			AdminUpdateIssuedApiKeyRequest(*body).
+			AdminUpdateIssuedApiKeyBody(*body).
 			Execute()
 		s.closeBody(httpResp)
 		s.Require().NoError(err)
@@ -617,12 +623,14 @@ func (s *APIKeyE2ETestSuite) TestUpdateMask() {
 		keyID := createResp.IssuedApiKey.GetKeyId()
 
 		apiClient := s.setupSDKClient()
-		body := client.NewAdminUpdateIssuedApiKeyRequest()
-		body.SetName("Only Name Changed")
+		key := client.NewAdminUpdateIssuedApiKeyBodyIssuedApiKey()
+		key.SetName("Only Name Changed")
 
+		body := client.NewAdminUpdateIssuedApiKeyBody()
+		body.SetIssuedApiKey(*key)
 		updated, httpResp, err := apiClient.ApiKeysAPI.
 			AdminUpdateIssuedApiKey(ctx, keyID).
-			AdminUpdateIssuedApiKeyRequest(*body).
+			AdminUpdateIssuedApiKeyBody(*body).
 			Execute()
 		s.closeBody(httpResp)
 		s.Require().NoError(err)
@@ -632,19 +640,18 @@ func (s *APIKeyE2ETestSuite) TestUpdateMask() {
 		s.Equal("gold", updated.Metadata["tier"], "metadata not in mask should be unchanged")
 	})
 
-	s.Run("unknown field in update_mask query returns error", func() {
+	s.Run("unknown field in update_mask returns error", func() {
 		createReq := client.NewIssueApiKeyRequest()
 		createReq.SetName("Unknown Mask Key")
 		createReq.SetActorId("unknown-mask-test")
 		createResp := s.sdkIssueAPIKey(ctx, createReq)
 		keyID := createResp.IssuedApiKey.GetKeyId()
 
-		// AIP-134 update_mask is hidden from the SDK (auto-populated by the gateway from
-		// JSON body fields). Send the bad mask via raw HTTP query to exercise the
-		// server-side validation path.
-		bodyJSON := `{"issued_api_key":{"key_id":"` + keyID + `","name":"Should Fail"}}`
+		// The full update body carries update_mask; an unknown path must
+		// fail server-side validation instead of being silently ignored.
+		bodyJSON := `{"issued_api_key":{"key_id":"` + keyID + `","name":"Should Fail"},"update_mask":"nonexistentField"}`
 		req, err := http.NewRequestWithContext(ctx, http.MethodPatch,
-			s.testServer.HTTPURL+"/v2alpha1/admin/issuedApiKeys/"+keyID+"?update_mask=nonexistent_field",
+			s.testServer.HTTPURL+"/v2alpha1/admin/issuedApiKeys/"+keyID,
 			strings.NewReader(bodyJSON))
 		s.Require().NoError(err)
 		req.Header.Set("Content-Type", contentTypeJSON)

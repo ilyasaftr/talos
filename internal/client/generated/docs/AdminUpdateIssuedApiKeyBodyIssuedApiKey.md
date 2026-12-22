@@ -1,4 +1,4 @@
-# AdminUpdateIssuedApiKeyRequest
+# AdminUpdateIssuedApiKeyBodyIssuedApiKey
 
 ## Properties
 
@@ -28,545 +28,545 @@ Name | Type | Description | Notes
 
 ## Methods
 
-### NewAdminUpdateIssuedApiKeyRequest
+### NewAdminUpdateIssuedApiKeyBodyIssuedApiKey
 
-`func NewAdminUpdateIssuedApiKeyRequest() *AdminUpdateIssuedApiKeyRequest`
+`func NewAdminUpdateIssuedApiKeyBodyIssuedApiKey() *AdminUpdateIssuedApiKeyBodyIssuedApiKey`
 
-NewAdminUpdateIssuedApiKeyRequest instantiates a new AdminUpdateIssuedApiKeyRequest object
+NewAdminUpdateIssuedApiKeyBodyIssuedApiKey instantiates a new AdminUpdateIssuedApiKeyBodyIssuedApiKey object
 This constructor will assign default values to properties that have it defined,
 and makes sure properties required by API are set, but the set of arguments
 will change when the set of required properties is changed
 
-### NewAdminUpdateIssuedApiKeyRequestWithDefaults
+### NewAdminUpdateIssuedApiKeyBodyIssuedApiKeyWithDefaults
 
-`func NewAdminUpdateIssuedApiKeyRequestWithDefaults() *AdminUpdateIssuedApiKeyRequest`
+`func NewAdminUpdateIssuedApiKeyBodyIssuedApiKeyWithDefaults() *AdminUpdateIssuedApiKeyBodyIssuedApiKey`
 
-NewAdminUpdateIssuedApiKeyRequestWithDefaults instantiates a new AdminUpdateIssuedApiKeyRequest object
+NewAdminUpdateIssuedApiKeyBodyIssuedApiKeyWithDefaults instantiates a new AdminUpdateIssuedApiKeyBodyIssuedApiKey object
 This constructor will only assign default values to properties that have it defined,
 but it doesn't guarantee that properties required by API are set
 
 ### GetActorId
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetActorId() string`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetActorId() string`
 
 GetActorId returns the ActorId field if non-nil, zero value otherwise.
 
 ### GetActorIdOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetActorIdOk() (*string, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetActorIdOk() (*string, bool)`
 
 GetActorIdOk returns a tuple with the ActorId field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetActorId
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetActorId(v string)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetActorId(v string)`
 
 SetActorId sets ActorId field to given value.
 
 ### HasActorId
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasActorId() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasActorId() bool`
 
 HasActorId returns a boolean if a field has been set.
 
 ### GetCreateTime
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetCreateTime() time.Time`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetCreateTime() time.Time`
 
 GetCreateTime returns the CreateTime field if non-nil, zero value otherwise.
 
 ### GetCreateTimeOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetCreateTimeOk() (*time.Time, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetCreateTimeOk() (*time.Time, bool)`
 
 GetCreateTimeOk returns a tuple with the CreateTime field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetCreateTime
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetCreateTime(v time.Time)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetCreateTime(v time.Time)`
 
 SetCreateTime sets CreateTime field to given value.
 
 ### HasCreateTime
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasCreateTime() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasCreateTime() bool`
 
 HasCreateTime returns a boolean if a field has been set.
 
 ### GetCreatorEmail
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetCreatorEmail() string`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetCreatorEmail() string`
 
 GetCreatorEmail returns the CreatorEmail field if non-nil, zero value otherwise.
 
 ### GetCreatorEmailOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetCreatorEmailOk() (*string, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetCreatorEmailOk() (*string, bool)`
 
 GetCreatorEmailOk returns a tuple with the CreatorEmail field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetCreatorEmail
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetCreatorEmail(v string)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetCreatorEmail(v string)`
 
 SetCreatorEmail sets CreatorEmail field to given value.
 
 ### HasCreatorEmail
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasCreatorEmail() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasCreatorEmail() bool`
 
 HasCreatorEmail returns a boolean if a field has been set.
 
 ### GetCreatorId
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetCreatorId() string`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetCreatorId() string`
 
 GetCreatorId returns the CreatorId field if non-nil, zero value otherwise.
 
 ### GetCreatorIdOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetCreatorIdOk() (*string, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetCreatorIdOk() (*string, bool)`
 
 GetCreatorIdOk returns a tuple with the CreatorId field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetCreatorId
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetCreatorId(v string)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetCreatorId(v string)`
 
 SetCreatorId sets CreatorId field to given value.
 
 ### HasCreatorId
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasCreatorId() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasCreatorId() bool`
 
 HasCreatorId returns a boolean if a field has been set.
 
 ### GetCreatorName
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetCreatorName() string`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetCreatorName() string`
 
 GetCreatorName returns the CreatorName field if non-nil, zero value otherwise.
 
 ### GetCreatorNameOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetCreatorNameOk() (*string, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetCreatorNameOk() (*string, bool)`
 
 GetCreatorNameOk returns a tuple with the CreatorName field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetCreatorName
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetCreatorName(v string)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetCreatorName(v string)`
 
 SetCreatorName sets CreatorName field to given value.
 
 ### HasCreatorName
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasCreatorName() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasCreatorName() bool`
 
 HasCreatorName returns a boolean if a field has been set.
 
 ### GetDisplayPrefix
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetDisplayPrefix() string`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetDisplayPrefix() string`
 
 GetDisplayPrefix returns the DisplayPrefix field if non-nil, zero value otherwise.
 
 ### GetDisplayPrefixOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetDisplayPrefixOk() (*string, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetDisplayPrefixOk() (*string, bool)`
 
 GetDisplayPrefixOk returns a tuple with the DisplayPrefix field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetDisplayPrefix
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetDisplayPrefix(v string)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetDisplayPrefix(v string)`
 
 SetDisplayPrefix sets DisplayPrefix field to given value.
 
 ### HasDisplayPrefix
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasDisplayPrefix() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasDisplayPrefix() bool`
 
 HasDisplayPrefix returns a boolean if a field has been set.
 
 ### GetExpireTime
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetExpireTime() time.Time`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetExpireTime() time.Time`
 
 GetExpireTime returns the ExpireTime field if non-nil, zero value otherwise.
 
 ### GetExpireTimeOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetExpireTimeOk() (*time.Time, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetExpireTimeOk() (*time.Time, bool)`
 
 GetExpireTimeOk returns a tuple with the ExpireTime field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetExpireTime
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetExpireTime(v time.Time)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetExpireTime(v time.Time)`
 
 SetExpireTime sets ExpireTime field to given value.
 
 ### HasExpireTime
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasExpireTime() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasExpireTime() bool`
 
 HasExpireTime returns a boolean if a field has been set.
 
 ### GetExpiringSoon
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetExpiringSoon() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetExpiringSoon() bool`
 
 GetExpiringSoon returns the ExpiringSoon field if non-nil, zero value otherwise.
 
 ### GetExpiringSoonOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetExpiringSoonOk() (*bool, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetExpiringSoonOk() (*bool, bool)`
 
 GetExpiringSoonOk returns a tuple with the ExpiringSoon field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetExpiringSoon
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetExpiringSoon(v bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetExpiringSoon(v bool)`
 
 SetExpiringSoon sets ExpiringSoon field to given value.
 
 ### HasExpiringSoon
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasExpiringSoon() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasExpiringSoon() bool`
 
 HasExpiringSoon returns a boolean if a field has been set.
 
 ### GetIpRestriction
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetIpRestriction() IPRestriction`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetIpRestriction() IPRestriction`
 
 GetIpRestriction returns the IpRestriction field if non-nil, zero value otherwise.
 
 ### GetIpRestrictionOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetIpRestrictionOk() (*IPRestriction, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetIpRestrictionOk() (*IPRestriction, bool)`
 
 GetIpRestrictionOk returns a tuple with the IpRestriction field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetIpRestriction
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetIpRestriction(v IPRestriction)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetIpRestriction(v IPRestriction)`
 
 SetIpRestriction sets IpRestriction field to given value.
 
 ### HasIpRestriction
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasIpRestriction() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasIpRestriction() bool`
 
 HasIpRestriction returns a boolean if a field has been set.
 
 ### GetLastUsedTime
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetLastUsedTime() time.Time`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetLastUsedTime() time.Time`
 
 GetLastUsedTime returns the LastUsedTime field if non-nil, zero value otherwise.
 
 ### GetLastUsedTimeOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetLastUsedTimeOk() (*time.Time, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetLastUsedTimeOk() (*time.Time, bool)`
 
 GetLastUsedTimeOk returns a tuple with the LastUsedTime field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetLastUsedTime
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetLastUsedTime(v time.Time)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetLastUsedTime(v time.Time)`
 
 SetLastUsedTime sets LastUsedTime field to given value.
 
 ### HasLastUsedTime
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasLastUsedTime() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasLastUsedTime() bool`
 
 HasLastUsedTime returns a boolean if a field has been set.
 
 ### GetMetadata
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetMetadata() map[string]interface{}`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetMetadata() map[string]interface{}`
 
 GetMetadata returns the Metadata field if non-nil, zero value otherwise.
 
 ### GetMetadataOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetMetadataOk() (*map[string]interface{}, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetMetadataOk() (*map[string]interface{}, bool)`
 
 GetMetadataOk returns a tuple with the Metadata field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetMetadata
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetMetadata(v map[string]interface{})`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetMetadata(v map[string]interface{})`
 
 SetMetadata sets Metadata field to given value.
 
 ### HasMetadata
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasMetadata() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasMetadata() bool`
 
 HasMetadata returns a boolean if a field has been set.
 
 ### GetName
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetName() string`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetName() string`
 
 GetName returns the Name field if non-nil, zero value otherwise.
 
 ### GetNameOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetNameOk() (*string, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetNameOk() (*string, bool)`
 
 GetNameOk returns a tuple with the Name field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetName
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetName(v string)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetName(v string)`
 
 SetName sets Name field to given value.
 
 ### HasName
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasName() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasName() bool`
 
 HasName returns a boolean if a field has been set.
 
 ### GetPolicies
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetPolicies() []TokenPolicy`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetPolicies() []TokenPolicy`
 
 GetPolicies returns the Policies field if non-nil, zero value otherwise.
 
 ### GetPoliciesOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetPoliciesOk() (*[]TokenPolicy, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetPoliciesOk() (*[]TokenPolicy, bool)`
 
 GetPoliciesOk returns a tuple with the Policies field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetPolicies
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetPolicies(v []TokenPolicy)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetPolicies(v []TokenPolicy)`
 
 SetPolicies sets Policies field to given value.
 
 ### HasPolicies
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasPolicies() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasPolicies() bool`
 
 HasPolicies returns a boolean if a field has been set.
 
 ### GetRateLimitPolicy
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetRateLimitPolicy() RateLimitPolicy`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetRateLimitPolicy() RateLimitPolicy`
 
 GetRateLimitPolicy returns the RateLimitPolicy field if non-nil, zero value otherwise.
 
 ### GetRateLimitPolicyOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetRateLimitPolicyOk() (*RateLimitPolicy, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetRateLimitPolicyOk() (*RateLimitPolicy, bool)`
 
 GetRateLimitPolicyOk returns a tuple with the RateLimitPolicy field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetRateLimitPolicy
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetRateLimitPolicy(v RateLimitPolicy)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetRateLimitPolicy(v RateLimitPolicy)`
 
 SetRateLimitPolicy sets RateLimitPolicy field to given value.
 
 ### HasRateLimitPolicy
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasRateLimitPolicy() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasRateLimitPolicy() bool`
 
 HasRateLimitPolicy returns a boolean if a field has been set.
 
 ### GetRevocationDescription
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetRevocationDescription() string`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetRevocationDescription() string`
 
 GetRevocationDescription returns the RevocationDescription field if non-nil, zero value otherwise.
 
 ### GetRevocationDescriptionOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetRevocationDescriptionOk() (*string, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetRevocationDescriptionOk() (*string, bool)`
 
 GetRevocationDescriptionOk returns a tuple with the RevocationDescription field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetRevocationDescription
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetRevocationDescription(v string)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetRevocationDescription(v string)`
 
 SetRevocationDescription sets RevocationDescription field to given value.
 
 ### HasRevocationDescription
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasRevocationDescription() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasRevocationDescription() bool`
 
 HasRevocationDescription returns a boolean if a field has been set.
 
 ### GetRevocationReason
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetRevocationReason() RevocationReason`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetRevocationReason() RevocationReason`
 
 GetRevocationReason returns the RevocationReason field if non-nil, zero value otherwise.
 
 ### GetRevocationReasonOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetRevocationReasonOk() (*RevocationReason, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetRevocationReasonOk() (*RevocationReason, bool)`
 
 GetRevocationReasonOk returns a tuple with the RevocationReason field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetRevocationReason
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetRevocationReason(v RevocationReason)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetRevocationReason(v RevocationReason)`
 
 SetRevocationReason sets RevocationReason field to given value.
 
 ### HasRevocationReason
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasRevocationReason() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasRevocationReason() bool`
 
 HasRevocationReason returns a boolean if a field has been set.
 
 ### GetScopes
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetScopes() []string`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetScopes() []string`
 
 GetScopes returns the Scopes field if non-nil, zero value otherwise.
 
 ### GetScopesOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetScopesOk() (*[]string, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetScopesOk() (*[]string, bool)`
 
 GetScopesOk returns a tuple with the Scopes field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetScopes
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetScopes(v []string)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetScopes(v []string)`
 
 SetScopes sets Scopes field to given value.
 
 ### HasScopes
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasScopes() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasScopes() bool`
 
 HasScopes returns a boolean if a field has been set.
 
 ### GetStatus
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetStatus() KeyStatus`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetStatus() KeyStatus`
 
 GetStatus returns the Status field if non-nil, zero value otherwise.
 
 ### GetStatusOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetStatusOk() (*KeyStatus, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetStatusOk() (*KeyStatus, bool)`
 
 GetStatusOk returns a tuple with the Status field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetStatus
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetStatus(v KeyStatus)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetStatus(v KeyStatus)`
 
 SetStatus sets Status field to given value.
 
 ### HasStatus
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasStatus() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasStatus() bool`
 
 HasStatus returns a boolean if a field has been set.
 
 ### GetTokenKind
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetTokenKind() TokenKind`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetTokenKind() TokenKind`
 
 GetTokenKind returns the TokenKind field if non-nil, zero value otherwise.
 
 ### GetTokenKindOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetTokenKindOk() (*TokenKind, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetTokenKindOk() (*TokenKind, bool)`
 
 GetTokenKindOk returns a tuple with the TokenKind field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetTokenKind
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetTokenKind(v TokenKind)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetTokenKind(v TokenKind)`
 
 SetTokenKind sets TokenKind field to given value.
 
 ### HasTokenKind
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasTokenKind() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasTokenKind() bool`
 
 HasTokenKind returns a boolean if a field has been set.
 
 ### GetUpdateTime
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetUpdateTime() time.Time`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetUpdateTime() time.Time`
 
 GetUpdateTime returns the UpdateTime field if non-nil, zero value otherwise.
 
 ### GetUpdateTimeOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetUpdateTimeOk() (*time.Time, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetUpdateTimeOk() (*time.Time, bool)`
 
 GetUpdateTimeOk returns a tuple with the UpdateTime field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetUpdateTime
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetUpdateTime(v time.Time)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetUpdateTime(v time.Time)`
 
 SetUpdateTime sets UpdateTime field to given value.
 
 ### HasUpdateTime
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasUpdateTime() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasUpdateTime() bool`
 
 HasUpdateTime returns a boolean if a field has been set.
 
 ### GetVisibility
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetVisibility() KeyVisibility`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetVisibility() KeyVisibility`
 
 GetVisibility returns the Visibility field if non-nil, zero value otherwise.
 
 ### GetVisibilityOk
 
-`func (o *AdminUpdateIssuedApiKeyRequest) GetVisibilityOk() (*KeyVisibility, bool)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) GetVisibilityOk() (*KeyVisibility, bool)`
 
 GetVisibilityOk returns a tuple with the Visibility field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetVisibility
 
-`func (o *AdminUpdateIssuedApiKeyRequest) SetVisibility(v KeyVisibility)`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) SetVisibility(v KeyVisibility)`
 
 SetVisibility sets Visibility field to given value.
 
 ### HasVisibility
 
-`func (o *AdminUpdateIssuedApiKeyRequest) HasVisibility() bool`
+`func (o *AdminUpdateIssuedApiKeyBodyIssuedApiKey) HasVisibility() bool`
 
 HasVisibility returns a boolean if a field has been set.
 
