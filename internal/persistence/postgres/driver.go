@@ -657,7 +657,7 @@ func (d *Driver) ListIssuedAPIKeysByOrganization(ctx context.Context, organizati
 	ctx, span := tracing.Start(ctx, "persistence.ListIssuedAPIKeysByOrganization", attribute.Int64("limit", limit))
 	defer otelx.End(span, &err)
 	rows, err := d.q.ListIssuedAPIKeysByOrganization(ctx, dbpg.ListIssuedAPIKeysByOrganizationParams{
-		NID: networkID, OrganizationID: nullString(organizationID),
+		NID: networkID, OrganizationID: organizationID,
 		StatusFilter: nullableStatus(statusFilter), CursorKeyID: nullString(cursorKeyID),
 		PageLimit: int32(limit), //nolint:gosec // limit is bounded by pagination
 	})
