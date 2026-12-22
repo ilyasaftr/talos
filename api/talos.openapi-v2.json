@@ -636,114 +636,12 @@
             "type": "string"
           },
           {
-            "name": "issued_api_key",
+            "name": "body",
             "in": "body",
             "required": true,
             "schema": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "actor_id": {
-                  "type": "string"
-                },
-                "scopes": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "metadata": {
-                  "type": "object",
-                  "description": "metadata is a free-form JSON object for caller-defined attributes\n(e.g., source, environment, tags). Values may be strings, numbers,\nbooleans, arrays, objects, or null. Total serialized size is capped\nat 4KB. AIP-148 metadata field."
-                },
-                "status": {
-                  "$ref": "#/definitions/KeyStatus"
-                },
-                "create_time": {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                "update_time": {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                "expire_time": {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                "last_used_time": {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                "rate_limit_policy": {
-                  "$ref": "#/definitions/RateLimitPolicy"
-                },
-                "revocation_reason": {
-                  "$ref": "#/definitions/RevocationReason"
-                },
-                "revocation_description": {
-                  "type": "string",
-                  "description": "revocation_description provides free-form context for a revocation.\nOnly set when revocation_reason is PRIVILEGE_WITHDRAWN.\nJSON API change: field was formerly revocation_reason_text. Field number 13\nis unchanged so the change is wire-compatible for binary proto encoding."
-                },
-                "ip_restriction": {
-                  "$ref": "#/definitions/IPRestriction"
-                },
-                "visibility": {
-                  "$ref": "#/definitions/KeyVisibility"
-                },
-                "token_kind": {
-                  "$ref": "#/definitions/TokenKind"
-                },
-                "policies": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "$ref": "#/definitions/TokenPolicy"
-                  },
-                  "description": "policies is the authoritative per-organization permission binding.\nscopes remains the flat union for display only; enforcement must\nuse policies."
-                },
-                "creator_id": {
-                  "type": "string"
-                },
-                "creator_name": {
-                  "type": "string"
-                },
-                "creator_email": {
-                  "type": "string"
-                },
-                "expiring_soon": {
-                  "type": "boolean",
-                  "description": "expiring_soon is true when the key is active and expires within\n14 days. Computed at read time, never persisted."
-                },
-                "display_prefix": {
-                  "type": "string",
-                  "description": "display_prefix is the token prefix without the trailing underscore\n(for example \"klawu_uat\"), safe to show in inventory UIs."
-                }
-              },
-              "description": "IssuedApiKey represents an API key issued (generated) by Talos.\nRoot keys are opaque checksummed tokens (klawu_uat_/klawu_oat_/klawu_pat_)\nstored only as a SHA-256 hash. The pre-2026 v1 format is rejected.\nDerived tokens (JWT/Macaroon) are created via DeriveToken and are stateless (not stored)."
+              "$ref": "#/definitions/AdminUpdateIssuedApiKeyBody"
             }
-          },
-          {
-            "name": "update_mask",
-            "description": "The list of fields to update. See AIP-134.",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "never_expire_acknowledged",
-            "description": "Required when update_mask clears expire_time (never-expire).",
-            "in": "query",
-            "required": false,
-            "type": "boolean"
-          },
-          {
-            "name": "ceiling.allow_never_expire",
-            "in": "query",
-            "required": false,
-            "type": "boolean"
           }
         ],
         "tags": [
@@ -1138,6 +1036,108 @@
         }
       },
       "description": "RotateIssuedApiKeyRequest is the request for AdminRotateIssuedApiKey.\n\nRotation is a custom method (AIP-136) that swaps an active key for a new\none with a fresh secret and key_id, then revokes the old key. It is not a\npartial update, so it does not carry an update_mask. Mutable fields use\npresence-based semantics: an absent field inherits from the old key, while\na present field (including an explicitly empty value) overrides."
+    },
+    "AdminUpdateIssuedApiKeyBody": {
+      "type": "object",
+      "properties": {
+        "issued_api_key": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "actor_id": {
+              "type": "string"
+            },
+            "scopes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "metadata": {
+              "type": "object",
+              "description": "metadata is a free-form JSON object for caller-defined attributes\n(e.g., source, environment, tags). Values may be strings, numbers,\nbooleans, arrays, objects, or null. Total serialized size is capped\nat 4KB. AIP-148 metadata field."
+            },
+            "status": {
+              "$ref": "#/definitions/KeyStatus"
+            },
+            "create_time": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "update_time": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "expire_time": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "last_used_time": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "rate_limit_policy": {
+              "$ref": "#/definitions/RateLimitPolicy"
+            },
+            "revocation_reason": {
+              "$ref": "#/definitions/RevocationReason"
+            },
+            "revocation_description": {
+              "type": "string",
+              "description": "revocation_description provides free-form context for a revocation.\nOnly set when revocation_reason is PRIVILEGE_WITHDRAWN.\nJSON API change: field was formerly revocation_reason_text. Field number 13\nis unchanged so the change is wire-compatible for binary proto encoding."
+            },
+            "ip_restriction": {
+              "$ref": "#/definitions/IPRestriction"
+            },
+            "visibility": {
+              "$ref": "#/definitions/KeyVisibility"
+            },
+            "token_kind": {
+              "$ref": "#/definitions/TokenKind"
+            },
+            "policies": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "$ref": "#/definitions/TokenPolicy"
+              },
+              "description": "policies is the authoritative per-organization permission binding.\nscopes remains the flat union for display only; enforcement must\nuse policies."
+            },
+            "creator_id": {
+              "type": "string"
+            },
+            "creator_name": {
+              "type": "string"
+            },
+            "creator_email": {
+              "type": "string"
+            },
+            "expiring_soon": {
+              "type": "boolean",
+              "description": "expiring_soon is true when the key is active and expires within\n14 days. Computed at read time, never persisted."
+            },
+            "display_prefix": {
+              "type": "string",
+              "description": "display_prefix is the token prefix without the trailing underscore\n(for example \"klawu_uat\"), safe to show in inventory UIs."
+            }
+          },
+          "description": "IssuedApiKey represents an API key issued (generated) by Talos.\nRoot keys are opaque checksummed tokens (klawu_uat_/klawu_oat_/klawu_pat_)\nstored only as a SHA-256 hash. The pre-2026 v1 format is rejected.\nDerived tokens (JWT/Macaroon) are created via DeriveToken and are stateless (not stored)."
+        },
+        "update_mask": {
+          "type": "string",
+          "description": "The list of fields to update. See AIP-134."
+        },
+        "never_expire_acknowledged": {
+          "type": "boolean",
+          "description": "Required when update_mask clears expire_time (never-expire)."
+        },
+        "ceiling": {
+          "$ref": "#/definitions/PermissionCeiling"
+        }
+      },
+      "description": "UpdateIssuedApiKeyRequest is the request for AdminUpdateIssuedApiKey.\n\nFollows AIP-134: the resource being updated is embedded directly. The\n`key_id` inside `issued_api_key` identifies which key to update, and only\nfields listed in `update_mask` are applied. Server-managed fields on\nIssuedApiKey (status, timestamps, revocation_*) are ignored on input."
     },
     "Any": {
       "type": "object",
@@ -1899,6 +1899,10 @@
         "credential": {
           "type": "string",
           "title": "API key or derived token (klawu_uat_/klawu_oat_/klawu_pat_ issued token, imported key, JWT, or macaroon)"
+        },
+        "client_ip": {
+          "type": "string",
+          "description": "Original caller IP for the token IP allowlist, supplied by the\ntrusted internal verifier (core introspection). Honored only on\nthe admin verify routes; IP-restricted tokens fail closed when\nit is absent."
         }
       }
     },

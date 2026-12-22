@@ -14,7 +14,18 @@ import (
 
 type contextKey int
 
-const requestInfoKey contextKey = iota
+const (
+	requestInfoKey contextKey = iota
+	forwardedIPKey
+)
+
+// WithForwardedIP records the original caller IP supplied by the
+// trusted internal verifier (core introspection) on an admin verify
+// request. It wins over the HTTP peer address, which on that path is
+// the verifier's own container IP.
+func WithForwardedIP(ctx context.Context, ip net.IP) context.Context {
+	return context.WithValue(ctx, forwardedIPKey, ip)
+}
 
 // RequestInfo holds all IP-related request headers for deferred resolution.
 // Captured once by middleware; resolved per-key at verification time.
@@ -74,6 +85,9 @@ func ParseSource(s string) int32 {
 // Falls back to RemoteAddr if the chosen header is empty.
 // The source parameter maps to the ClientIPSource proto enum values.
 func ResolveClientIP(ctx context.Context, source int32) net.IP {
+	if ip, ok := ctx.Value(forwardedIPKey).(net.IP); ok && ip != nil {
+		return ip
+	}
 	info, ok := ctx.Value(requestInfoKey).(RequestInfo)
 	if !ok {
 		return nil

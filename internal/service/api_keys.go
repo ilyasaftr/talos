@@ -303,13 +303,13 @@ func (s *Admin) IssueApiKey(ctx context.Context, req *talosv2alpha1.IssueApiKeyR
 		return nil, err
 	}
 
-	kind := resolveTokenKind(req.GetTokenKind(), normalized.Fields.Metadata, normalized.ActorID)
-	creator := resolveCreator(req.GetCreatorId(), req.GetCreatorName(), req.GetCreatorEmail(), normalized.Fields.Metadata)
+	kind := resolveTokenKind(req.GetTokenKind(), normalized.ActorID)
+	creator := resolveCreator(req.GetCreatorId(), req.GetCreatorName(), req.GetCreatorEmail())
 	reqScopes, err := sqlutil.UnmarshalScopes(normalized.Fields.Scopes)
 	if err != nil {
 		return nil, wrapDecodePersistedScopesError(err)
 	}
-	policies, union, err := resolvePolicies(req.GetPolicies(), normalized.Fields.Metadata, reqScopes)
+	policies, union, err := resolvePolicies(req.GetPolicies(), reqScopes)
 	if err != nil {
 		return nil, err
 	}
@@ -534,7 +534,7 @@ func (s *Admin) mergeRotationParams(ctx context.Context, req *talosv2alpha1.Rota
 	p.TokenPrefix = prefix
 	p.SecretHash = secretHash
 	p.TokenKind = int32(tokenKindFromDB(oldKey.TokenKind))
-	creator := resolveCreator(req.GetCreatorId(), req.GetCreatorName(), req.GetCreatorEmail(), nil)
+	creator := resolveCreator(req.GetCreatorId(), req.GetCreatorName(), req.GetCreatorEmail())
 	if creator.ID == "" {
 		creator.ID = sqlutil.Deref(oldKey.CreatorID)
 		creator.Name = sqlutil.Deref(oldKey.CreatorName)
@@ -576,7 +576,7 @@ func (s *Admin) mergeRotationParams(ctx context.Context, req *talosv2alpha1.Rota
 	switch {
 	case len(req.GetPolicies()) > 0:
 		var union []string
-		policies, union, err = resolvePolicies(req.GetPolicies(), nil, req.GetScopes())
+		policies, union, err = resolvePolicies(req.GetPolicies(), req.GetScopes())
 		if err != nil {
 			return p, err
 		}
@@ -921,7 +921,7 @@ func (s *Admin) resolveUpdatePoliciesAndExpiry(
 	policiesUpdated := (mask.useMask && mask.has("policies")) || (!mask.useMask && len(patchPolicies) > 0)
 	if policiesUpdated {
 		var union []string
-		policies, union, err = resolvePolicies(patchPolicies, nil, nil)
+		policies, union, err = resolvePolicies(patchPolicies, nil)
 		if err != nil {
 			return nil, nil, false, nil, err
 		}
@@ -1398,13 +1398,13 @@ func (s *Admin) ImportAPIKey(ctx context.Context, req *talosv2alpha1.ImportApiKe
 		return nil, err
 	}
 
-	kind := resolveTokenKind(req.GetTokenKind(), normalized.Fields.Metadata, normalized.ActorID)
-	creator := resolveCreator(req.GetCreatorId(), req.GetCreatorName(), req.GetCreatorEmail(), normalized.Fields.Metadata)
+	kind := resolveTokenKind(req.GetTokenKind(), normalized.ActorID)
+	creator := resolveCreator(req.GetCreatorId(), req.GetCreatorName(), req.GetCreatorEmail())
 	reqScopes, err := sqlutil.UnmarshalScopes(normalized.Fields.Scopes)
 	if err != nil {
 		return nil, wrapDecodePersistedScopesError(err)
 	}
-	policies, union, err := resolvePolicies(req.GetPolicies(), normalized.Fields.Metadata, reqScopes)
+	policies, union, err := resolvePolicies(req.GetPolicies(), reqScopes)
 	if err != nil {
 		return nil, err
 	}
@@ -1594,10 +1594,10 @@ func (s *Admin) BatchImportAPIKeys(ctx context.Context, req *talosv2alpha1.Batch
 			continue
 		}
 
-		kind := resolveTokenKind(keyReq.GetTokenKind(), normalized.Fields.Metadata, normalized.ActorID)
-		creator := resolveCreator(keyReq.GetCreatorId(), keyReq.GetCreatorName(), keyReq.GetCreatorEmail(), normalized.Fields.Metadata)
+		kind := resolveTokenKind(keyReq.GetTokenKind(), normalized.ActorID)
+		creator := resolveCreator(keyReq.GetCreatorId(), keyReq.GetCreatorName(), keyReq.GetCreatorEmail())
 		reqScopes, _ := sqlutil.UnmarshalScopes(normalized.Fields.Scopes)
-		policies, union, polErr := resolvePolicies(keyReq.GetPolicies(), normalized.Fields.Metadata, reqScopes)
+		policies, union, polErr := resolvePolicies(keyReq.GetPolicies(), reqScopes)
 		if polErr == nil {
 			polErr = checkCeiling(policies, union, keyReq.GetCeiling())
 		}
