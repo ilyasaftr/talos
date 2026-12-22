@@ -227,8 +227,8 @@ FROM issued_api_keys
 WHERE nid = sqlc.arg(nid)
   AND (actor_id = 'org:' || sqlc.arg(organization_id)::text
        OR policies @> jsonb_build_array(jsonb_build_object('organization_ids', jsonb_build_array(sqlc.arg(organization_id)::text))))
-  AND (sqlc.narg(status_filter) IS NULL OR status = sqlc.narg(status_filter))
-  AND (sqlc.narg(cursor_key_id) IS NULL OR key_id < sqlc.narg(cursor_key_id))
+  AND (sqlc.narg(status_filter)::int IS NULL OR status = sqlc.narg(status_filter))
+  AND (sqlc.narg(cursor_key_id)::text IS NULL OR key_id < sqlc.narg(cursor_key_id))
 ORDER BY key_id DESC
 LIMIT sqlc.arg(page_limit);
 
