@@ -19,12 +19,27 @@ type CreateKeyRequest struct {
 	ExpiresAt *time.Time
 }
 
+// TTLOptions carries the TTL policy for a mint/import/rotate request.
+type TTLOptions struct {
+	// Default applies when ttl is omitted; <=0 means the 90-day default.
+	Default time.Duration
+	// Max caps finite TTLs; <=0 means no cap.
+	Max time.Duration
+	// NeverAcknowledged is the explicit warned-choice flag required
+	// for an explicit ttl of 0s.
+	NeverAcknowledged bool
+	// AllowNever is the admin/ceiling ceiling for never-expire.
+	AllowNever bool
+}
+
+// DefaultTTL is the mint default when no project default is set: 90 days.
+const DefaultTTL = 90 * 24 * time.Hour
+
 // ValidateAndNormalizeIssueRequest validates and normalizes an IssueApiKeyRequest.
 // Returns a CreateKeyRequest ready for service layer processing.
 func ValidateAndNormalizeIssueRequest(
 	req *talosv2alpha1.IssueApiKeyRequest,
-	defaultTTL time.Duration,
-	maxTTL time.Duration,
+	opts TTLOptions,
 ) (CreateKeyRequest, error) {
 	// Normalize fields
 	fields, err := NormalizeCreateFields(
@@ -47,9 +62,7 @@ func ValidateAndNormalizeIssueRequest(
 		return CreateKeyRequest{}, err
 	}
 
-	// Convert TTL, falling back to the project default when caller omits it.
-	// A TTL of 0 (explicit `0s`) means never expire and produces a nil ExpiresAt.
-	ttl, err := resolveTTL(req.GetTtl(), defaultTTL, maxTTL)
+	ttl, err := ResolveTTL(req.GetTtl(), opts)
 	if err != nil {
 		return CreateKeyRequest{}, err
 	}
@@ -80,12 +93,10 @@ type ImportKeyRequest struct {
 }
 
 // ValidateAndNormalizeImportRequest validates and normalizes an ImportApiKeyRequest.
-// defaultTTL is applied when the caller provides no TTL; maxTTL caps the final TTL
-// (0 means no cap). These follow the same semantics as ValidateAndNormalizeIssueRequest.
+// TTL semantics follow ValidateAndNormalizeIssueRequest.
 func ValidateAndNormalizeImportRequest(
 	req *talosv2alpha1.ImportApiKeyRequest,
-	defaultTTL time.Duration,
-	maxTTL time.Duration,
+	opts TTLOptions,
 ) (ImportKeyRequest, error) {
 	// Validate required fields
 	if req.GetRawKey() == "" {
@@ -116,9 +127,7 @@ func ValidateAndNormalizeImportRequest(
 		return ImportKeyRequest{}, err
 	}
 
-	// Convert TTL, falling back to the project default when caller omits it.
-	// A TTL of 0 (explicit `0s`) means never expire and produces a nil ExpiresAt.
-	ttl, err := resolveTTL(req.GetTtl(), defaultTTL, maxTTL)
+	ttl, err := ResolveTTL(req.GetTtl(), opts)
 	if err != nil {
 		return ImportKeyRequest{}, err
 	}
@@ -139,25 +148,39 @@ func ValidateAndNormalizeImportRequest(
 	}, nil
 }
 
-// resolveTTL produces a concrete TTL from the proto request. Callers that omit
-// TTL get the project default; over-max TTLs are rejected. A TTL of 0
-// (explicit `0s` or a `default_ttl` of `0s`) means never expire and returns
-// 0 with a nil ExpiresAt upstream. TTLs between 0 and 1s (exclusive) are
-// rejected to preserve the original 1s minimum while allowing the 0s sentinel.
-// Derived tokens still reject 0 separately.
-func resolveTTL(
-	pbDuration *durationpb.Duration,
-	defaultTTL, maxTTL time.Duration,
-) (time.Duration, error) {
-	ttl := ConvertTTL(pbDuration, defaultTTL)
+// ResolveTTL produces a concrete TTL from the proto request.
+//
+//   - Omitted ttl: the project default, or 90 days when unset. Never
+//     a never-expire default.
+//   - Explicit 0s: never-expire, only with NeverAcknowledged and only
+//     when the admin/ceiling ceiling allows it. Returns 0.
+//   - Finite ttl: at least 1s and at most Max when a cap is set.
+func ResolveTTL(pbDuration *durationpb.Duration, opts TTLOptions) (time.Duration, error) {
+	if pbDuration == nil {
+		ttl := opts.Default
+		if ttl <= 0 {
+			ttl = DefaultTTL
+		}
+		if opts.Max > 0 && ttl > opts.Max {
+			return 0, errdef.BadRequest(fmt.Sprintf("ttl %s exceeds the project maximum of %s", ttl, opts.Max))
+		}
+		return ttl, nil
+	}
+	ttl := pbDuration.AsDuration()
 	if ttl == 0 {
+		if !opts.NeverAcknowledged {
+			return 0, errdef.BadRequest("never-expire requires never_expire_acknowledged=true: it is an explicit, warned choice, not a default")
+		}
+		if !opts.AllowNever {
+			return 0, errdef.BadRequest("never-expire is not allowed by the configured ceiling")
+		}
 		return 0, nil
 	}
 	if ttl < time.Second {
 		return 0, errdef.BadRequest("ttl must be at least 1s or 0s for never-expire")
 	}
-	if maxTTL > 0 && ttl > maxTTL {
-		return 0, errdef.BadRequest(fmt.Sprintf("ttl %s exceeds the project maximum of %s", ttl, maxTTL))
+	if opts.Max > 0 && ttl > opts.Max {
+		return 0, errdef.BadRequest(fmt.Sprintf("ttl %s exceeds the project maximum of %s", ttl, opts.Max))
 	}
 	return ttl, nil
 }

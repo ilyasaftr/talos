@@ -26,10 +26,10 @@ talos keys imported batch-import --file keys.json [flags]
 ### Options
 
 ```
-      --file string     Path to JSON file with key array, or '-' for stdin
-      --format string   Set the output format. One of table, json, yaml, json-pretty, jsonpath and jsonpointer. (default "table")
-  -h, --help            help for batch-import
-  -q, --quiet           Be quiet with output printing.
+      --file string          Path to JSON file with key array, or '-' for stdin
+      --format string        Set the output format. One of table, json, yaml, json-pretty, jsonpath and jsonpointer. (default "table")
+  -h, --help[=true|false]    help for batch-import
+  -q, --quiet[=true|false]   Be quiet with output printing.
 ```
 
 ### Options inherited from parent commands

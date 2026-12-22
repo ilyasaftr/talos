@@ -273,6 +273,7 @@ func TestDbKeyToVerifyResponse_JSONRoundTrip(t *testing.T) {
 				"window": "60s",
 				"unit": "requests"
 			},
+			"displayPrefix": "klawu_pat",
 			"visibility": "KEY_VISIBILITY_PUBLIC"
 		}`, string(data))
 

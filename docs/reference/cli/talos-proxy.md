@@ -25,7 +25,7 @@ talos proxy [flags]
 ### Options
 
 ```
-  -h, --help   help for proxy
+  -h, --help[=true|false]   help for proxy
 ```
 
 ### Options inherited from parent commands

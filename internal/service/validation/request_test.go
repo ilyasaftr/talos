@@ -194,7 +194,7 @@ func TestValidateAndNormalizeIssueRequest(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := ValidateAndNormalizeIssueRequest(tt.req, defaultTTL, 0)
+			got, err := ValidateAndNormalizeIssueRequest(tt.req, TTLOptions{Default: defaultTTL, NeverAcknowledged: true, AllowNever: true})
 			if (err != nil) != tt.wantErr {
 				t.Errorf("ValidateAndNormalizeIssueRequest() error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -398,7 +398,7 @@ func TestValidateAndNormalizeImportRequest(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := ValidateAndNormalizeImportRequest(tt.req, 24*time.Hour, 0)
+			got, err := ValidateAndNormalizeImportRequest(tt.req, TTLOptions{Default: 24 * time.Hour, NeverAcknowledged: true, AllowNever: true})
 			if (err != nil) != tt.wantErr {
 				t.Errorf("ValidateAndNormalizeImportRequest() error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -500,7 +500,7 @@ func TestValidateAndNormalizeIssueRequest_MaxTTL(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := ValidateAndNormalizeIssueRequest(tt.req, defaultTTL, tt.maxTTL)
+			got, err := ValidateAndNormalizeIssueRequest(tt.req, TTLOptions{Default: defaultTTL, Max: tt.maxTTL, NeverAcknowledged: true, AllowNever: true})
 			if (err != nil) != tt.wantErr {
 				t.Errorf("ValidateAndNormalizeIssueRequest() error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -594,7 +594,7 @@ func TestValidateAndNormalizeImportRequest_MaxTTL(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := ValidateAndNormalizeImportRequest(tt.req, defaultTTL, tt.maxTTL)
+			got, err := ValidateAndNormalizeImportRequest(tt.req, TTLOptions{Default: defaultTTL, Max: tt.maxTTL, NeverAcknowledged: true, AllowNever: true})
 			if (err != nil) != tt.wantErr {
 				t.Errorf("ValidateAndNormalizeImportRequest() error = %v, wantErr %v", err, tt.wantErr)
 				return

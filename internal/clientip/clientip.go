@@ -51,6 +51,25 @@ func WithRequestInfo(ctx context.Context, r *http.Request) context.Context {
 	return context.WithValue(ctx, requestInfoKey, info)
 }
 
+// ParseSource maps a configured client_ip_source name to its enum value.
+// Unknown names fall back to 0 (remote address).
+func ParseSource(s string) int32 {
+	switch s {
+	case "CLIENT_IP_SOURCE_REMOTE_ADDR":
+		return 1
+	case "CLIENT_IP_SOURCE_CF_CONNECTING_IP":
+		return 2
+	case "CLIENT_IP_SOURCE_X_FORWARDED_FOR":
+		return 3
+	case "CLIENT_IP_SOURCE_X_REAL_IP":
+		return 4
+	case "CLIENT_IP_SOURCE_TRUE_CLIENT_IP":
+		return 5
+	default:
+		return 0
+	}
+}
+
 // ResolveClientIP extracts the client IP using the specified source strategy.
 // Falls back to RemoteAddr if the chosen header is empty.
 // The source parameter maps to the ClientIPSource proto enum values.

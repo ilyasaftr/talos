@@ -45,9 +45,9 @@ talos migrate status [flags]
 ### Options
 
 ```
-      --block             Block until all migrations have been applied
-      --database string   database DSN (overrides DB_DSN)
-  -h, --help              help for status
+      --block[=true|false]   Block until all migrations have been applied
+      --database string      database DSN (overrides DB_DSN)
+  -h, --help[=true|false]    help for status
 ```
 
 ### Options inherited from parent commands

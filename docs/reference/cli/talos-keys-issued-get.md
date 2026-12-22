@@ -21,9 +21,9 @@ talos keys issued get [key-id] [flags]
 ### Options
 
 ```
-      --format string   Set the output format. One of table, json, yaml, json-pretty, jsonpath and jsonpointer. (default "table")
-  -h, --help            help for get
-  -q, --quiet           Be quiet with output printing.
+      --format string        Set the output format. One of table, json, yaml, json-pretty, jsonpath and jsonpointer. (default "table")
+  -h, --help[=true|false]    help for get
+  -q, --quiet[=true|false]   Be quiet with output printing.
 ```
 
 ### Options inherited from parent commands

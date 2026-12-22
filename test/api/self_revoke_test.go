@@ -59,28 +59,22 @@ func (s *APIKeyE2ETestSuite) TestPublic_SelfRevoke() {
 		s.Equal(client.REVOCATIONREASON_REVOCATION_REASON_SUPERSEDED, getResp.GetRevocationReason())
 	})
 
-	s.Run("self-revoke rejects PRIVILEGE_WITHDRAWN", func() {
+	// Self-revoke is unauthenticated proof-of-possession and must not
+	// be an oracle: every credential shape gets the same empty success.
+	s.Run("self-revoke PRIVILEGE_WITHDRAWN is downgraded, still revokes", func() {
 		_, secret := s.testServer.CreateTestAPIKey(s.T(), "Self-Revoke Privilege Test")
 
-		req := client.NewSelfRevokeApiKeyRequest()
-		req.SetCredential(secret)
-		req.SetReason(client.REVOCATIONREASON_REVOCATION_REASON_PRIVILEGE_WITHDRAWN)
-		httpResp, err := s.sdkSelfRevokeExpectError(ctx, req)
-		s.requireHTTPErrorContains(err, httpResp, "PRIVILEGE_WITHDRAWN")
+		s.sdkSelfRevoke(ctx, secret, client.REVOCATIONREASON_REVOCATION_REASON_PRIVILEGE_WITHDRAWN)
+		verifyResp := s.testServer.VerifyTestToken(s.T(), secret)
+		s.False(verifyResp.GetIsValid())
 	})
 
-	s.Run("self-revoke rejects empty credential", func() {
-		req := client.NewSelfRevokeApiKeyRequest()
-		req.SetCredential("")
-		httpResp, err := s.sdkSelfRevokeExpectError(ctx, req)
-		s.requireHTTPError(err, httpResp, http.StatusBadRequest)
+	s.Run("self-revoke empty credential is indistinguishable success", func() {
+		s.sdkSelfRevoke(ctx, "", client.REVOCATIONREASON_REVOCATION_REASON_KEY_COMPROMISE)
 	})
 
-	s.Run("self-revoke invalid credential returns error", func() {
-		req := client.NewSelfRevokeApiKeyRequest()
-		req.SetCredential("totally-invalid-credential-xyz")
-		_, err := s.sdkSelfRevokeExpectError(ctx, req)
-		s.Require().Error(err)
+	s.Run("self-revoke invalid credential is indistinguishable success", func() {
+		s.sdkSelfRevoke(ctx, "totally-invalid-credential-xyz", client.REVOCATIONREASON_REVOCATION_REASON_KEY_COMPROMISE)
 	})
 
 	s.Run("self-revoke already revoked key is idempotent", func() {

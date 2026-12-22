@@ -19,14 +19,22 @@ var _ MappedNullable = &AdminRotateIssuedApiKeyBody{}
 
 // AdminRotateIssuedApiKeyBody RotateIssuedApiKeyRequest is the request for AdminRotateIssuedApiKey.  Rotation is a custom method (AIP-136) that swaps an active key for a new one with a fresh secret and key_id, then revokes the old key. It is not a partial update, so it does not carry an update_mask. Mutable fields use presence-based semantics: an absent field inherits from the old key, while a present field (including an explicitly empty value) overrides.
 type AdminRotateIssuedApiKeyBody struct {
-	IpRestriction *IPRestriction `json:"ip_restriction,omitempty"`
+	Ceiling       *PermissionCeiling `json:"ceiling,omitempty"`
+	CreatorEmail  *string            `json:"creator_email,omitempty"`
+	CreatorId     *string            `json:"creator_id,omitempty"`
+	CreatorName   *string            `json:"creator_name,omitempty"`
+	IpRestriction *IPRestriction     `json:"ip_restriction,omitempty"`
 	// metadata for the new API key. Absent (nil) inherits from the old key; present (including empty Struct) overrides.
 	Metadata map[string]interface{} `json:"metadata,omitempty"`
 	// name for the new API key. Absent (HasName() == false) inherits from the old key; present (including empty string) overrides.
-	Name            *string          `json:"name,omitempty"`
-	RateLimitPolicy *RateLimitPolicy `json:"rate_limit_policy,omitempty"`
+	Name                    *string          `json:"name,omitempty"`
+	NeverExpireAcknowledged *bool            `json:"never_expire_acknowledged,omitempty"`
+	Policies                []TokenPolicy    `json:"policies,omitempty"`
+	RateLimitPolicy         *RateLimitPolicy `json:"rate_limit_policy,omitempty"`
 	// scopes for the new API key. Absent (nil slice) inherits from the old key; present (including empty list) overrides.
-	Scopes               []string       `json:"scopes,omitempty"`
+	Scopes []string `json:"scopes,omitempty"`
+	// ttl for the new key. Absent inherits the old key's absolute expire_time; present sets expiry to now+ttl, so expiry is editable on roll. Explicit 0s means never-expire and requires never_expire_acknowledged=true.
+	Ttl                  *string        `json:"ttl,omitempty"`
 	Visibility           *KeyVisibility `json:"visibility,omitempty"`
 	AdditionalProperties map[string]interface{}
 }
@@ -52,6 +60,134 @@ func NewAdminRotateIssuedApiKeyBodyWithDefaults() *AdminRotateIssuedApiKeyBody {
 	var visibility KeyVisibility = KEYVISIBILITY_KEY_VISIBILITY_UNSPECIFIED
 	this.Visibility = &visibility
 	return &this
+}
+
+// GetCeiling returns the Ceiling field value if set, zero value otherwise.
+func (o *AdminRotateIssuedApiKeyBody) GetCeiling() PermissionCeiling {
+	if o == nil || IsNil(o.Ceiling) {
+		var ret PermissionCeiling
+		return ret
+	}
+	return *o.Ceiling
+}
+
+// GetCeilingOk returns a tuple with the Ceiling field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *AdminRotateIssuedApiKeyBody) GetCeilingOk() (*PermissionCeiling, bool) {
+	if o == nil || IsNil(o.Ceiling) {
+		return nil, false
+	}
+	return o.Ceiling, true
+}
+
+// HasCeiling returns a boolean if a field has been set.
+func (o *AdminRotateIssuedApiKeyBody) HasCeiling() bool {
+	if o != nil && !IsNil(o.Ceiling) {
+		return true
+	}
+
+	return false
+}
+
+// SetCeiling gets a reference to the given PermissionCeiling and assigns it to the Ceiling field.
+func (o *AdminRotateIssuedApiKeyBody) SetCeiling(v PermissionCeiling) {
+	o.Ceiling = &v
+}
+
+// GetCreatorEmail returns the CreatorEmail field value if set, zero value otherwise.
+func (o *AdminRotateIssuedApiKeyBody) GetCreatorEmail() string {
+	if o == nil || IsNil(o.CreatorEmail) {
+		var ret string
+		return ret
+	}
+	return *o.CreatorEmail
+}
+
+// GetCreatorEmailOk returns a tuple with the CreatorEmail field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *AdminRotateIssuedApiKeyBody) GetCreatorEmailOk() (*string, bool) {
+	if o == nil || IsNil(o.CreatorEmail) {
+		return nil, false
+	}
+	return o.CreatorEmail, true
+}
+
+// HasCreatorEmail returns a boolean if a field has been set.
+func (o *AdminRotateIssuedApiKeyBody) HasCreatorEmail() bool {
+	if o != nil && !IsNil(o.CreatorEmail) {
+		return true
+	}
+
+	return false
+}
+
+// SetCreatorEmail gets a reference to the given string and assigns it to the CreatorEmail field.
+func (o *AdminRotateIssuedApiKeyBody) SetCreatorEmail(v string) {
+	o.CreatorEmail = &v
+}
+
+// GetCreatorId returns the CreatorId field value if set, zero value otherwise.
+func (o *AdminRotateIssuedApiKeyBody) GetCreatorId() string {
+	if o == nil || IsNil(o.CreatorId) {
+		var ret string
+		return ret
+	}
+	return *o.CreatorId
+}
+
+// GetCreatorIdOk returns a tuple with the CreatorId field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *AdminRotateIssuedApiKeyBody) GetCreatorIdOk() (*string, bool) {
+	if o == nil || IsNil(o.CreatorId) {
+		return nil, false
+	}
+	return o.CreatorId, true
+}
+
+// HasCreatorId returns a boolean if a field has been set.
+func (o *AdminRotateIssuedApiKeyBody) HasCreatorId() bool {
+	if o != nil && !IsNil(o.CreatorId) {
+		return true
+	}
+
+	return false
+}
+
+// SetCreatorId gets a reference to the given string and assigns it to the CreatorId field.
+func (o *AdminRotateIssuedApiKeyBody) SetCreatorId(v string) {
+	o.CreatorId = &v
+}
+
+// GetCreatorName returns the CreatorName field value if set, zero value otherwise.
+func (o *AdminRotateIssuedApiKeyBody) GetCreatorName() string {
+	if o == nil || IsNil(o.CreatorName) {
+		var ret string
+		return ret
+	}
+	return *o.CreatorName
+}
+
+// GetCreatorNameOk returns a tuple with the CreatorName field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *AdminRotateIssuedApiKeyBody) GetCreatorNameOk() (*string, bool) {
+	if o == nil || IsNil(o.CreatorName) {
+		return nil, false
+	}
+	return o.CreatorName, true
+}
+
+// HasCreatorName returns a boolean if a field has been set.
+func (o *AdminRotateIssuedApiKeyBody) HasCreatorName() bool {
+	if o != nil && !IsNil(o.CreatorName) {
+		return true
+	}
+
+	return false
+}
+
+// SetCreatorName gets a reference to the given string and assigns it to the CreatorName field.
+func (o *AdminRotateIssuedApiKeyBody) SetCreatorName(v string) {
+	o.CreatorName = &v
 }
 
 // GetIpRestriction returns the IpRestriction field value if set, zero value otherwise.
@@ -150,6 +286,70 @@ func (o *AdminRotateIssuedApiKeyBody) SetName(v string) {
 	o.Name = &v
 }
 
+// GetNeverExpireAcknowledged returns the NeverExpireAcknowledged field value if set, zero value otherwise.
+func (o *AdminRotateIssuedApiKeyBody) GetNeverExpireAcknowledged() bool {
+	if o == nil || IsNil(o.NeverExpireAcknowledged) {
+		var ret bool
+		return ret
+	}
+	return *o.NeverExpireAcknowledged
+}
+
+// GetNeverExpireAcknowledgedOk returns a tuple with the NeverExpireAcknowledged field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *AdminRotateIssuedApiKeyBody) GetNeverExpireAcknowledgedOk() (*bool, bool) {
+	if o == nil || IsNil(o.NeverExpireAcknowledged) {
+		return nil, false
+	}
+	return o.NeverExpireAcknowledged, true
+}
+
+// HasNeverExpireAcknowledged returns a boolean if a field has been set.
+func (o *AdminRotateIssuedApiKeyBody) HasNeverExpireAcknowledged() bool {
+	if o != nil && !IsNil(o.NeverExpireAcknowledged) {
+		return true
+	}
+
+	return false
+}
+
+// SetNeverExpireAcknowledged gets a reference to the given bool and assigns it to the NeverExpireAcknowledged field.
+func (o *AdminRotateIssuedApiKeyBody) SetNeverExpireAcknowledged(v bool) {
+	o.NeverExpireAcknowledged = &v
+}
+
+// GetPolicies returns the Policies field value if set, zero value otherwise.
+func (o *AdminRotateIssuedApiKeyBody) GetPolicies() []TokenPolicy {
+	if o == nil || IsNil(o.Policies) {
+		var ret []TokenPolicy
+		return ret
+	}
+	return o.Policies
+}
+
+// GetPoliciesOk returns a tuple with the Policies field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *AdminRotateIssuedApiKeyBody) GetPoliciesOk() ([]TokenPolicy, bool) {
+	if o == nil || IsNil(o.Policies) {
+		return nil, false
+	}
+	return o.Policies, true
+}
+
+// HasPolicies returns a boolean if a field has been set.
+func (o *AdminRotateIssuedApiKeyBody) HasPolicies() bool {
+	if o != nil && !IsNil(o.Policies) {
+		return true
+	}
+
+	return false
+}
+
+// SetPolicies gets a reference to the given []TokenPolicy and assigns it to the Policies field.
+func (o *AdminRotateIssuedApiKeyBody) SetPolicies(v []TokenPolicy) {
+	o.Policies = v
+}
+
 // GetRateLimitPolicy returns the RateLimitPolicy field value if set, zero value otherwise.
 func (o *AdminRotateIssuedApiKeyBody) GetRateLimitPolicy() RateLimitPolicy {
 	if o == nil || IsNil(o.RateLimitPolicy) {
@@ -214,6 +414,38 @@ func (o *AdminRotateIssuedApiKeyBody) SetScopes(v []string) {
 	o.Scopes = v
 }
 
+// GetTtl returns the Ttl field value if set, zero value otherwise.
+func (o *AdminRotateIssuedApiKeyBody) GetTtl() string {
+	if o == nil || IsNil(o.Ttl) {
+		var ret string
+		return ret
+	}
+	return *o.Ttl
+}
+
+// GetTtlOk returns a tuple with the Ttl field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *AdminRotateIssuedApiKeyBody) GetTtlOk() (*string, bool) {
+	if o == nil || IsNil(o.Ttl) {
+		return nil, false
+	}
+	return o.Ttl, true
+}
+
+// HasTtl returns a boolean if a field has been set.
+func (o *AdminRotateIssuedApiKeyBody) HasTtl() bool {
+	if o != nil && !IsNil(o.Ttl) {
+		return true
+	}
+
+	return false
+}
+
+// SetTtl gets a reference to the given string and assigns it to the Ttl field.
+func (o *AdminRotateIssuedApiKeyBody) SetTtl(v string) {
+	o.Ttl = &v
+}
+
 // GetVisibility returns the Visibility field value if set, zero value otherwise.
 func (o *AdminRotateIssuedApiKeyBody) GetVisibility() KeyVisibility {
 	if o == nil || IsNil(o.Visibility) {
@@ -256,6 +488,18 @@ func (o AdminRotateIssuedApiKeyBody) MarshalJSON() ([]byte, error) {
 
 func (o AdminRotateIssuedApiKeyBody) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
+	if !IsNil(o.Ceiling) {
+		toSerialize["ceiling"] = o.Ceiling
+	}
+	if !IsNil(o.CreatorEmail) {
+		toSerialize["creator_email"] = o.CreatorEmail
+	}
+	if !IsNil(o.CreatorId) {
+		toSerialize["creator_id"] = o.CreatorId
+	}
+	if !IsNil(o.CreatorName) {
+		toSerialize["creator_name"] = o.CreatorName
+	}
 	if !IsNil(o.IpRestriction) {
 		toSerialize["ip_restriction"] = o.IpRestriction
 	}
@@ -265,11 +509,20 @@ func (o AdminRotateIssuedApiKeyBody) ToMap() (map[string]interface{}, error) {
 	if !IsNil(o.Name) {
 		toSerialize["name"] = o.Name
 	}
+	if !IsNil(o.NeverExpireAcknowledged) {
+		toSerialize["never_expire_acknowledged"] = o.NeverExpireAcknowledged
+	}
+	if !IsNil(o.Policies) {
+		toSerialize["policies"] = o.Policies
+	}
 	if !IsNil(o.RateLimitPolicy) {
 		toSerialize["rate_limit_policy"] = o.RateLimitPolicy
 	}
 	if !IsNil(o.Scopes) {
 		toSerialize["scopes"] = o.Scopes
+	}
+	if !IsNil(o.Ttl) {
+		toSerialize["ttl"] = o.Ttl
 	}
 	if !IsNil(o.Visibility) {
 		toSerialize["visibility"] = o.Visibility
@@ -296,11 +549,18 @@ func (o *AdminRotateIssuedApiKeyBody) UnmarshalJSON(data []byte) (err error) {
 	additionalProperties := make(map[string]interface{})
 
 	if err = json.Unmarshal(data, &additionalProperties); err == nil {
+		delete(additionalProperties, "ceiling")
+		delete(additionalProperties, "creator_email")
+		delete(additionalProperties, "creator_id")
+		delete(additionalProperties, "creator_name")
 		delete(additionalProperties, "ip_restriction")
 		delete(additionalProperties, "metadata")
 		delete(additionalProperties, "name")
+		delete(additionalProperties, "never_expire_acknowledged")
+		delete(additionalProperties, "policies")
 		delete(additionalProperties, "rate_limit_policy")
 		delete(additionalProperties, "scopes")
+		delete(additionalProperties, "ttl")
 		delete(additionalProperties, "visibility")
 		o.AdditionalProperties = additionalProperties
 	}

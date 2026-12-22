@@ -26,8 +26,13 @@ const (
 	AttrActorID semconv.AttributeKey = "ActorID"
 
 	// Key properties attributes
-	AttrExpiry     semconv.AttributeKey = "Expiry"
-	AttrVisibility semconv.AttributeKey = "Visibility"
+	AttrExpiry      semconv.AttributeKey = "Expiry"
+	AttrVisibility  semconv.AttributeKey = "Visibility"
+	AttrCreatorID   semconv.AttributeKey = "CreatorID"
+	AttrOrgIDs      semconv.AttributeKey = "OrganizationIDs"
+	AttrPermissions semconv.AttributeKey = "Permissions"
+	AttrTokenKind   semconv.AttributeKey = "TokenKind"
+	AttrClientIP    semconv.AttributeKey = "ClientIP"
 
 	// AttrMetadataPrefix is a string (not AttributeKey) because it is concatenated
 	// with user-defined keys rather than used as a standalone attribute key.
@@ -64,6 +69,15 @@ func eventToAttributes(event *AuditEvent) []attribute.KeyValue {
 	attrs = appendNotEmpty(attrs, AttrReason, event.Reason)
 	attrs = appendNotEmpty(attrs, AttrActorID, event.ActorID)
 	attrs = appendNotEmpty(attrs, AttrVisibility, event.Visibility)
+	attrs = appendNotEmpty(attrs, AttrCreatorID, event.CreatorID)
+	attrs = appendNotEmpty(attrs, AttrTokenKind, event.TokenKind)
+	attrs = appendNotEmpty(attrs, AttrClientIP, event.ClientIP)
+	if len(event.OrganizationIDs) > 0 {
+		attrs = append(attrs, attribute.StringSlice(AttrOrgIDs.String(), event.OrganizationIDs))
+	}
+	if len(event.Permissions) > 0 {
+		attrs = append(attrs, attribute.StringSlice(AttrPermissions.String(), event.Permissions))
+	}
 	if event.Expiry != nil {
 		attrs = append(attrs, attribute.String(AttrExpiry.String(), event.Expiry.UTC().Format("2006-01-02T15:04:05Z")))
 	}

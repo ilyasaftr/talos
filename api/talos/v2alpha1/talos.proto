@@ -129,6 +129,41 @@ service ApiKeys {
     };
   }
 
+  // List Organization API Keys
+  //
+  // Inventory for organization admins: every issued key bound to the
+  // organization, including member user tokens whose policies name the
+  // organization and account tokens owned by the organization. Callers
+  // (core/portal) authorize the organization admin before calling; Talos
+  // only scopes the result to the organization.
+  rpc AdminListOrganizationApiKeys(ListOrganizationApiKeysRequest) returns (ListOrganizationApiKeysResponse) {
+    option (google.api.http) = {
+      get: "/v2alpha1/admin/organizations/{organization_id}/issuedApiKeys"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      operation_id: "adminListOrganizationApiKeys"
+    };
+  }
+
+  // Revoke Organization API Key
+  //
+  // Revokes a key only if it is bound to the organization (same binding as
+  // AdminListOrganizationApiKeys). A key bound to another organization is
+  // reported as not found, so this surface cannot revoke across tenants.
+  rpc AdminRevokeOrganizationApiKey(RevokeOrganizationApiKeyRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      post: "/v2alpha1/admin/organizations/{organization_id}/issuedApiKeys/{key_id}:revoke"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      operation_id: "adminRevokeOrganizationApiKey"
+      responses: {
+        key: "204"
+        value: { description: "API key revoked successfully." }
+      }
+    };
+  }
+
   // Update Issued API Key
   //
   // Updates metadata, scopes, or rate limits of an issued key without rotating
@@ -408,7 +443,7 @@ service ApiKeys {
   // ```http
   // POST /v2alpha1/apiKeys:selfRevoke
   // {
-  //   "credential": "sk_live_abc123...",
+  //   "credential": "klawu_uat_...",
   //   "reason": "REVOCATION_REASON_KEY_COMPROMISE"
   // }
   // ```
@@ -487,7 +522,7 @@ service ApiKeys {
   // ```http
   // POST /v2alpha1/admin/apiKeys:verify
   // {
-  //   "credential": "sk_live_abc123..."
+  //   "credential": "klawu_uat_..."
   // }
   // ```
   rpc AdminVerifyApiKey(VerifyApiKeyRequest) returns (VerifyApiKeyResponse) {
@@ -533,7 +568,7 @@ service ApiKeys {
   // POST /v2alpha1/admin/apiKeys:batchVerify
   // {
   //   "requests": [
-  //     {"credential": "sk_live_abc123..."},
+  //     {"credential": "klawu_uat_..."},
   //     {"credential": "eyJhbGciOiJFZERTQSI..."}
   //   ]
   // }
@@ -625,12 +660,67 @@ enum TokenAlgorithm {
   TOKEN_ALGORITHM_MACAROON = 2; // Macaroon with HMAC (self-contained, caveat-based)
 }
 
+// TokenKind distinguishes user tokens from organization account tokens.
+// It selects the issued-token prefix: user tokens are `klawu_uat_...`,
+// account tokens are `klawu_oat_...`, unspecified/generic tokens are
+// `klawu_pat_...` (prefixes are configurable; see
+// credentials.api_keys.prefix). The prefix is part of the checksummed
+// token format and is validated on every verification.
+enum TokenKind {
+  TOKEN_KIND_UNSPECIFIED = 0;
+  TOKEN_KIND_USER = 1;
+  TOKEN_KIND_ACCOUNT = 2;
+}
+
+// TokenPolicy binds a set of canonical permissions
+// (com.klawu.<resource>.<action>) to the organizations they apply to.
+// Policies are never flattened into a permission/organization union:
+// a permission granted for organization A does not apply to
+// organization B unless a policy says so. service_ids and
+// resource_kind further narrow the binding (for example a marketplace
+// slug travels as a service/resource binding, never as a suffixed
+// permission id).
+message TokenPolicy {
+  repeated string permissions = 1 [(buf.validate.field).repeated = {
+    max_items: 100,
+    items: {
+      string: {min_len: 1, max_len: 100}
+    }
+  }];
+  repeated string organization_ids = 2 [(buf.validate.field).repeated = {
+    max_items: 100,
+    items: {
+      string: {min_len: 1, max_len: 255}
+    }
+  }];
+  string resource_kind = 3 [(buf.validate.field).string.max_len = 100];
+  repeated string service_ids = 4 [(buf.validate.field).repeated = {
+    max_items: 100,
+    items: {
+      string: {min_len: 1, max_len: 255}
+    }
+  }];
+}
+
+// PermissionCeiling is the mint cap supplied by the caller that knows
+// the creator's current permissions (core, via Keto). When present,
+// Talos rejects any requested policy that is not covered by the
+// ceiling, and rejects never-expire unless allow_never_expire is set.
+// Rotation requires a ceiling whenever the old key carries policies
+// or scopes, so a demoted creator cannot roll permissions they no
+// longer hold.
+message PermissionCeiling {
+  repeated TokenPolicy policies = 1;
+  bool allow_never_expire = 2;
+}
+
 // ============================================================================
 // Core Data Models
 // ============================================================================
 
 // IssuedApiKey represents an API key issued (generated) by Talos.
-// Root keys are opaque v1 format tokens stored in the database.
+// Root keys are opaque checksummed tokens (klawu_uat_/klawu_oat_/klawu_pat_)
+// stored only as a SHA-256 hash. The pre-2026 v1 format is rejected.
 // Derived tokens (JWT/Macaroon) are created via DeriveToken and are stateless (not stored).
 message IssuedApiKey {
   string key_id = 1 [(buf.validate.field).string.min_len = 1];
@@ -661,6 +751,20 @@ message IssuedApiKey {
   optional string revocation_description = 13;
   optional IPRestriction ip_restriction = 14;
   KeyVisibility visibility = 15;
+  TokenKind token_kind = 16;
+  // policies is the authoritative per-organization permission binding.
+  // scopes remains the flat union for display only; enforcement must
+  // use policies.
+  repeated TokenPolicy policies = 17;
+  string creator_id = 18;
+  string creator_name = 19;
+  string creator_email = 20;
+  // expiring_soon is true when the key is active and expires within
+  // 14 days. Computed at read time, never persisted.
+  bool expiring_soon = 21;
+  // display_prefix is the token prefix without the trailing underscore
+  // (for example "klawu_uat"), safe to show in inventory UIs.
+  string display_prefix = 22;
 }
 
 // ImportedApiKey represents an API key imported from an external system.
@@ -694,6 +798,20 @@ message ImportedApiKey {
   optional string revocation_description = 13;
   optional IPRestriction ip_restriction = 14;
   KeyVisibility visibility = 15;
+  TokenKind token_kind = 16;
+  // policies is the authoritative per-organization permission binding.
+  // scopes remains the flat union for display only; enforcement must
+  // use policies.
+  repeated TokenPolicy policies = 17;
+  string creator_id = 18;
+  string creator_name = 19;
+  string creator_email = 20;
+  // expiring_soon is true when the key is active and expires within
+  // 14 days. Computed at read time, never persisted.
+  bool expiring_soon = 21;
+  // display_prefix is the token prefix without the trailing underscore
+  // (for example "klawu_uat"), safe to show in inventory UIs.
+  string display_prefix = 22;
 }
 
 // Token represents a short-lived derived token (JWT or Macaroon)
@@ -766,10 +884,10 @@ message IssueApiKeyRequest {
   // ttl sets the expiry as a duration from now. Encoded as a
   // google.protobuf.Duration (string ending in "s", e.g. "3600s").
   // Accepted bounds: 1s to 315360000s (~10 years). If unset, the project
-  // default TTL (`credentials.api_keys.default_ttl`, default 30 days) applies.
-  // An explicit `0s` means the key never expires (no `expire_time` on the
-  // response; verification skips expiry; sweep never expires it). `0s` bypasses
-  // `max_ttl`. For convenience, the server also accepts Go-style duration
+  // default TTL (`credentials.api_keys.default_ttl`, default 90 days) applies.
+  // An explicit `0s` means the key never expires and requires
+  // never_expire_acknowledged=true; it is still rejected when the
+  // ceiling or credentials.api_keys.allow_never_expire forbids it. For convenience, the server also accepts Go-style duration
   // strings ("24h", "30m", "1h30m") and an extended unit set ("1d", "1w",
   // "1mo", "1y"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer
   // the standard Duration encoding for portability.
@@ -786,6 +904,17 @@ message IssueApiKeyRequest {
   string request_id = 7 [(buf.validate.field).string = {max_len: 36}]; // Client-controlled idempotency key (AIP-155)
   optional IPRestriction ip_restriction = 8;
   KeyVisibility visibility = 9;
+  TokenKind token_kind = 10;
+  repeated TokenPolicy policies = 11;
+  string creator_id = 12 [(buf.validate.field).string.max_len = 255];
+  string creator_name = 13 [(buf.validate.field).string.max_len = 255];
+  string creator_email = 14 [(buf.validate.field).string.max_len = 255];
+  // never_expire_acknowledged must be true when ttl is explicitly 0s.
+  // Never-expire is an explicit, warned choice, never a default: an
+  // omitted ttl gets the 90-day default, and 0s without this flag (or
+  // against a ceiling/config that forbids it) is rejected.
+  bool never_expire_acknowledged = 15;
+  PermissionCeiling ceiling = 16;
 }
 
 message IssueApiKeyResponse {
@@ -825,6 +954,9 @@ message UpdateIssuedApiKeyRequest {
 
   // The list of fields to update. See AIP-134.
   google.protobuf.FieldMask update_mask = 2;
+  // Required when update_mask clears expire_time (never-expire).
+  bool never_expire_acknowledged = 3;
+  PermissionCeiling ceiling = 4;
 }
 
 // RotateIssuedApiKeyRequest is the request for AdminRotateIssuedApiKey.
@@ -869,6 +1001,23 @@ message RotateIssuedApiKeyRequest {
   // Visibility for the new key. UNSPECIFIED inherits from the old key; any
   // other value overrides.
   KeyVisibility visibility = 8;
+
+  // ttl for the new key. Absent inherits the old key's absolute
+  // expire_time; present sets expiry to now+ttl, so expiry is editable
+  // on roll. Explicit 0s means never-expire and requires
+  // never_expire_acknowledged=true.
+  google.protobuf.Duration ttl = 9 [(buf.validate.field) = {
+    ignore: IGNORE_IF_ZERO_VALUE,
+    duration: {gte: {}, lte: {seconds: 315360000}}
+  }];
+  bool never_expire_acknowledged = 10;
+  // ceiling re-checks the mint cap against the creator's current
+  // permissions. Required when the old key carries policies/scopes.
+  PermissionCeiling ceiling = 11;
+  repeated TokenPolicy policies = 12;
+  string creator_id = 13 [(buf.validate.field).string.max_len = 255];
+  string creator_name = 14 [(buf.validate.field).string.max_len = 255];
+  string creator_email = 15 [(buf.validate.field).string.max_len = 255];
 }
 
 message RotateIssuedApiKeyResponse {
@@ -914,8 +1063,8 @@ message ImportApiKeyRequest {
   // google.protobuf.Duration (string ending in "s", e.g. "3600s").
   // Accepted bounds: 1s to 315360000s (~10 years). If unset, the project
   // default TTL (`credentials.api_keys.default_ttl`) applies. An explicit
-  // `0s` means the imported key never expires (no `expire_time`; same
-  // semantics as IssueApiKeyRequest). `0s` bypasses `max_ttl`.
+  // `0s` means the imported key never expires and requires
+  // never_expire_acknowledged=true (same semantics as IssueApiKeyRequest).
   // For convenience, the server also accepts Go-style duration strings
   // ("24h", "30m", "1h30m") and an extended unit set ("1d", "1w", "1mo",
   // "1y"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer
@@ -933,6 +1082,13 @@ message ImportApiKeyRequest {
   optional IPRestriction ip_restriction = 8;
   string request_id = 9 [(buf.validate.field).string = {max_len: 36}]; // Client-controlled idempotency key (AIP-155)
   KeyVisibility visibility = 10;
+  TokenKind token_kind = 11;
+  repeated TokenPolicy policies = 12;
+  string creator_id = 13 [(buf.validate.field).string.max_len = 255];
+  string creator_name = 14 [(buf.validate.field).string.max_len = 255];
+  string creator_email = 15 [(buf.validate.field).string.max_len = 255];
+  bool never_expire_acknowledged = 16;
+  PermissionCeiling ceiling = 17;
 }
 
 // BatchCreateImportedApiKeysRequest imports multiple external API keys in one request.
@@ -1017,6 +1173,8 @@ message UpdateImportedApiKeyRequest {
 
   // The list of fields to update. See AIP-134.
   google.protobuf.FieldMask update_mask = 2;
+  bool never_expire_acknowledged = 3;
+  PermissionCeiling ceiling = 4;
 }
 
 // ============================================================================
@@ -1090,7 +1248,7 @@ message GetJWKSResponse {
 // ============================================================================
 
 message VerifyApiKeyRequest {
-  string credential = 1 [(buf.validate.field).string = {min_len: 1, max_len: 4096}]; // API key or derived token (any format: sk_*, JWT, macaroon)
+  string credential = 1 [(buf.validate.field).string = {min_len: 1, max_len: 4096}]; // API key or derived token (klawu_uat_/klawu_oat_/klawu_pat_ issued token, imported key, JWT, or macaroon)
 }
 
 // VerificationErrorCode provides type-safe error codes for verification failures
@@ -1140,6 +1298,17 @@ message VerifyApiKeyResponse {
   // verification success (is_valid) from key status, which previously
   // overloaded a single boolean.
   KeyStatus status = 14;
+  // policies is the per-organization permission binding. Enforce
+  // permission-for-organization pairs from here; scopes is the flat
+  // union and must not be used for organization authorization.
+  repeated TokenPolicy policies = 15;
+  TokenKind token_kind = 16;
+  string creator_id = 17;
+  string creator_name = 18;
+  string creator_email = 19;
+  bool expiring_soon = 20;
+  string display_prefix = 21;
+  optional google.protobuf.Timestamp last_used_time = 22;
 }
 
 message BatchVerifyApiKeysRequest {
@@ -1148,6 +1317,29 @@ message BatchVerifyApiKeysRequest {
 
 message BatchVerifyApiKeysResponse {
   repeated VerifyApiKeyResponse results = 1;
+}
+
+message ListOrganizationApiKeysRequest {
+  string organization_id = 1 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
+  int32 page_size = 2 [(buf.validate.field).int32 = {gte: 0, lte: 1000}];
+  string page_token = 3;
+  // Optional status filter, same syntax as ListIssuedApiKeysRequest
+  // (for example status=KEY_STATUS_ACTIVE).
+  string filter = 4;
+}
+
+message ListOrganizationApiKeysResponse {
+  repeated IssuedApiKey issued_api_keys = 1;
+  string next_page_token = 2;
+}
+
+message RevokeOrganizationApiKeyRequest {
+  string organization_id = 1 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
+  string key_id = 2 [(buf.validate.field).string.min_len = 1];
+  RevocationReason reason = 3;
+  string description = 4;
+  // Attribution for the audit event (the organization admin acting).
+  string creator_id = 5 [(buf.validate.field).string.max_len = 255];
 }
 
 // SelfRevokeApiKeyRequest allows an API key holder to revoke their own key
@@ -1160,7 +1352,11 @@ message SelfRevokeApiKeyRequest {
   RevocationReason reason = 2;
 }
 
-// SelfRevokeApiKeyResponse is returned on successful self-revocation.
+// SelfRevokeApiKeyResponse is always returned with the same empty
+// shape, whether the credential existed, was already revoked, or was
+// malformed: the endpoint is unauthenticated proof-of-possession and
+// must not be an existence oracle. Only rate limiting (and internal
+// failures) produce an error.
 message SelfRevokeApiKeyResponse {
-  // Empty on success
+  // Empty, always.
 }

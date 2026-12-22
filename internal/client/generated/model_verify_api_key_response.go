@@ -20,24 +20,33 @@ var _ MappedNullable = &VerifyApiKeyResponse{}
 
 // VerifyApiKeyResponse struct for VerifyApiKeyResponse
 type VerifyApiKeyResponse struct {
-	ActorId      *string                `json:"actor_id,omitempty"`
-	ErrorCode    *VerificationErrorCode `json:"error_code,omitempty"`
-	ErrorMessage *string                `json:"error_message,omitempty"`
-	ExpireTime   *time.Time             `json:"expire_time,omitempty"`
+	ActorId       *string                `json:"actor_id,omitempty"`
+	CreatorEmail  *string                `json:"creator_email,omitempty"`
+	CreatorId     *string                `json:"creator_id,omitempty"`
+	CreatorName   *string                `json:"creator_name,omitempty"`
+	DisplayPrefix *string                `json:"display_prefix,omitempty"`
+	ErrorCode     *VerificationErrorCode `json:"error_code,omitempty"`
+	ErrorMessage  *string                `json:"error_message,omitempty"`
+	ExpireTime    *time.Time             `json:"expire_time,omitempty"`
+	ExpiringSoon  *bool                  `json:"expiring_soon,omitempty"`
 	// is_valid reports whether verification succeeded. It is true only when the credential parses, the signature checks out, the key was found, all policy gates (expiry, revocation, IP allowlist, rate limit) pass, and the key's status is KEY_STATUS_ACTIVE. When false, error_code and error_message describe the reason. Use this field for authentication decisions; use status to inspect lifecycle state independently.
 	IsValid *bool `json:"is_valid,omitempty"`
 	// The configured token issuer for this project. For derived tokens (JWT/macaroon), this matches the iss claim embedded in the verified token.
-	Issuer *string `json:"issuer,omitempty"`
-	KeyId  *string `json:"key_id,omitempty"`
+	Issuer       *string    `json:"issuer,omitempty"`
+	KeyId        *string    `json:"key_id,omitempty"`
+	LastUsedTime *time.Time `json:"last_used_time,omitempty"`
 	// metadata mirrors the metadata stored on the verified key. AIP-148 metadata field.
-	Metadata        map[string]interface{} `json:"metadata,omitempty"`
-	RateLimitPolicy *RateLimitPolicy       `json:"rate_limit_policy,omitempty"`
+	Metadata map[string]interface{} `json:"metadata,omitempty"`
+	// policies is the per-organization permission binding. Enforce permission-for-organization pairs from here; scopes is the flat union and must not be used for organization authorization.
+	Policies        []TokenPolicy    `json:"policies,omitempty"`
+	RateLimitPolicy *RateLimitPolicy `json:"rate_limit_policy,omitempty"`
 	// Approximate number of requests available before the rate limit is reached (commercial-only, only set when enforcement is active).
 	RateLimitRemaining *string `json:"rate_limit_remaining,omitempty"`
 	// Time when the rate limiter returns to full capacity (all quota recovered).
 	RateLimitResetTime   *time.Time     `json:"rate_limit_reset_time,omitempty"`
 	Scopes               []string       `json:"scopes,omitempty"`
 	Status               *KeyStatus     `json:"status,omitempty"`
+	TokenKind            *TokenKind     `json:"token_kind,omitempty"`
 	Visibility           *KeyVisibility `json:"visibility,omitempty"`
 	AdditionalProperties map[string]interface{}
 }
@@ -54,6 +63,8 @@ func NewVerifyApiKeyResponse() *VerifyApiKeyResponse {
 	this.ErrorCode = &errorCode
 	var status KeyStatus = KEYSTATUS_KEY_STATUS_UNSPECIFIED
 	this.Status = &status
+	var tokenKind TokenKind = TOKENKIND_TOKEN_KIND_UNSPECIFIED
+	this.TokenKind = &tokenKind
 	var visibility KeyVisibility = KEYVISIBILITY_KEY_VISIBILITY_UNSPECIFIED
 	this.Visibility = &visibility
 	return &this
@@ -68,6 +79,8 @@ func NewVerifyApiKeyResponseWithDefaults() *VerifyApiKeyResponse {
 	this.ErrorCode = &errorCode
 	var status KeyStatus = KEYSTATUS_KEY_STATUS_UNSPECIFIED
 	this.Status = &status
+	var tokenKind TokenKind = TOKENKIND_TOKEN_KIND_UNSPECIFIED
+	this.TokenKind = &tokenKind
 	var visibility KeyVisibility = KEYVISIBILITY_KEY_VISIBILITY_UNSPECIFIED
 	this.Visibility = &visibility
 	return &this
@@ -103,6 +116,134 @@ func (o *VerifyApiKeyResponse) HasActorId() bool {
 // SetActorId gets a reference to the given string and assigns it to the ActorId field.
 func (o *VerifyApiKeyResponse) SetActorId(v string) {
 	o.ActorId = &v
+}
+
+// GetCreatorEmail returns the CreatorEmail field value if set, zero value otherwise.
+func (o *VerifyApiKeyResponse) GetCreatorEmail() string {
+	if o == nil || IsNil(o.CreatorEmail) {
+		var ret string
+		return ret
+	}
+	return *o.CreatorEmail
+}
+
+// GetCreatorEmailOk returns a tuple with the CreatorEmail field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *VerifyApiKeyResponse) GetCreatorEmailOk() (*string, bool) {
+	if o == nil || IsNil(o.CreatorEmail) {
+		return nil, false
+	}
+	return o.CreatorEmail, true
+}
+
+// HasCreatorEmail returns a boolean if a field has been set.
+func (o *VerifyApiKeyResponse) HasCreatorEmail() bool {
+	if o != nil && !IsNil(o.CreatorEmail) {
+		return true
+	}
+
+	return false
+}
+
+// SetCreatorEmail gets a reference to the given string and assigns it to the CreatorEmail field.
+func (o *VerifyApiKeyResponse) SetCreatorEmail(v string) {
+	o.CreatorEmail = &v
+}
+
+// GetCreatorId returns the CreatorId field value if set, zero value otherwise.
+func (o *VerifyApiKeyResponse) GetCreatorId() string {
+	if o == nil || IsNil(o.CreatorId) {
+		var ret string
+		return ret
+	}
+	return *o.CreatorId
+}
+
+// GetCreatorIdOk returns a tuple with the CreatorId field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *VerifyApiKeyResponse) GetCreatorIdOk() (*string, bool) {
+	if o == nil || IsNil(o.CreatorId) {
+		return nil, false
+	}
+	return o.CreatorId, true
+}
+
+// HasCreatorId returns a boolean if a field has been set.
+func (o *VerifyApiKeyResponse) HasCreatorId() bool {
+	if o != nil && !IsNil(o.CreatorId) {
+		return true
+	}
+
+	return false
+}
+
+// SetCreatorId gets a reference to the given string and assigns it to the CreatorId field.
+func (o *VerifyApiKeyResponse) SetCreatorId(v string) {
+	o.CreatorId = &v
+}
+
+// GetCreatorName returns the CreatorName field value if set, zero value otherwise.
+func (o *VerifyApiKeyResponse) GetCreatorName() string {
+	if o == nil || IsNil(o.CreatorName) {
+		var ret string
+		return ret
+	}
+	return *o.CreatorName
+}
+
+// GetCreatorNameOk returns a tuple with the CreatorName field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *VerifyApiKeyResponse) GetCreatorNameOk() (*string, bool) {
+	if o == nil || IsNil(o.CreatorName) {
+		return nil, false
+	}
+	return o.CreatorName, true
+}
+
+// HasCreatorName returns a boolean if a field has been set.
+func (o *VerifyApiKeyResponse) HasCreatorName() bool {
+	if o != nil && !IsNil(o.CreatorName) {
+		return true
+	}
+
+	return false
+}
+
+// SetCreatorName gets a reference to the given string and assigns it to the CreatorName field.
+func (o *VerifyApiKeyResponse) SetCreatorName(v string) {
+	o.CreatorName = &v
+}
+
+// GetDisplayPrefix returns the DisplayPrefix field value if set, zero value otherwise.
+func (o *VerifyApiKeyResponse) GetDisplayPrefix() string {
+	if o == nil || IsNil(o.DisplayPrefix) {
+		var ret string
+		return ret
+	}
+	return *o.DisplayPrefix
+}
+
+// GetDisplayPrefixOk returns a tuple with the DisplayPrefix field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *VerifyApiKeyResponse) GetDisplayPrefixOk() (*string, bool) {
+	if o == nil || IsNil(o.DisplayPrefix) {
+		return nil, false
+	}
+	return o.DisplayPrefix, true
+}
+
+// HasDisplayPrefix returns a boolean if a field has been set.
+func (o *VerifyApiKeyResponse) HasDisplayPrefix() bool {
+	if o != nil && !IsNil(o.DisplayPrefix) {
+		return true
+	}
+
+	return false
+}
+
+// SetDisplayPrefix gets a reference to the given string and assigns it to the DisplayPrefix field.
+func (o *VerifyApiKeyResponse) SetDisplayPrefix(v string) {
+	o.DisplayPrefix = &v
 }
 
 // GetErrorCode returns the ErrorCode field value if set, zero value otherwise.
@@ -201,6 +342,38 @@ func (o *VerifyApiKeyResponse) SetExpireTime(v time.Time) {
 	o.ExpireTime = &v
 }
 
+// GetExpiringSoon returns the ExpiringSoon field value if set, zero value otherwise.
+func (o *VerifyApiKeyResponse) GetExpiringSoon() bool {
+	if o == nil || IsNil(o.ExpiringSoon) {
+		var ret bool
+		return ret
+	}
+	return *o.ExpiringSoon
+}
+
+// GetExpiringSoonOk returns a tuple with the ExpiringSoon field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *VerifyApiKeyResponse) GetExpiringSoonOk() (*bool, bool) {
+	if o == nil || IsNil(o.ExpiringSoon) {
+		return nil, false
+	}
+	return o.ExpiringSoon, true
+}
+
+// HasExpiringSoon returns a boolean if a field has been set.
+func (o *VerifyApiKeyResponse) HasExpiringSoon() bool {
+	if o != nil && !IsNil(o.ExpiringSoon) {
+		return true
+	}
+
+	return false
+}
+
+// SetExpiringSoon gets a reference to the given bool and assigns it to the ExpiringSoon field.
+func (o *VerifyApiKeyResponse) SetExpiringSoon(v bool) {
+	o.ExpiringSoon = &v
+}
+
 // GetIsValid returns the IsValid field value if set, zero value otherwise.
 func (o *VerifyApiKeyResponse) GetIsValid() bool {
 	if o == nil || IsNil(o.IsValid) {
@@ -297,6 +470,38 @@ func (o *VerifyApiKeyResponse) SetKeyId(v string) {
 	o.KeyId = &v
 }
 
+// GetLastUsedTime returns the LastUsedTime field value if set, zero value otherwise.
+func (o *VerifyApiKeyResponse) GetLastUsedTime() time.Time {
+	if o == nil || IsNil(o.LastUsedTime) {
+		var ret time.Time
+		return ret
+	}
+	return *o.LastUsedTime
+}
+
+// GetLastUsedTimeOk returns a tuple with the LastUsedTime field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *VerifyApiKeyResponse) GetLastUsedTimeOk() (*time.Time, bool) {
+	if o == nil || IsNil(o.LastUsedTime) {
+		return nil, false
+	}
+	return o.LastUsedTime, true
+}
+
+// HasLastUsedTime returns a boolean if a field has been set.
+func (o *VerifyApiKeyResponse) HasLastUsedTime() bool {
+	if o != nil && !IsNil(o.LastUsedTime) {
+		return true
+	}
+
+	return false
+}
+
+// SetLastUsedTime gets a reference to the given time.Time and assigns it to the LastUsedTime field.
+func (o *VerifyApiKeyResponse) SetLastUsedTime(v time.Time) {
+	o.LastUsedTime = &v
+}
+
 // GetMetadata returns the Metadata field value if set, zero value otherwise.
 func (o *VerifyApiKeyResponse) GetMetadata() map[string]interface{} {
 	if o == nil || IsNil(o.Metadata) {
@@ -327,6 +532,38 @@ func (o *VerifyApiKeyResponse) HasMetadata() bool {
 // SetMetadata gets a reference to the given map[string]interface{} and assigns it to the Metadata field.
 func (o *VerifyApiKeyResponse) SetMetadata(v map[string]interface{}) {
 	o.Metadata = v
+}
+
+// GetPolicies returns the Policies field value if set, zero value otherwise.
+func (o *VerifyApiKeyResponse) GetPolicies() []TokenPolicy {
+	if o == nil || IsNil(o.Policies) {
+		var ret []TokenPolicy
+		return ret
+	}
+	return o.Policies
+}
+
+// GetPoliciesOk returns a tuple with the Policies field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *VerifyApiKeyResponse) GetPoliciesOk() ([]TokenPolicy, bool) {
+	if o == nil || IsNil(o.Policies) {
+		return nil, false
+	}
+	return o.Policies, true
+}
+
+// HasPolicies returns a boolean if a field has been set.
+func (o *VerifyApiKeyResponse) HasPolicies() bool {
+	if o != nil && !IsNil(o.Policies) {
+		return true
+	}
+
+	return false
+}
+
+// SetPolicies gets a reference to the given []TokenPolicy and assigns it to the Policies field.
+func (o *VerifyApiKeyResponse) SetPolicies(v []TokenPolicy) {
+	o.Policies = v
 }
 
 // GetRateLimitPolicy returns the RateLimitPolicy field value if set, zero value otherwise.
@@ -489,6 +726,38 @@ func (o *VerifyApiKeyResponse) SetStatus(v KeyStatus) {
 	o.Status = &v
 }
 
+// GetTokenKind returns the TokenKind field value if set, zero value otherwise.
+func (o *VerifyApiKeyResponse) GetTokenKind() TokenKind {
+	if o == nil || IsNil(o.TokenKind) {
+		var ret TokenKind
+		return ret
+	}
+	return *o.TokenKind
+}
+
+// GetTokenKindOk returns a tuple with the TokenKind field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *VerifyApiKeyResponse) GetTokenKindOk() (*TokenKind, bool) {
+	if o == nil || IsNil(o.TokenKind) {
+		return nil, false
+	}
+	return o.TokenKind, true
+}
+
+// HasTokenKind returns a boolean if a field has been set.
+func (o *VerifyApiKeyResponse) HasTokenKind() bool {
+	if o != nil && !IsNil(o.TokenKind) {
+		return true
+	}
+
+	return false
+}
+
+// SetTokenKind gets a reference to the given TokenKind and assigns it to the TokenKind field.
+func (o *VerifyApiKeyResponse) SetTokenKind(v TokenKind) {
+	o.TokenKind = &v
+}
+
 // GetVisibility returns the Visibility field value if set, zero value otherwise.
 func (o *VerifyApiKeyResponse) GetVisibility() KeyVisibility {
 	if o == nil || IsNil(o.Visibility) {
@@ -534,6 +803,18 @@ func (o VerifyApiKeyResponse) ToMap() (map[string]interface{}, error) {
 	if !IsNil(o.ActorId) {
 		toSerialize["actor_id"] = o.ActorId
 	}
+	if !IsNil(o.CreatorEmail) {
+		toSerialize["creator_email"] = o.CreatorEmail
+	}
+	if !IsNil(o.CreatorId) {
+		toSerialize["creator_id"] = o.CreatorId
+	}
+	if !IsNil(o.CreatorName) {
+		toSerialize["creator_name"] = o.CreatorName
+	}
+	if !IsNil(o.DisplayPrefix) {
+		toSerialize["display_prefix"] = o.DisplayPrefix
+	}
 	if !IsNil(o.ErrorCode) {
 		toSerialize["error_code"] = o.ErrorCode
 	}
@@ -542,6 +823,9 @@ func (o VerifyApiKeyResponse) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.ExpireTime) {
 		toSerialize["expire_time"] = o.ExpireTime
+	}
+	if !IsNil(o.ExpiringSoon) {
+		toSerialize["expiring_soon"] = o.ExpiringSoon
 	}
 	if !IsNil(o.IsValid) {
 		toSerialize["is_valid"] = o.IsValid
@@ -552,8 +836,14 @@ func (o VerifyApiKeyResponse) ToMap() (map[string]interface{}, error) {
 	if !IsNil(o.KeyId) {
 		toSerialize["key_id"] = o.KeyId
 	}
+	if !IsNil(o.LastUsedTime) {
+		toSerialize["last_used_time"] = o.LastUsedTime
+	}
 	if !IsNil(o.Metadata) {
 		toSerialize["metadata"] = o.Metadata
+	}
+	if !IsNil(o.Policies) {
+		toSerialize["policies"] = o.Policies
 	}
 	if !IsNil(o.RateLimitPolicy) {
 		toSerialize["rate_limit_policy"] = o.RateLimitPolicy
@@ -569,6 +859,9 @@ func (o VerifyApiKeyResponse) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.Status) {
 		toSerialize["status"] = o.Status
+	}
+	if !IsNil(o.TokenKind) {
+		toSerialize["token_kind"] = o.TokenKind
 	}
 	if !IsNil(o.Visibility) {
 		toSerialize["visibility"] = o.Visibility
@@ -596,18 +889,26 @@ func (o *VerifyApiKeyResponse) UnmarshalJSON(data []byte) (err error) {
 
 	if err = json.Unmarshal(data, &additionalProperties); err == nil {
 		delete(additionalProperties, "actor_id")
+		delete(additionalProperties, "creator_email")
+		delete(additionalProperties, "creator_id")
+		delete(additionalProperties, "creator_name")
+		delete(additionalProperties, "display_prefix")
 		delete(additionalProperties, "error_code")
 		delete(additionalProperties, "error_message")
 		delete(additionalProperties, "expire_time")
+		delete(additionalProperties, "expiring_soon")
 		delete(additionalProperties, "is_valid")
 		delete(additionalProperties, "issuer")
 		delete(additionalProperties, "key_id")
+		delete(additionalProperties, "last_used_time")
 		delete(additionalProperties, "metadata")
+		delete(additionalProperties, "policies")
 		delete(additionalProperties, "rate_limit_policy")
 		delete(additionalProperties, "rate_limit_remaining")
 		delete(additionalProperties, "rate_limit_reset_time")
 		delete(additionalProperties, "scopes")
 		delete(additionalProperties, "status")
+		delete(additionalProperties, "token_kind")
 		delete(additionalProperties, "visibility")
 		o.AdditionalProperties = additionalProperties
 	}

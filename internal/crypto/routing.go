@@ -8,84 +8,67 @@ import (
 )
 
 // jwtRegex validates JWT format: header.payload.signature (3 base64url segments)
-// Each segment is base64url: A-Za-z0-9_-
 var jwtRegex = regexp.MustCompile(`^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$`)
 
-// CredentialType identifies the type of credential
+// CredentialType identifies the type of credential.
 type CredentialType string
 
-// Credential type constants
+// Credential types recognized by RouteCredential.
 const (
-	CredentialTypeIssued          CredentialType = "issued"           // Our generated keys
-	CredentialTypeImported        CredentialType = "imported"         // External keys (Stripe, GitHub, etc.)
-	CredentialTypeDerivedJWT      CredentialType = "derived_jwt"      // JWT derived token
-	CredentialTypeDerivedMacaroon CredentialType = "derived_macaroon" // Macaroon derived token
+	CredentialTypeIssued          CredentialType = "issued"
+	CredentialTypeImported        CredentialType = "imported"
+	CredentialTypeDerivedJWT      CredentialType = "derived_jwt"
+	CredentialTypeDerivedMacaroon CredentialType = "derived_macaroon"
+	// CredentialTypeInvalid is a credential that claims to be an
+	// issued token (current shape with a bad checksum, a klawu_*
+	// prefix that does not parse, or the retired v1 format) but is
+	// not valid. It is never treated as an imported key.
+	CredentialTypeInvalid CredentialType = "invalid"
 )
 
-// CredentialRoute contains routing information for a credential
+// CredentialRoute contains routing information for a credential.
 type CredentialRoute struct {
 	Type CredentialType
 }
 
 // RouteCredential determines how to route a credential for verification.
 //
-// macaroonPrefixes lists the allowed macaroon token prefixes (e.g. ["mc", "auth"]).
-// A token matching any prefix+"_v1_" is routed as a derived macaroon token.
-//
-// It classifies the credential type only; it does not surface a lookup key.
-// Callers derive the lookup key from the authenticated credential — the
-// checksum-verified key_id via crypto.VerifyAPIKeyChecksum for issued keys, or
-// crypto.HashImportedAPIKey for imported keys — so the authenticated UUID and the
-// looked-up UUID always come from the same parse.
+// macaroonPrefixes lists the allowed macaroon token prefixes; a token
+// matching any prefix+"_v1_" is a derived macaroon. The retired v1
+// issued format and checksum-invalid issued-shaped tokens route to
+// CredentialTypeInvalid so they are rejected everywhere instead of
+// falling through to the imported-key path.
 func RouteCredential(credential string, macaroonPrefixes []string) CredentialRoute {
-	// Derived tokens (short-lived, derived from API keys)
-
-	// Check for JWT format: <base64>.<base64>.<base64>
 	if jwtRegex.MatchString(credential) {
-		// JWT token - key_id is extracted from claims during verification.
 		return CredentialRoute{Type: CredentialTypeDerivedJWT}
 	}
-
-	// Check for macaroon prefix (any configured prefix + "_v1_")
 	for _, p := range macaroonPrefixes {
 		if strings.HasPrefix(credential, p+"_v1_") {
-			// Macaroon token - key_id is extracted from the identifier during verification.
 			return CredentialRoute{Type: CredentialTypeDerivedMacaroon}
 		}
 	}
-
-	// API keys (long-lived)
-	// Try to parse as v1 API key format: prefix_v1_identifier_checksum
-	// Uses the same regex as parseAPIKey for consistency
-	matches := apiKeyRegex.FindStringSubmatch(credential)
-	if matches != nil {
-		// Valid v1 API key format - classify by whether the base58 identifier
-		// (capture group [2]) decodes. A decode error means the key is not one we
-		// issued, so route it as imported. Routing only classifies the type, so
-		// the decoded UUID is discarded.
-		identifier := matches[2]
-		if _, _, err := DecodeIdentifier(identifier); err != nil {
-			return CredentialRoute{Type: CredentialTypeImported}
+	if IsLegacyAPIKeyFormat(credential) {
+		return CredentialRoute{Type: CredentialTypeInvalid}
+	}
+	if HasIssuedTokenShape(credential) {
+		if _, err := ParseAPIKey(credential); err != nil {
+			return CredentialRoute{Type: CredentialTypeInvalid}
 		}
 		return CredentialRoute{Type: CredentialTypeIssued}
 	}
-
-	// Not a valid v1 format - treat as imported key. The verifier computes a
-	// tenant-scoped hash via HashImportedAPIKey using the NID from context.
+	if strings.HasPrefix(credential, "klawu_") {
+		// Claims to be a Klawu issued token but does not parse.
+		return CredentialRoute{Type: CredentialTypeInvalid}
+	}
 	return CredentialRoute{Type: CredentialTypeImported}
 }
 
-// HashImportedAPIKey generates a deterministic, tenant-scoped key ID for an imported key.
-// The NID is included in the hash input so that the same raw key produces different
-// key IDs in different tenants, preventing cross-tenant key ID collisions.
-// Uses SHA512/256 for better performance on 64-bit systems.
+// HashImportedAPIKey generates a deterministic, tenant-scoped key ID
+// for an imported key using SHA512/256.
 func HashImportedAPIKey(rawKey string, nid string) string {
 	h := sha512.New512_256()
 	h.Write([]byte(nid))
-	h.Write([]byte{0}) // separator to prevent nid+rawKey ambiguity
+	h.Write([]byte{0})
 	h.Write([]byte(rawKey))
-
 	return hex.EncodeToString(h.Sum(nil))
 }
-
-// reviewed - @aeneasr - 2026-03-26

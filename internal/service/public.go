@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	stderrors "errors"
 	"log/slog"
+	"time"
 
 	"buf.build/go/protovalidate"
 	"github.com/cockroachdb/errors"
@@ -117,16 +118,44 @@ func dbKeyToVerifyResponse(_ context.Context, dbKey *db.IssuedApiKey) (*talosv2a
 		return nil, err
 	}
 
+	kind := tokenKindFromDB(dbKey.TokenKind)
+	if kind == talosv2alpha1.TokenKind_TOKEN_KIND_UNSPECIFIED {
+		kind = resolveTokenKind(kind, dbKey.Metadata, actorID)
+	}
+	creator := resolveCreator(sqlutil.Deref(dbKey.CreatorID), sqlutil.Deref(dbKey.CreatorName), sqlutil.Deref(dbKey.CreatorEmail), dbKey.Metadata)
+	displayPrefix := dbKey.TokenPrefix
+	if displayPrefix == "" || displayPrefix == "imported" {
+		switch kind {
+		case talosv2alpha1.TokenKind_TOKEN_KIND_USER:
+			displayPrefix = DefaultUserPrefix
+		case talosv2alpha1.TokenKind_TOKEN_KIND_ACCOUNT:
+			displayPrefix = DefaultAccountPrefix
+		case talosv2alpha1.TokenKind_TOKEN_KIND_UNSPECIFIED:
+			displayPrefix = DefaultGenericPrefix
+		default:
+			displayPrefix = DefaultGenericPrefix
+		}
+	}
 	return &talosv2alpha1.VerifyApiKeyResponse{
-		IsValid:         true,
-		Status:          talosv2alpha1.KeyStatus(dbKey.Status),
-		KeyId:           dbKey.KeyID,
-		ActorId:         actorID,
+		IsValid: true,
+		Status:  talosv2alpha1.KeyStatus(dbKey.Status),
+		KeyId:   dbKey.KeyID,
+		ActorId: actorID,
+		// Flat union for display/back-compat of shape only; core must
+		// authorize on Policies (permission-for-organization pairs).
 		Scopes:          scopes,
 		ExpireTime:      maybeProtoTimestamp(dbKey.ExpiresAt),
 		Metadata:        metadata,
 		RateLimitPolicy: rateLimitPolicy,
 		Visibility:      talosv2alpha1.KeyVisibility(dbKey.Visibility),
+		Policies:        keyPolicies(*dbKey),
+		TokenKind:       kind,
+		CreatorId:       creator.ID,
+		CreatorName:     creator.Name,
+		CreatorEmail:    creator.Email,
+		ExpiringSoon:    expiringSoon(dbKey.Status, dbKey.ExpiresAt, time.Now().UTC()),
+		DisplayPrefix:   displayPrefix,
+		LastUsedTime:    maybeProtoTimestamp(dbKey.LastUsedAt),
 	}, nil
 }
 
@@ -300,21 +329,25 @@ func (s *Public) BatchVerifyAPIKeys(ctx context.Context, req *talosv2alpha1.Batc
 	}, nil
 }
 
-// RevokeApiKey allows an API key holder to revoke their own key by providing the full secret.
+// RevokeApiKey is the unauthenticated revocation endpoint: presenting
+// a token revokes that token itself (proof of possession), which is
+// what leak scanners call. It is rate-limited per client IP and per
+// credential, and it is not an oracle: valid, already-revoked,
+// expired, malformed, legacy-format, and unknown credentials all get
+// the same empty success response. Only rate limiting (429) and
+// internal failures (503) error.
 func (s *Public) RevokeApiKey(ctx context.Context, req *talosv2alpha1.SelfRevokeApiKeyRequest) (resp *talosv2alpha1.SelfRevokeApiKeyResponse, err error) {
 	ctx, span := tracing.Start(ctx, "public.RevokeApiKey")
 	defer otelx.End(span, &err)
 
-	if err := s.protoValidator.Validate(req); err != nil {
-		return nil, errdef.BadRequest(err.Error())
+	reason := req.GetReason()
+	if reason == talosv2alpha1.RevocationReason_REVOCATION_REASON_PRIVILEGE_WITHDRAWN {
+		// Admin-only reason; downgrade instead of erroring so the
+		// response shape never distinguishes caller input.
+		reason = talosv2alpha1.RevocationReason_REVOCATION_REASON_UNSPECIFIED
 	}
 
-	// Reject PRIVILEGE_WITHDRAWN for self-revocation (admin-only reason)
-	if req.GetReason() == talosv2alpha1.RevocationReason_REVOCATION_REASON_PRIVILEGE_WITHDRAWN {
-		return nil, errdef.BadRequest("PRIVILEGE_WITHDRAWN is not allowed for self-revocation")
-	}
-
-	if err := s.apiKeyVerifier.SelfRevokeAPIKey(ctx, req.GetCredential(), int32(req.GetReason())); err != nil {
+	if err := s.apiKeyVerifier.SelfRevokeAPIKey(ctx, req.GetCredential(), int32(reason)); err != nil {
 		return nil, err
 	}
 

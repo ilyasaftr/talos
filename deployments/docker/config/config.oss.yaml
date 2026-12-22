@@ -36,11 +36,13 @@ serve:
 credentials:
   issuer: "https://api.talos.local"
   api_keys:
-    default_ttl: "720h"  # 30 days; use "0s" for never-expire
-    max_ttl: "8760h"  # 365 days; 0s bypasses cap
+    default_ttl: "2160h"  # 90 days; never-expire needs explicit 0s + acknowledgement
+    max_ttl: "8760h"  # 365 days cap for finite TTLs
+    allow_never_expire: true
     prefix:
-      current: "talos"
-      retired: []
+      current: "klawu_pat"
+      user: "klawu_uat"
+      account: "klawu_oat"
 
   derived_tokens:
     default_ttl: "1h"

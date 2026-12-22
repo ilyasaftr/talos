@@ -36,18 +36,23 @@ actor, and the affected resource.
 
 Each event carries the following OTEL span event attributes:
 
-| OTEL Key       | Struct Field | Type              | Required | Description                                                                                   |
-| -------------- | ------------ | ----------------- | -------- | --------------------------------------------------------------------------------------------- |
-| `ProjectID`    | `NetworkID`  | uuid.UUID         | Required | AttrNetworkID uses the shared semconv NID key so the analytics pipeline can route by project. |
-| `APIKeyID`     | `KeyID`      | string            | Optional | Key identification (present for key-related events)                                           |
-| `APIKeyPrefix` | `Prefix`     | string            | Optional |                                                                                               |
-| `KeyType`      | `KeyType`    | string            | Optional | Key origin (present for created/rotated events)                                               |
-| `Operation`    | `Operation`  | string            | Optional | Operation context                                                                             |
-| `Reason`       | `Reason`     | string            | Optional | Failure reason or additional context                                                          |
-| `ActorID`      | `ActorID`    | string            | Optional | Actor information (who performed the operation)                                               |
-| `Expiry`       | `Expiry`     | \*time.Time       | Optional | Key properties (present for create/rotate/update events)                                      |
-| `Visibility`   | `Visibility` | string            | Optional | "public" or "secret"                                                                          |
-| `metadata.`    | `Metadata`   | map[string]string | Optional | Additional context (varies by event type)                                                     |
+| OTEL Key          | Struct Field | Type              | Required | Description                                                                                   |
+| ----------------- | ------------ | ----------------- | -------- | --------------------------------------------------------------------------------------------- |
+| `ProjectID`       | `NetworkID`  | uuid.UUID         | Required | AttrNetworkID uses the shared semconv NID key so the analytics pipeline can route by project. |
+| `APIKeyID`        | `KeyID`      | string            | Optional | Key identification (present for key-related events)                                           |
+| `APIKeyPrefix`    | `Prefix`     | string            | Optional |                                                                                               |
+| `KeyType`         | `KeyType`    | string            | Optional | Key origin (present for created/rotated events)                                               |
+| `Operation`       | `Operation`  | string            | Optional | Operation context                                                                             |
+| `Reason`          | `Reason`     | string            | Optional | Failure reason or additional context                                                          |
+| `ActorID`         | `ActorID`    | string            | Optional | Actor information (who performed the operation)                                               |
+| `Expiry`          | `Expiry`     | \*time.Time       | Optional | Key properties (present for create/rotate/update events)                                      |
+| `Visibility`      | `Visibility` | string            | Optional | "public" or "secret"                                                                          |
+| `CreatorID`       | ``           | string            | Required |                                                                                               |
+| `OrganizationIDs` | ``           | string            | Required |                                                                                               |
+| `Permissions`     | ``           | string            | Required |                                                                                               |
+| `TokenKind`       | ``           | string            | Required |                                                                                               |
+| `ClientIP`        | ``           | string            | Required |                                                                                               |
+| `metadata.`       | `Metadata`   | map[string]string | Optional | Additional context (varies by event type)                                                     |
 
 ## Dynamic metadata attributes
 

@@ -16,7 +16,7 @@ type Querier interface {
 	// Imported Key Queries
 	CreateImportedAPIKey(ctx context.Context, arg CreateImportedAPIKeyParams) (ImportedApiKey, error)
 	// API Key Queries
-	// Create a new API key (v1 format - simplified schema)
+	// Create a new API key (checksummed klawu_* format, hash-only storage)
 	CreateIssuedAPIKey(ctx context.Context, arg CreateIssuedAPIKeyParams) (IssuedApiKey, error)
 	DeleteImportedAPIKey(ctx context.Context, nID uuid.UUID, keyID string) error
 	DeleteIssuedAPIKey(ctx context.Context, nID uuid.UUID, keyID string) error
@@ -39,6 +39,8 @@ type Querier interface {
 	GetIssuedAPIKey(ctx context.Context, nID uuid.UUID, keyID string) (IssuedApiKey, error)
 	// Lookup issued API key by idempotency key (AIP-133)
 	GetIssuedAPIKeyByRequestID(ctx context.Context, nID uuid.UUID, requestID *string) (IssuedApiKey, error)
+	// Verification hot path: lookup by SHA-256 hash of the full token.
+	GetIssuedAPIKeyBySecretHash(ctx context.Context, nID uuid.UUID, secretHash string) (IssuedApiKey, error)
 	// Returns up to sqlc.arg(batch_limit) active imported API key IDs for the network.
 	// Used for cap enforcement (quota.api_keys_max). The query is bounded;
 	// callers count the returned rows. Never scans an unbounded set.
@@ -57,6 +59,9 @@ type Querier interface {
 	// Optional status_filter (pass NULL to return all statuses, requires actor_id)
 	// Uses idx_issued_api_keys_actor_pagination when actor_id is provided
 	ListIssuedAPIKeysByNetwork(ctx context.Context, arg ListIssuedAPIKeysByNetworkParams) ([]IssuedApiKey, error)
+	// Organization inventory: account tokens owned by the organization
+	// plus member user tokens whose policies bind the organization.
+	ListIssuedAPIKeysByOrganization(ctx context.Context, arg ListIssuedAPIKeysByOrganizationParams) ([]IssuedApiKey, error)
 	RevokeImportedAPIKey(ctx context.Context, arg RevokeImportedAPIKeyParams) (ImportedApiKey, error)
 	// Revoke an API key by setting status to revoked (integer status code)
 	// SQLite version uses :exec (like MySQL) to ensure idempotent behavior

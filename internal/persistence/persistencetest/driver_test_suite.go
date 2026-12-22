@@ -66,6 +66,7 @@ func RunDriverTestSuite(t *testing.T, driver persistence.Persister, nid uuid.UUI
 	t.Run("InitializeNetworkIdempotency", suite.TestInitializeNetworkIdempotency)
 	t.Run("BatchUpdateLastUsed", suite.TestBatchUpdateLastUsed)
 	t.Run("CountActiveAPIKeysUpTo", suite.TestCountActiveAPIKeysUpTo)
+	t.Run("SecretHashAndOrganizationListing", suite.TestSecretHashAndOrganizationListing)
 }
 
 // ctx returns the test context for test operations with NID already set
@@ -172,7 +173,7 @@ func (s *DriverTestSuite) TestAPIKeyOperations(t *testing.T) {
 		assert.Equal(t, keyID, apiKey.KeyID)
 		assert.Equal(t, name, apiKey.Name)
 		assert.Equal(t, tokenPrefix, apiKey.TokenPrefix)
-		assert.Equal(t, int64(1), apiKey.Version) // Version is hardcoded to 1 in implementation
+		assert.Equal(t, int64(2), apiKey.Version) // Version 2 is the checksummed token format
 		require.NotNil(t, apiKey.ActorID)
 		assert.Equal(t, actorID, *apiKey.ActorID)
 		assert.Equal(t, int32(talosv2alpha1.KeyStatus_KEY_STATUS_ACTIVE), apiKey.Status)
@@ -500,7 +501,7 @@ func (s *DriverTestSuite) TestAPIKeyOperations(t *testing.T) {
 		assert.Equal(t, keyID, got.KeyID)
 		assert.Equal(t, name, got.Name)
 		assert.Equal(t, tokenPrefix, got.TokenPrefix)
-		assert.Equal(t, int64(1), got.Version)
+		assert.Equal(t, int64(2), got.Version)
 		require.NotNil(t, got.ActorID)
 		assert.Equal(t, actorID, *got.ActorID)
 		assert.JSONEq(t, string(scopes), string(got.Scopes))
@@ -2512,3 +2513,48 @@ func (s *DriverTestSuite) TestCountActiveAPIKeysUpTo(t *testing.T) {
 }
 
 // reviewed - @aeneasr - 2026-03-26
+
+// TestSecretHashAndOrganizationListing covers lookup by token secret
+// hash and the organization inventory listing (account tokens owned by
+// the org plus member user tokens whose policies bind to it).
+func (s *DriverTestSuite) TestSecretHashAndOrganizationListing(t *testing.T) {
+	keyID := uuid.Must(uuid.NewV4()).String()
+	secretHash := crypto.HashAPIKeySecret("klawu_uat_test-secret")
+	_, err := s.createAPIKey(persistencetypes.CreateIssuedAPIKeyParams{
+		KeyID:       keyID,
+		Name:        "Org Bound Key",
+		TokenPrefix: "klawu_uat",
+		SecretHash:  secretHash,
+		TokenKind:   int32(talosv2alpha1.TokenKind_TOKEN_KIND_USER),
+		Policies:    json.RawMessage(`[{"permissions":["com.klawu.billing.read"],"organization_ids":["org-a"]}]`),
+		CreatorID:   "user-1",
+		ActorID:     "user:user-1",
+		Scopes:      scopesToJSON([]string{"com.klawu.billing.read"}),
+	})
+	require.NoError(t, err)
+
+	byHash, err := s.driver.GetIssuedAPIKeyBySecretHash(s.ctx(), secretHash)
+	require.NoError(t, err)
+	assert.Equal(t, keyID, byHash.KeyID)
+
+	batch, err := s.driver.GetIssuedAPIKeysBatchBySecretHash(s.ctx(), []string{secretHash, crypto.HashAPIKeySecret("unknown")})
+	require.NoError(t, err)
+	require.Len(t, batch, 1)
+	assert.Equal(t, keyID, batch[0].KeyID)
+
+	orgKeys, err := s.driver.ListIssuedAPIKeysByOrganization(s.ctx(), "org-a", int32(talosv2alpha1.KeyStatus_KEY_STATUS_UNSPECIFIED), "", 50)
+	require.NoError(t, err)
+	found := false
+	for _, k := range orgKeys {
+		if k.KeyID == keyID {
+			found = true
+		}
+	}
+	assert.True(t, found, "member user token must appear in org inventory")
+
+	otherKeys, err := s.driver.ListIssuedAPIKeysByOrganization(s.ctx(), "org-other", int32(talosv2alpha1.KeyStatus_KEY_STATUS_UNSPECIFIED), "", 50)
+	require.NoError(t, err)
+	for _, k := range otherKeys {
+		assert.NotEqual(t, keyID, k.KeyID)
+	}
+}

@@ -36,6 +36,12 @@ type ExecContexter interface {
 // The filter column is hardcoded to key_id. The table parameter must be a
 // hardcoded string literal — never user input.
 func BuildINQuery[T any, ID any](dialect Dialect, table string, nid any, ids []ID) (string, []any) {
+	return BuildINQueryColumn[T, ID](dialect, table, "key_id", nid, ids)
+}
+
+// BuildINQueryColumn is BuildINQuery with an explicit filter column
+// (for example secret_hash). The column must be a hardcoded literal.
+func BuildINQueryColumn[T any, ID any](dialect Dialect, table, column string, nid any, ids []ID) (string, []any) {
 	args := make([]any, 0, len(ids)+1)
 	args = append(args, nid)
 
@@ -47,7 +53,7 @@ func BuildINQuery[T any, ID any](dialect Dialect, table string, nid any, ids []I
 
 	switch dialect {
 	case DialectQuestionMark:
-		qb.WriteString(" WHERE nid = ? AND key_id IN (")
+		qb.WriteString(" WHERE nid = ? AND " + column + " IN (")
 		for i, id := range ids {
 			if i > 0 {
 				qb.WriteString(", ")
@@ -56,7 +62,7 @@ func BuildINQuery[T any, ID any](dialect Dialect, table string, nid any, ids []I
 			args = append(args, id)
 		}
 	case DialectNumbered:
-		qb.WriteString(" WHERE nid = $1 AND key_id IN (")
+		qb.WriteString(" WHERE nid = $1 AND " + column + " IN (")
 		for i, id := range ids {
 			if i > 0 {
 				qb.WriteString(", ")

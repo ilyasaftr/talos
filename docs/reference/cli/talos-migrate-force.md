@@ -41,8 +41,8 @@ talos migrate force VERSION [flags]
 ### Options
 
 ```
-      --database string   database DSN (overrides DB_DSN)
-  -h, --help              help for force
+      --database string     database DSN (overrides DB_DSN)
+  -h, --help[=true|false]   help for force
 ```
 
 ### Options inherited from parent commands

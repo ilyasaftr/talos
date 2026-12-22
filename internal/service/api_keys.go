@@ -62,7 +62,7 @@ var reservedTokenClaims = map[string]struct{}{
 	"iat": {}, "exp": {}, "nbf": {},
 	"nid": {}, "akid": {}, "pid": {},
 	"tty": {}, "oid": {}, "scp": {}, "scope": {},
-	"meta": {}, "vis": {}, "acl": {},
+	"meta": {}, "vis": {}, "acl": {}, "pol": {},
 }
 
 // ConfigProvider defines the interface for configuration access
@@ -106,6 +106,8 @@ var allowedIssuedKeyMaskPaths = []string{
 	"metadata",
 	"rate_limit_policy",
 	"ip_restriction",
+	"policies",
+	"expire_time",
 }
 
 // allowedImportedKeyMaskPaths is the set of update_mask paths accepted by
@@ -117,6 +119,8 @@ var allowedImportedKeyMaskPaths = []string{
 	"metadata",
 	"rate_limit_policy",
 	"ip_restriction",
+	"policies",
+	"expire_time",
 }
 
 // handleDBError maps persistence errors to appropriate API errors.
@@ -174,18 +178,66 @@ func (s *Admin) getMacaroonPrefixes(ctx context.Context) []string {
 	)
 }
 
-// getAPIKeyPrefix returns the appropriate prefix based on key visibility.
-// For PUBLIC keys, it uses the public prefix config.
-// For SECRET or UNSPECIFIED, it uses the standard prefix config.
-func (s *Admin) getAPIKeyPrefix(ctx context.Context, visibility talosv2alpha1.KeyVisibility) (string, error) {
-	if visibility == talosv2alpha1.KeyVisibility_KEY_VISIBILITY_PUBLIC {
-		prefix := s.provider.String(ctx, talosconfig.KeyCredentialsAPIKeysPrefixPublicCurrent)
-		if prefix == "" {
-			return "", errdef.BadRequest("public key prefix not configured: set credentials.api_keys.prefix.public_current")
-		}
-		return prefix, nil
+// prefixForKind returns the issued-token prefix for a token kind:
+// klawu_uat (user), klawu_oat (organization account), klawu_pat
+// (generic), each overridable in config but keeping the klawu_*
+// shape in Klawu deployments for leak scanning.
+func (s *Admin) prefixForKind(ctx context.Context, kind talosv2alpha1.TokenKind) string {
+	switch kind {
+	case talosv2alpha1.TokenKind_TOKEN_KIND_USER:
+		return cmp.Or(s.provider.String(ctx, talosconfig.KeyCredentialsAPIKeysPrefixUser), DefaultUserPrefix)
+	case talosv2alpha1.TokenKind_TOKEN_KIND_ACCOUNT:
+		return cmp.Or(s.provider.String(ctx, talosconfig.KeyCredentialsAPIKeysPrefixAccount), DefaultAccountPrefix)
+	case talosv2alpha1.TokenKind_TOKEN_KIND_UNSPECIFIED:
+		return cmp.Or(s.provider.String(ctx, talosconfig.KeyCredentialsAPIKeysPrefixCurrent), DefaultGenericPrefix)
+	default:
+		return cmp.Or(s.provider.String(ctx, talosconfig.KeyCredentialsAPIKeysPrefixCurrent), DefaultGenericPrefix)
 	}
-	return s.provider.String(ctx, talosconfig.KeyCredentialsAPIKeysPrefixCurrent), nil
+}
+
+// ttlOptions builds TTL policy from config plus the request ceiling.
+// credentials.api_keys.allow_never_expire is the admin ceiling; a
+// present request ceiling can only narrow it further.
+func (s *Admin) ttlOptions(ctx context.Context, acknowledged bool, ceiling *talosv2alpha1.PermissionCeiling) validation.TTLOptions {
+	allowNever := s.provider.Bool(ctx, talosconfig.KeyCredentialsAPIKeysAllowNeverExpire)
+	if ceiling != nil && !ceiling.GetAllowNeverExpire() {
+		allowNever = false
+	}
+	return validation.TTLOptions{
+		Default:           s.provider.Duration(ctx, talosconfig.KeyCredentialsAPIKeysDefaultTTL),
+		Max:               s.provider.Duration(ctx, talosconfig.KeyCredentialsAPIKeysMaxTTL),
+		NeverAcknowledged: acknowledged,
+		AllowNever:        allowNever,
+	}
+}
+
+func (s *Admin) clientIPString(ctx context.Context) string {
+	ip := clientip.ResolveClientIP(ctx, clientip.ParseSource(s.provider.String(ctx, talosconfig.KeyServeHTTPClientIPSource)))
+	if ip == nil {
+		return ""
+	}
+	return ip.String()
+}
+
+// auditCredential attaches credential attribution to an audit event:
+// credential id, bound organizations, canonical permissions, creator,
+// token kind, and client IP.
+func (s *Admin) auditCredential(ctx context.Context, b *events.EventBuilder, key db.IssuedApiKey) *events.EventBuilder {
+	policies := keyPolicies(key)
+	scopes, _ := sqlutil.UnmarshalScopes(key.Scopes)
+	perms := unionPolicyScopes(policies)
+	if len(perms) == 0 {
+		perms = scopes
+	}
+	orgs := policyOrganizationIDs(policies)
+	if actor := sqlutil.Deref(key.ActorID); len(orgs) == 0 && len(actor) > 4 && actor[:4] == "org:" {
+		orgs = []string{actor[4:]}
+	}
+	return b.WithCreator(sqlutil.Deref(key.CreatorID)).
+		WithOrganizations(orgs).
+		WithPermissions(perms).
+		WithTokenKind(tokenKindLabel(tokenKindFromDB(key.TokenKind))).
+		WithClientIP(s.clientIPString(ctx))
 }
 
 // normalizeVisibility converts UNSPECIFIED to SECRET.
@@ -246,8 +298,23 @@ func (s *Admin) IssueApiKey(ctx context.Context, req *talosv2alpha1.IssueApiKeyR
 	}
 
 	// Validate and normalize request using validation package
-	normalized, err := validation.ValidateAndNormalizeIssueRequest(req, s.provider.Duration(ctx, talosconfig.KeyCredentialsAPIKeysDefaultTTL), s.provider.Duration(ctx, talosconfig.KeyCredentialsAPIKeysMaxTTL))
+	normalized, err := validation.ValidateAndNormalizeIssueRequest(req, s.ttlOptions(ctx, req.GetNeverExpireAcknowledged(), req.GetCeiling()))
 	if err != nil {
+		return nil, err
+	}
+
+	kind := resolveTokenKind(req.GetTokenKind(), normalized.Fields.Metadata, normalized.ActorID)
+	creator := resolveCreator(req.GetCreatorId(), req.GetCreatorName(), req.GetCreatorEmail(), normalized.Fields.Metadata)
+	reqScopes, err := sqlutil.UnmarshalScopes(normalized.Fields.Scopes)
+	if err != nil {
+		return nil, wrapDecodePersistedScopesError(err)
+	}
+	policies, union, err := resolvePolicies(req.GetPolicies(), normalized.Fields.Metadata, reqScopes)
+	if err != nil {
+		return nil, err
+	}
+	normalized.Fields.Scopes = marshalScopes(union)
+	if err := checkCeiling(policies, union, req.GetCeiling()); err != nil {
 		return nil, err
 	}
 
@@ -255,21 +322,11 @@ func (s *Admin) IssueApiKey(ctx context.Context, req *talosv2alpha1.IssueApiKeyR
 		return nil, err
 	}
 
-	// Generate v1 API key format with HMAC-SHA256
-	// Get current prefix from configuration (visibility-aware)
-	prefix, err := s.getAPIKeyPrefix(ctx, req.GetVisibility())
+	// Generate the checksummed klawu_* token; only its hash is stored.
+	prefix := s.prefixForKind(ctx, kind)
+	apiKeyToken, keyID, secretHash, err := crypto.GenerateAPIKey(ctx, prefix)
 	if err != nil {
-		return nil, err
-	}
-
-	// Generate v1 key: prefix_v1_UUID_checksum
-	hmacSecret, err := crypto.HMACSecretForSigning(ctx, s.provider)
-	if err != nil {
-		return nil, errdef.InternalError("get HMAC secret").WithWrap(errors.WithStack(err))
-	}
-	apiKeyToken, keyID, err := crypto.GenerateAPIKey(ctx, prefix, []byte(hmacSecret))
-	if err != nil {
-		return nil, errdef.InternalError("generate v1 API key").WithWrap(errors.WithStack(err))
+		return nil, errdef.InternalError("generate API key").WithWrap(errors.WithStack(err))
 	}
 
 	// Insert-first: attempt to create the key directly. On unique constraint violation
@@ -288,6 +345,12 @@ func (s *Admin) IssueApiKey(ctx context.Context, req *talosv2alpha1.IssueApiKeyR
 		AllowedCIDRs:    normalized.Fields.AllowedCIDRs,
 		RequestID:       req.RequestId,
 		Visibility:      normalizeVisibility(req.GetVisibility()),
+		SecretHash:      secretHash,
+		TokenKind:       int32(kind),
+		Policies:        policiesToJSON(policies),
+		CreatorID:       creator.ID,
+		CreatorName:     creator.Name,
+		CreatorEmail:    creator.Email,
 	})
 	if err != nil && !persistence.IsUniqueViolation(err) {
 		return nil, handleDBError(err, apiKeyKindIssued, "create API key")
@@ -317,7 +380,7 @@ func (s *Admin) IssueApiKey(ctx context.Context, req *talosv2alpha1.IssueApiKeyR
 	s.metrics.APIKeysCreated.Inc()
 
 	// Emit audit event
-	eventcontext.NewFromContext(ctx, events.EventIssuedAPIKeyCreated).
+	s.auditCredential(ctx, eventcontext.NewFromContext(ctx, events.EventIssuedAPIKeyCreated), dbKey).
 		WithKeyID(keyID).
 		WithPrefix(prefix).
 		WithActor(normalized.ActorID).
@@ -387,36 +450,23 @@ func (s *Admin) RotateIssuedApiKey(ctx context.Context, req *talosv2alpha1.Rotat
 		}
 	}
 
-	hmacSecret, err := crypto.HMACSecretForSigning(ctx, s.provider)
-	if err != nil {
-		return nil, errdef.InternalError("get HMAC secret").WithWrap(errors.WithStack(err))
-	}
-
 	// Generate a new API key and atomically rotate in the database.
 	// The old key is read inside the transaction; mergeRotationParams produces the new key's
-	// parameters from the just-read old key. This eliminates the TOCTOU gap.
+	// parameters from the just-read old key, re-checking the mint cap
+	// against the caller ceiling. This eliminates the TOCTOU gap.
 	var apiKeyToken, newKeyID, prefix string
 
 	rotateResult, err := s.driver.RotateIssuedAPIKeyAtomic(ctx, req.KeyId, func(oldKey db.IssuedApiKey) (persistencetypes.RotateIssuedAPIKeyParams, error) {
-		// Determine prefix based on merged visibility (request wins, else inherit from old key).
-		mergedVisibility := oldKey.Visibility
-		if req.GetVisibility() != talosv2alpha1.KeyVisibility_KEY_VISIBILITY_UNSPECIFIED {
-			mergedVisibility = normalizeVisibility(req.GetVisibility())
-		}
-
-		var pfxErr error
-		prefix, pfxErr = s.getAPIKeyPrefix(ctx, talosv2alpha1.KeyVisibility(mergedVisibility))
-		if pfxErr != nil {
-			return persistencetypes.RotateIssuedAPIKeyParams{}, pfxErr
-		}
+		prefix = s.prefixForKind(ctx, tokenKindFromDB(oldKey.TokenKind))
 
 		var genErr error
-		apiKeyToken, newKeyID, genErr = crypto.GenerateAPIKey(ctx, prefix, []byte(hmacSecret))
+		var secretHash string
+		apiKeyToken, newKeyID, secretHash, genErr = crypto.GenerateAPIKey(ctx, prefix)
 		if genErr != nil {
 			return persistencetypes.RotateIssuedAPIKeyParams{}, errdef.InternalError("generate new API key").WithWrap(errors.WithStack(genErr))
 		}
 
-		return mergeRotationParams(req, newKeyID, prefix, oldKey)
+		return s.mergeRotationParams(ctx, req, newKeyID, prefix, secretHash, oldKey)
 	})
 	if err != nil {
 		if persistence.IsUniqueViolation(err) {
@@ -424,6 +474,11 @@ func (s *Admin) RotateIssuedApiKey(ctx context.Context, req *talosv2alpha1.Rotat
 		}
 		if errors.Is(err, persistencetypes.ErrKeyNotActive) {
 			return nil, errdef.FailedPrecondition("cannot rotate a non-active key")
+		}
+		var herodotErr *herodot.DefaultError
+		if errors.As(err, &herodotErr) && herodotErr.CodeField < 500 {
+			// Ceiling/TTL/policy validation from mergeRotationParams.
+			return nil, err
 		}
 		return nil, handleDBError(err, apiKeyKindIssued, "rotate API key")
 	}
@@ -433,10 +488,10 @@ func (s *Admin) RotateIssuedApiKey(ctx context.Context, req *talosv2alpha1.Rotat
 
 	// Invalidate the rotated-out key's cache entry. The new key has not been
 	// cached yet, so only the old key_id needs eviction.
-	s.invalidateVerifierCache(ctx, req.KeyId)
+	s.invalidateVerifierCache(ctx, req.KeyId, rotateResult.OldKey.SecretHash)
 
 	// Emit audit events — use the new key returned from the transaction as the source of truth.
-	rotateEvent := eventcontext.NewFromContext(ctx, events.EventIssuedAPIKeyRotated).
+	rotateEvent := s.auditCredential(ctx, eventcontext.NewFromContext(ctx, events.EventIssuedAPIKeyRotated), rotateResult.NewKey).
 		WithKeyID(newKeyID).
 		WithPrefix(prefix).
 		WithOperation("rotate").
@@ -472,11 +527,20 @@ func (s *Admin) RotateIssuedApiKey(ctx context.Context, req *talosv2alpha1.Rotat
 // mergeRotationParams merges old key fields with request overrides to produce the
 // RotateIssuedAPIKeyParams for the transaction. It is called inside the transaction
 // with the just-read old key, so no TOCTOU gap exists.
-func mergeRotationParams(req *talosv2alpha1.RotateIssuedApiKeyRequest, newKeyID, prefix string, oldKey db.IssuedApiKey) (persistencetypes.RotateIssuedAPIKeyParams, error) {
+func (s *Admin) mergeRotationParams(ctx context.Context, req *talosv2alpha1.RotateIssuedApiKeyRequest, newKeyID, prefix, secretHash string, oldKey db.IssuedApiKey) (persistencetypes.RotateIssuedAPIKeyParams, error) {
 	var p persistencetypes.RotateIssuedAPIKeyParams
 	p.OldKeyID = oldKey.KeyID
 	p.NewKeyID = newKeyID
 	p.TokenPrefix = prefix
+	p.SecretHash = secretHash
+	p.TokenKind = int32(tokenKindFromDB(oldKey.TokenKind))
+	creator := resolveCreator(req.GetCreatorId(), req.GetCreatorName(), req.GetCreatorEmail(), nil)
+	if creator.ID == "" {
+		creator.ID = sqlutil.Deref(oldKey.CreatorID)
+		creator.Name = sqlutil.Deref(oldKey.CreatorName)
+		creator.Email = sqlutil.Deref(oldKey.CreatorEmail)
+	}
+	p.CreatorID, p.CreatorName, p.CreatorEmail = creator.ID, creator.Name, creator.Email
 
 	// Normalize request metadata if provided
 	overrideMetadata := req.Metadata != nil
@@ -498,16 +562,50 @@ func mergeRotationParams(req *talosv2alpha1.RotateIssuedApiKeyRequest, newKeyID,
 		p.Name = oldKey.Name
 	}
 
-	// Scopes: request wins, then old key
-	if req.Scopes != nil {
-		p.Scopes = sqlutil.NonNilSlice(req.GetScopes())
-	} else {
-		scopes, err := sqlutil.UnmarshalScopes(oldKey.Scopes)
-		if err != nil {
-			return p, wrapDecodePersistedScopesError(err)
-		}
-		p.Scopes = scopes
+	// Policies/scopes: request policies win, else a scopes override
+	// narrows the old policies, else inherit. Rotation never expands
+	// beyond the old key, and the mint cap is re-checked against the
+	// caller ceiling so a demoted creator cannot roll permissions
+	// they no longer hold. A ceiling is required for permissioned keys.
+	oldScopes, err := sqlutil.UnmarshalScopes(oldKey.Scopes)
+	if err != nil {
+		return p, wrapDecodePersistedScopesError(err)
 	}
+	oldPolicies := keyPolicies(oldKey)
+	policies := oldPolicies
+	switch {
+	case len(req.GetPolicies()) > 0:
+		var union []string
+		policies, union, err = resolvePolicies(req.GetPolicies(), nil, req.GetScopes())
+		if err != nil {
+			return p, err
+		}
+		p.Scopes = union
+		// No expansion beyond the old key's permission-for-org pairs.
+		if err := checkCeiling(policies, union, &talosv2alpha1.PermissionCeiling{Policies: oldPolicies}); err != nil {
+			return p, err
+		}
+	case req.Scopes != nil:
+		p.Scopes = sqlutil.NonNilSlice(req.GetScopes())
+		if err := validateCanonicalScopes(p.Scopes); err != nil {
+			return p, err
+		}
+		for _, scope := range p.Scopes {
+			if !slices.Contains(oldScopes, scope) {
+				return p, errdef.ErrForbidden().WithReasonf("rotation cannot add scope %s beyond the old key", scope)
+			}
+		}
+		policies = filterPoliciesForScopes(oldPolicies, p.Scopes)
+	default:
+		p.Scopes = oldScopes
+	}
+	if req.GetCeiling() == nil && (len(policies) > 0 || len(p.Scopes) > 0) {
+		return p, errdef.BadRequest("rotate requires a permission ceiling so the mint cap is re-checked")
+	}
+	if err := checkCeiling(policies, p.Scopes, req.GetCeiling()); err != nil {
+		return p, err
+	}
+	p.Policies = policiesToJSON(policies)
 
 	// Metadata: explicit override, old key value, or empty object
 	switch {
@@ -519,8 +617,21 @@ func mergeRotationParams(req *talosv2alpha1.RotateIssuedApiKeyRequest, newKeyID,
 		p.Metadata = json.RawMessage(`{}`)
 	}
 
-	// Expiration: inherit from old key. Safe to share pointer; oldKey is read-only after this point.
+	// Expiration: absent ttl inherits the absolute expiry; a present
+	// ttl edits expiry to now+ttl (0s = never, explicit + acked +
+	// within the admin/ceiling cap).
 	p.ExpiresAt = oldKey.ExpiresAt
+	if req.GetTtl() != nil {
+		ttl, ttlErr := validation.ResolveTTL(req.GetTtl(), s.ttlOptions(ctx, req.GetNeverExpireAcknowledged(), req.GetCeiling()))
+		if ttlErr != nil {
+			return p, ttlErr
+		}
+		p.ExpiresAt = nil
+		if ttl > 0 {
+			expires := time.Now().UTC().Add(ttl)
+			p.ExpiresAt = &expires
+		}
+	}
 
 	// Owner ID
 	p.ActorID = sqlutil.Deref(oldKey.ActorID)
@@ -608,13 +719,14 @@ func (s *Admin) RevokeIssuedApiKey(ctx context.Context, req *talosv2alpha1.Revok
 		return nil, handleDBError(err, apiKeyKindIssued, "revoke API key")
 	}
 
-	s.invalidateVerifierCache(ctx, req.KeyId)
+	s.invalidateVerifierCache(ctx, req.KeyId, currentKey.SecretHash)
 
 	s.emitRevocationEvent(ctx, req.KeyId, req.Reason, revocationEventContext{
 		eventType:  events.EventIssuedAPIKeyRevoked,
 		actorID:    sqlutil.Deref(currentKey.ActorID),
 		expiresAt:  currentKey.ExpiresAt,
 		visibility: visibilityLabel(talosv2alpha1.KeyVisibility(currentKey.Visibility)),
+		key:        &currentKey,
 	})
 
 	return &emptypb.Empty{}, nil
@@ -664,11 +776,13 @@ func (s *Admin) RevokeImportedApiKey(ctx context.Context, req *talosv2alpha1.Rev
 	// the verifier registered the cache entry under.
 	s.invalidateVerifierCache(ctx, req.KeyId)
 
+	converted := persistencetypes.ImportedAPIKeyToIssuedAPIKey(ctx, importedKey)
 	s.emitRevocationEvent(ctx, req.KeyId, req.Reason, revocationEventContext{
 		eventType:  events.EventImportedAPIKeyRevoked,
 		actorID:    sqlutil.Deref(importedKey.ActorID),
 		expiresAt:  importedKey.ExpiresAt,
 		visibility: visibilityLabel(talosv2alpha1.KeyVisibility(importedKey.Visibility)),
+		key:        &converted,
 	})
 
 	return &emptypb.Empty{}, nil
@@ -680,6 +794,8 @@ type revocationEventContext struct {
 	actorID    string
 	expiresAt  *time.Time
 	visibility string
+	key        *db.IssuedApiKey
+	creatorID  string
 }
 
 func (s *Admin) emitRevocationEvent(ctx context.Context, keyID string, reason talosv2alpha1.RevocationReason, keyCtx revocationEventContext) {
@@ -691,6 +807,12 @@ func (s *Admin) emitRevocationEvent(ctx context.Context, keyID string, reason ta
 		WithActor(keyCtx.actorID).
 		WithExpiry(keyCtx.expiresAt).
 		WithVisibility(keyCtx.visibility)
+	if keyCtx.key != nil {
+		builder = s.auditCredential(ctx, builder, *keyCtx.key)
+	}
+	if keyCtx.creatorID != "" {
+		builder = builder.WithCreator(keyCtx.creatorID)
+	}
 
 	if reason != talosv2alpha1.RevocationReason_REVOCATION_REASON_UNSPECIFIED {
 		builder.WithReason(reasonLabel)
@@ -699,20 +821,27 @@ func (s *Admin) emitRevocationEvent(ctx context.Context, keyID string, reason ta
 	builder.Emit(ctx, s.emitter)
 }
 
-// invalidateVerifierCache evicts the verifier cache entry for keyID after an
-// admin mutation changes the key's validity or policy (revoke, update, rotate,
-// delete). The verifier cache is keyed by key_id, so admin handlers can evict
-// the entry without the raw secret they never see.
+// invalidateVerifierCache evicts verifier cache entries after an admin
+// mutation changes a key's validity or policy (revoke, update, rotate,
+// delete, organization revoke). Issued keys are cached under their
+// secret hash, imported keys under their key_id (itself a hash), so
+// callers pass every identifier the key may be cached under.
 //
-// The database is already authoritative, so an eviction failure is logged but
-// not fatal — the stale entry expires on its own at cache.ttl. Invalidation is
-// immediate on a shared cache (redis) and on the local replica for an in-memory
-// cache; cross-replica in-memory eviction is bounded by cache.ttl.
-func (s *Admin) invalidateVerifierCache(ctx context.Context, keyID string) {
-	if err := s.cache.Delete(ctx, keyID); err != nil {
-		slog.WarnContext(ctx, "invalidate verifier cache after admin mutation",
-			slog.String("key_id", keyID),
-			slog.Any("error", err))
+// Revocation bound: eviction is immediate on a shared cache (redis)
+// and on the local replica for an in-memory cache; other replicas
+// with in-memory caches keep serving the stale entry for at most
+// cache.ttl (dev: 5m). The database is authoritative, so an eviction
+// failure is logged but not fatal.
+func (s *Admin) invalidateVerifierCache(ctx context.Context, cacheKeys ...string) {
+	for _, cacheKey := range cacheKeys {
+		if cacheKey == "" {
+			continue
+		}
+		if err := s.cache.Delete(ctx, cacheKey); err != nil {
+			slog.WarnContext(ctx, "invalidate verifier cache after admin mutation",
+				slog.String("cache_key", cacheKey),
+				slog.Any("error", err))
+		}
 	}
 }
 
@@ -771,6 +900,70 @@ func extractIPRestriction(restriction *talosv2alpha1.IPRestriction, useMask, inM
 	return validation.NormalizeIPRestriction(restriction)
 }
 
+// resolveUpdatePoliciesAndExpiry applies policies/expire_time update
+// semantics shared by issued and imported key updates. Policies in
+// the mask (or present without a mask) replace the policy set and
+// scopes become their union; a scopes-only update narrows existing
+// policies. expire_time is mask-only: clearing it is never-expire
+// and requires the explicit acknowledgement within the cap.
+func (s *Admin) resolveUpdatePoliciesAndExpiry(
+	ctx context.Context,
+	mask fieldMask,
+	patchPolicies []*talosv2alpha1.TokenPolicy,
+	patchExpireTime *timestamppb.Timestamp,
+	acknowledged bool,
+	ceiling *talosv2alpha1.PermissionCeiling,
+	existing db.IssuedApiKey,
+	scopes []string,
+	scopesUpdated bool,
+) (outScopes []string, policiesJSON json.RawMessage, expiresAtSet bool, expiresAt *time.Time, err error) {
+	policies := keyPolicies(existing)
+	policiesUpdated := (mask.useMask && mask.has("policies")) || (!mask.useMask && len(patchPolicies) > 0)
+	if policiesUpdated {
+		var union []string
+		policies, union, err = resolvePolicies(patchPolicies, nil, nil)
+		if err != nil {
+			return nil, nil, false, nil, err
+		}
+		scopes = union
+		policiesJSON = policiesToJSON(policies)
+	} else if scopesUpdated {
+		if err := validateCanonicalScopes(scopes); err != nil {
+			return nil, nil, false, nil, err
+		}
+		policies = filterPoliciesForScopes(policies, scopes)
+		policiesJSON = policiesToJSON(policies)
+	}
+	if err := validateCanonicalScopes(scopes); err != nil {
+		return nil, nil, false, nil, err
+	}
+	if err := checkCeiling(policies, scopes, ceiling); err != nil {
+		return nil, nil, false, nil, err
+	}
+	if mask.useMask && mask.has("expire_time") {
+		expiresAtSet = true
+		if patchExpireTime == nil {
+			if !acknowledged {
+				return nil, nil, false, nil, errdef.BadRequest("clearing expire_time (never-expire) requires never_expire_acknowledged=true")
+			}
+			if !s.ttlOptions(ctx, true, ceiling).AllowNever {
+				return nil, nil, false, nil, errdef.BadRequest("never-expire is not allowed by the configured ceiling")
+			}
+			expiresAt = nil
+		} else {
+			exp := patchExpireTime.AsTime()
+			if !exp.After(time.Now().UTC()) {
+				return nil, nil, false, nil, errdef.BadRequest("expire_time must be in the future")
+			}
+			if maxTTL := s.provider.Duration(ctx, talosconfig.KeyCredentialsAPIKeysMaxTTL); maxTTL > 0 && time.Until(exp) > maxTTL {
+				return nil, nil, false, nil, errdef.BadRequest("expire_time exceeds the project maximum ttl of " + maxTTL.String())
+			}
+			expiresAt = &exp
+		}
+	}
+	return scopes, policiesJSON, expiresAtSet, expiresAt, nil
+}
+
 // UpdateIssuedAPIKey updates mutable fields of an issued API key (AIP-134)
 func (s *Admin) UpdateIssuedAPIKey(ctx context.Context, req *talosv2alpha1.UpdateIssuedApiKeyRequest) (_ *talosv2alpha1.IssuedApiKey, err error) {
 	if err := s.protoValidator.Validate(req); err != nil {
@@ -823,6 +1016,15 @@ func (s *Admin) UpdateIssuedAPIKey(ctx context.Context, req *talosv2alpha1.Updat
 		return nil, err
 	}
 
+	scopesUpdated := (mask.useMask && mask.has("scopes")) || (!mask.useMask && len(patch.GetScopes()) > 0)
+	scopes, policiesJSON, expiresAtSet, expiresAt, err := s.resolveUpdatePoliciesAndExpiry(
+		ctx, mask, patch.GetPolicies(), patch.GetExpireTime(),
+		req.GetNeverExpireAcknowledged(), req.GetCeiling(), existingKey, scopes, scopesUpdated,
+	)
+	if err != nil {
+		return nil, err
+	}
+
 	// Update via persistence layer
 	updatedKey, err := s.driver.UpdateIssuedAPIKeyMetadata(ctx, persistencetypes.UpdateIssuedAPIKeyParams{
 		KeyID:           keyID,
@@ -832,14 +1034,17 @@ func (s *Admin) UpdateIssuedAPIKey(ctx context.Context, req *talosv2alpha1.Updat
 		RateLimitQuota:  rateLimitQuota,
 		RateLimitWindow: rateLimitWindow,
 		AllowedCIDRs:    allowedCIDRs,
+		Policies:        policiesJSON,
+		ExpiresAtSet:    expiresAtSet,
+		ExpiresAt:       expiresAt,
 	})
 	if err != nil {
 		return nil, handleDBError(err, apiKeyKindIssued, "update issued API key")
 	}
 
-	s.invalidateVerifierCache(ctx, keyID)
+	s.invalidateVerifierCache(ctx, keyID, updatedKey.SecretHash)
 
-	eventcontext.NewFromContext(ctx, events.EventIssuedAPIKeyUpdated).
+	s.auditCredential(ctx, eventcontext.NewFromContext(ctx, events.EventIssuedAPIKeyUpdated), updatedKey).
 		WithKeyID(keyID).
 		WithActor(sqlutil.Deref(updatedKey.ActorID)).
 		WithExpiry(updatedKey.ExpiresAt).
@@ -1090,6 +1295,25 @@ func (s *Admin) DeriveToken(ctx context.Context, req *talosv2alpha1.DeriveTokenR
 	claims.SetParentID(key.KeyID)
 	claims.SetActorID(sqlutil.Deref(key.ActorID))
 	claims.SetScopes(scopes)
+	// Per-policy claim: permission-for-organization pairs narrowed to
+	// the derived scope subset, never flattened into the scope union.
+	if derivedPolicies := filterPoliciesForScopes(keyPolicies(*key), scopes); len(derivedPolicies) > 0 {
+		pol := make([]map[string]any, 0, len(derivedPolicies))
+		for _, dp := range derivedPolicies {
+			entry := map[string]any{
+				"permissions":      dp.Permissions,
+				"organization_ids": dp.OrganizationIds,
+			}
+			if dp.ResourceKind != "" {
+				entry["resource_kind"] = dp.ResourceKind
+			}
+			if len(dp.ServiceIds) > 0 {
+				entry["service_ids"] = dp.ServiceIds
+			}
+			pol = append(pol, entry)
+		}
+		claims.SetPolicies(pol)
+	}
 	claims.SetMetadata(metadataMap)
 	claims.SetCustomClaims(filteredCustomClaims)
 	claims.SetNetworkID(ctxNID)
@@ -1137,7 +1361,7 @@ func (s *Admin) DeriveToken(ctx context.Context, req *talosv2alpha1.DeriveTokenR
 	s.metrics.TokensMinted.Inc()
 
 	// Emit audit event
-	eventcontext.NewFromContext(ctx, events.EventAPIKeyDerivedToken).
+	s.auditCredential(ctx, eventcontext.NewFromContext(ctx, events.EventAPIKeyDerivedToken), *key).
 		WithKeyID(key.KeyID).
 		WithMetadata("algorithm", algorithm).
 		WithMetadata("ttl", fmt.Sprint(ttl)).
@@ -1169,14 +1393,30 @@ func (s *Admin) ImportAPIKey(ctx context.Context, req *talosv2alpha1.ImportApiKe
 	defer otelx.End(span, &err)
 
 	// Validate and normalize (apply default and max TTL policy)
-	normalized, err := validation.ValidateAndNormalizeImportRequest(req, s.provider.Duration(ctx, talosconfig.KeyCredentialsAPIKeysDefaultTTL), s.provider.Duration(ctx, talosconfig.KeyCredentialsAPIKeysMaxTTL))
+	normalized, err := validation.ValidateAndNormalizeImportRequest(req, s.ttlOptions(ctx, req.GetNeverExpireAcknowledged(), req.GetCeiling()))
 	if err != nil {
 		return nil, err
 	}
 
-	// Format conflict detection
+	kind := resolveTokenKind(req.GetTokenKind(), normalized.Fields.Metadata, normalized.ActorID)
+	creator := resolveCreator(req.GetCreatorId(), req.GetCreatorName(), req.GetCreatorEmail(), normalized.Fields.Metadata)
+	reqScopes, err := sqlutil.UnmarshalScopes(normalized.Fields.Scopes)
+	if err != nil {
+		return nil, wrapDecodePersistedScopesError(err)
+	}
+	policies, union, err := resolvePolicies(req.GetPolicies(), normalized.Fields.Metadata, reqScopes)
+	if err != nil {
+		return nil, err
+	}
+	normalized.Fields.Scopes = marshalScopes(union)
+	if err := checkCeiling(policies, union, req.GetCeiling()); err != nil {
+		return nil, err
+	}
+
+	// Format conflict detection: issued-shaped, checksum-invalid, and
+	// retired v1 tokens can never be imported.
 	route := crypto.RouteCredential(normalized.RawKey, s.getMacaroonPrefixes(ctx))
-	if route.Type == crypto.CredentialTypeIssued {
+	if route.Type == crypto.CredentialTypeIssued || route.Type == crypto.CredentialTypeInvalid {
 		return nil, errdef.Conflict("cannot import key: format conflicts with issued api key pattern")
 	}
 	if route.Type == crypto.CredentialTypeDerivedJWT || route.Type == crypto.CredentialTypeDerivedMacaroon {
@@ -1208,6 +1448,11 @@ func (s *Admin) ImportAPIKey(ctx context.Context, req *talosv2alpha1.ImportApiKe
 		AllowedCIDRs:    normalized.Fields.AllowedCIDRs,
 		RequestID:       req.RequestId,
 		Visibility:      normalizeVisibility(req.GetVisibility()),
+		TokenKind:       int32(kind),
+		Policies:        policiesToJSON(policies),
+		CreatorID:       creator.ID,
+		CreatorName:     creator.Name,
+		CreatorEmail:    creator.Email,
 	})
 	if err != nil && !persistence.IsUniqueViolation(err) {
 		return nil, handleDBError(err, apiKeyKindImported, "import key")
@@ -1242,7 +1487,8 @@ func (s *Admin) ImportAPIKey(ctx context.Context, req *talosv2alpha1.ImportApiKe
 	s.metrics.APIKeysCreated.Inc()
 
 	// Emit audit event
-	eventcontext.NewFromContext(ctx, events.EventImportedAPIKeyCreated).
+	s.auditCredential(ctx, eventcontext.NewFromContext(ctx, events.EventImportedAPIKeyCreated),
+		persistencetypes.ImportedAPIKeyToIssuedAPIKey(ctx, dbKey)).
 		WithKeyID(importedAPIKey.GetKeyId()).
 		WithActor(importedAPIKey.GetActorId()).
 		WithExpiry(normalized.ExpiresAt).
@@ -1309,7 +1555,7 @@ func (s *Admin) BatchImportAPIKeys(ctx context.Context, req *talosv2alpha1.Batch
 			continue
 		}
 
-		normalized, normErr := validation.ValidateAndNormalizeImportRequest(keyReq, s.provider.Duration(ctx, talosconfig.KeyCredentialsAPIKeysDefaultTTL), s.provider.Duration(ctx, talosconfig.KeyCredentialsAPIKeysMaxTTL))
+		normalized, normErr := validation.ValidateAndNormalizeImportRequest(keyReq, s.ttlOptions(ctx, keyReq.GetNeverExpireAcknowledged(), keyReq.GetCeiling()))
 		if normErr != nil {
 			errorCode := talosv2alpha1.BatchCreateImportedApiKeysErrorCode_BATCH_CREATE_IMPORTED_API_KEYS_ERROR_INTERNAL
 			errorMessage := normErr.Error()
@@ -1348,8 +1594,21 @@ func (s *Admin) BatchImportAPIKeys(ctx context.Context, req *talosv2alpha1.Batch
 			continue
 		}
 
+		kind := resolveTokenKind(keyReq.GetTokenKind(), normalized.Fields.Metadata, normalized.ActorID)
+		creator := resolveCreator(keyReq.GetCreatorId(), keyReq.GetCreatorName(), keyReq.GetCreatorEmail(), normalized.Fields.Metadata)
+		reqScopes, _ := sqlutil.UnmarshalScopes(normalized.Fields.Scopes)
+		policies, union, polErr := resolvePolicies(keyReq.GetPolicies(), normalized.Fields.Metadata, reqScopes)
+		if polErr == nil {
+			polErr = checkCeiling(policies, union, keyReq.GetCeiling())
+		}
+		if polErr != nil {
+			results[i] = batchImportErrorResult(i, talosv2alpha1.BatchCreateImportedApiKeysErrorCode_BATCH_CREATE_IMPORTED_API_KEYS_ERROR_INVALID_ARGUMENT, polErr.Error())
+			continue
+		}
+		normalized.Fields.Scopes = marshalScopes(union)
+
 		route := crypto.RouteCredential(normalized.RawKey, s.getMacaroonPrefixes(ctx))
-		if route.Type == crypto.CredentialTypeIssued {
+		if route.Type == crypto.CredentialTypeIssued || route.Type == crypto.CredentialTypeInvalid {
 			results[i] = batchImportErrorResult(i, talosv2alpha1.BatchCreateImportedApiKeysErrorCode_BATCH_CREATE_IMPORTED_API_KEYS_ERROR_FAILED_PRECONDITION, "cannot import key: format conflicts with issued api key pattern")
 			continue
 		}
@@ -1378,6 +1637,11 @@ func (s *Admin) BatchImportAPIKeys(ctx context.Context, req *talosv2alpha1.Batch
 				RateLimitWindow: normalized.Fields.RateLimitWindow,
 				AllowedCIDRs:    normalized.Fields.AllowedCIDRs,
 				Visibility:      normalizeVisibility(keyReq.GetVisibility()),
+				TokenKind:       int32(kind),
+				Policies:        policiesToJSON(policies),
+				CreatorID:       creator.ID,
+				CreatorName:     creator.Name,
+				CreatorEmail:    creator.Email,
 			},
 		})
 	}
@@ -1700,6 +1964,15 @@ func (s *Admin) UpdateImportedAPIKey(ctx context.Context, req *talosv2alpha1.Upd
 		return nil, err
 	}
 
+	scopesUpdated := (mask.useMask && mask.has("scopes")) || (!mask.useMask && len(patch.GetScopes()) > 0)
+	scopes, policiesJSON, expiresAtSet, expiresAt, err := s.resolveUpdatePoliciesAndExpiry(
+		ctx, mask, patch.GetPolicies(), patch.GetExpireTime(),
+		req.GetNeverExpireAcknowledged(), req.GetCeiling(), existing, scopes, scopesUpdated,
+	)
+	if err != nil {
+		return nil, err
+	}
+
 	updatedKey, err := s.driver.UpdateImportedAPIKeyMetadata(ctx, persistencetypes.UpdateImportedKeyParams{
 		KeyID:           keyID,
 		Name:            name,
@@ -1708,6 +1981,9 @@ func (s *Admin) UpdateImportedAPIKey(ctx context.Context, req *talosv2alpha1.Upd
 		RateLimitQuota:  rateLimitQuota,
 		RateLimitWindow: rateLimitWindow,
 		AllowedCIDRs:    allowedCIDRs,
+		Policies:        policiesJSON,
+		ExpiresAtSet:    expiresAtSet,
+		ExpiresAt:       expiresAt,
 	})
 	if err != nil {
 		return nil, handleDBError(err, apiKeyKindImported, "update imported API key")
@@ -1715,7 +1991,8 @@ func (s *Admin) UpdateImportedAPIKey(ctx context.Context, req *talosv2alpha1.Upd
 
 	s.invalidateVerifierCache(ctx, keyID)
 
-	eventcontext.NewFromContext(ctx, events.EventImportedAPIKeyUpdated).
+	s.auditCredential(ctx, eventcontext.NewFromContext(ctx, events.EventImportedAPIKeyUpdated),
+		persistencetypes.ImportedAPIKeyToIssuedAPIKey(ctx, updatedKey)).
 		WithKeyID(keyID).
 		WithActor(sqlutil.Deref(updatedKey.ActorID)).
 		WithExpiry(updatedKey.ExpiresAt).
@@ -1755,7 +2032,8 @@ func (s *Admin) DeleteImportedAPIKey(ctx context.Context, req *talosv2alpha1.Del
 
 	s.invalidateVerifierCache(ctx, req.KeyId)
 
-	eventcontext.NewFromContext(ctx, events.EventImportedAPIKeyDeleted).
+	s.auditCredential(ctx, eventcontext.NewFromContext(ctx, events.EventImportedAPIKeyDeleted),
+		persistencetypes.ImportedAPIKeyToIssuedAPIKey(ctx, importedKey)).
 		WithKeyID(req.KeyId).
 		WithActor(sqlutil.Deref(importedKey.ActorID)).
 		WithExpiry(importedKey.ExpiresAt).
@@ -1766,3 +2044,106 @@ func (s *Admin) DeleteImportedAPIKey(ctx context.Context, req *talosv2alpha1.Del
 }
 
 // reviewed - @aeneasr - 2026-03-26
+
+// ListOrganizationAPIKeys lists every issued key bound to an
+// organization: account tokens it owns plus member user tokens whose
+// policies name it. Core/portal use this for org-admin inventory;
+// creator fields and expiring_soon ride along on each key.
+func (s *Admin) ListOrganizationAPIKeys(ctx context.Context, req *talosv2alpha1.ListOrganizationApiKeysRequest) (resp *talosv2alpha1.ListOrganizationApiKeysResponse, err error) {
+	ctx, span := tracing.Start(ctx, "service.ListOrganizationAPIKeys",
+		attribute.String("organization_id", req.GetOrganizationId()))
+	defer otelx.End(span, &err)
+
+	if err := s.protoValidator.Validate(req); err != nil {
+		return nil, errdef.BadRequest(err.Error())
+	}
+	if req.GetOrganizationId() == "" {
+		return nil, errdef.BadRequest("organization_id is required")
+	}
+
+	q, err := s.pagination.prepareListQuery(ctx, req.GetFilter(), req.GetPageSize(), req.GetPageToken())
+	if err != nil {
+		return nil, err
+	}
+
+	keys, err := s.driver.ListIssuedAPIKeysByOrganization(ctx, req.GetOrganizationId(), int32(q.filter.Status), q.cursorKey, q.limit)
+	if err != nil {
+		return nil, handleDBError(err, apiKeyKindIssued, "list organization API keys")
+	}
+
+	originalCount := len(keys)
+	keys = trimResults(keys, q.pageSize)
+	var nextPageToken string
+	if len(keys) > 0 {
+		nextPageToken, err = s.pagination.nextPageToken(ctx, originalCount, q.pageSize, keys[len(keys)-1].KeyID)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	protoKeys := make([]*talosv2alpha1.IssuedApiKey, 0, len(keys))
+	for _, key := range keys {
+		protoKey, convErr := dbIssuedKeyToProto(key)
+		if convErr != nil {
+			return nil, wrapDecodePersistedScopesError(convErr)
+		}
+		protoKeys = append(protoKeys, protoKey)
+	}
+	return &talosv2alpha1.ListOrganizationApiKeysResponse{
+		IssuedApiKeys: protoKeys,
+		NextPageToken: nextPageToken,
+	}, nil
+}
+
+// RevokeOrganizationAPIKey revokes a key bound to the organization
+// (account token or member user token). A key bound to a different
+// organization is reported as not found, so org admins cannot probe
+// or revoke other organizations' credentials.
+func (s *Admin) RevokeOrganizationAPIKey(ctx context.Context, req *talosv2alpha1.RevokeOrganizationApiKeyRequest) (resp *emptypb.Empty, err error) {
+	ctx, span := tracing.Start(ctx, "service.RevokeOrganizationAPIKey",
+		attribute.String("organization_id", req.GetOrganizationId()),
+		attribute.String("key_id", req.GetKeyId()))
+	defer otelx.End(span, &err)
+
+	if err := s.protoValidator.Validate(req); err != nil {
+		return nil, errdef.BadRequest(err.Error())
+	}
+	if req.Description != "" && req.Reason != talosv2alpha1.RevocationReason_REVOCATION_REASON_PRIVILEGE_WITHDRAWN {
+		return nil, errdef.BadRequest("description is only allowed when reason is PRIVILEGE_WITHDRAWN")
+	}
+
+	currentKey, err := s.driver.GetIssuedAPIKey(ctx, req.GetKeyId())
+	if err != nil {
+		return nil, handleDBError(err, apiKeyKindIssued, "get key for organization revocation")
+	}
+	if !keyBoundToOrganization(currentKey, req.GetOrganizationId()) {
+		return nil, errdef.ErrAPIKeyNotFound().WithReasonf("API key not found")
+	}
+	if currentKey.Status == int32(talosv2alpha1.KeyStatus_KEY_STATUS_REVOKED) {
+		return nil, errdef.Conflict("key is already revoked")
+	}
+
+	now := sqlutil.UTCNow()
+	newExpiresAt := sqlutil.CalculateRevocationExpiry(now, currentKey.ExpiresAt)
+	if err := s.driver.RevokeIssuedAPIKey(ctx, persistencetypes.RevokeIssuedAPIKeyParams{
+		KeyID:       req.GetKeyId(),
+		Reason:      int32(req.Reason),
+		Description: req.Description,
+		ExpiresAt:   newExpiresAt,
+	}); err != nil {
+		return nil, handleDBError(err, apiKeyKindIssued, "revoke organization API key")
+	}
+
+	s.invalidateVerifierCache(ctx, req.GetKeyId(), currentKey.SecretHash)
+
+	s.emitRevocationEvent(ctx, req.GetKeyId(), req.Reason, revocationEventContext{
+		eventType:  events.EventIssuedAPIKeyRevoked,
+		actorID:    sqlutil.Deref(currentKey.ActorID),
+		expiresAt:  currentKey.ExpiresAt,
+		visibility: visibilityLabel(talosv2alpha1.KeyVisibility(currentKey.Visibility)),
+		key:        &currentKey,
+		creatorID:  req.GetCreatorId(),
+	})
+
+	return &emptypb.Empty{}, nil
+}

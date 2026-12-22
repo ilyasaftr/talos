@@ -191,7 +191,18 @@ func (s *APIKeyE2ETestSuite) sdkRotateIssuedAPIKey(ctx context.Context, keyID st
 
 	apiClient := s.setupSDKClient()
 
+	// Rotation re-checks the mint cap: assert a ceiling equal to the
+	// old key's current pairs, like the admin CLI does.
+	oldKey, getResp, err := apiClient.ApiKeysAPI.AdminGetIssuedApiKey(ctx, keyID).Execute()
+	s.closeBody(getResp)
+	s.Require().NoError(err, "get key before rotate")
+	ceilingPolicies := oldKey.GetPolicies()
+	if len(ceilingPolicies) == 0 && len(oldKey.GetScopes()) > 0 {
+		ceilingPolicies = []client.TokenPolicy{{Permissions: oldKey.GetScopes()}}
+	}
+
 	body := client.NewAdminRotateIssuedApiKeyBody()
+	body.SetCeiling(client.PermissionCeiling{Policies: ceilingPolicies})
 	if name != nil {
 		body.SetName(*name)
 	}

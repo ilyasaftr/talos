@@ -84,7 +84,9 @@ func createMockProviderForTestServer(t *testing.T, extraOpts ...configx.OptionMo
 		config.KeyCredentialsAPIKeysMaxTTL.String():                      "8760h", // 365*24*time.Hour
 		config.KeyCacheEnabled.String():                                  true,
 		config.KeyCacheTTL.String():                                      "5m",
-		config.KeyCredentialsAPIKeysPrefixCurrent.String():               "talos",
+		config.KeyCredentialsAPIKeysPrefixCurrent.String():               "klawu_pat",
+		config.KeyCredentialsAPIKeysPrefixUser.String():                  "klawu_uat",
+		config.KeyCredentialsAPIKeysPrefixAccount.String():               "klawu_oat",
 		config.KeyCredentialsDerivedTokensDefaultTTL.String():            "1h",
 		config.KeyCredentialsDerivedTokensMacaroonPrefixCurrent.String(): "mc",
 		config.KeyCacheMemoryMaxSize.String():                            100 * 1024 * 1024,

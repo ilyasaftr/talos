@@ -32,6 +32,7 @@ const (
 	claimKeyMetadata     = "meta"
 	claimKeyVisibility   = "vis"
 	claimKeyAllowedCidrs = "acl"
+	claimKeyPolicies     = "pol"
 )
 
 // Sentinel errors for claims operations.
@@ -134,6 +135,9 @@ func (c *Claims) Keys() []string {
 	if c.allowedCidrs != nil {
 		keys = append(keys, claimKeyAllowedCidrs)
 	}
+	if c.policies != nil {
+		keys = append(keys, claimKeyPolicies)
+	}
 	for k := range c.customClaims {
 		keys = append(keys, k)
 	}
@@ -224,6 +228,11 @@ func (c *Claims) getClaim(name string) (any, bool) {
 			return nil, false
 		}
 		return c.allowedCidrs, true
+	case claimKeyPolicies:
+		if c.policies == nil {
+			return nil, false
+		}
+		return c.policies, true
 	default:
 		if c.customClaims != nil {
 			v, ok := c.customClaims[name]
@@ -332,6 +341,23 @@ func (c *Claims) Set(name string, value any) error {
 			return err
 		}
 		c.allowedCidrs = cidrs
+	case claimKeyPolicies:
+		switch v := value.(type) {
+		case []map[string]any:
+			c.policies = v
+		case []any:
+			policies := make([]map[string]any, 0, len(v))
+			for _, item := range v {
+				m, ok := item.(map[string]any)
+				if !ok {
+					return errors.Wrapf(errInvalidClaimType, "expected policy object for %s, got %T", name, item)
+				}
+				policies = append(policies, m)
+			}
+			c.policies = policies
+		default:
+			return errors.Wrapf(errInvalidClaimType, "expected []map[string]any for %s, got %T", name, value)
+		}
 	default:
 		if c.customClaims == nil {
 			c.customClaims = make(map[string]any)
@@ -376,6 +402,8 @@ func (c *Claims) Remove(name string) error {
 		c.visibility = ""
 	case claimKeyAllowedCidrs:
 		c.allowedCidrs = nil
+	case claimKeyPolicies:
+		c.policies = nil
 	default:
 		if c.customClaims != nil {
 			delete(c.customClaims, name)
@@ -404,6 +432,9 @@ func (c *Claims) PrivateClaims() map[string]any {
 	}
 	if c.allowedCidrs != nil {
 		m[claimKeyAllowedCidrs] = c.allowedCidrs
+	}
+	if c.policies != nil {
+		m[claimKeyPolicies] = c.policies
 	}
 	copyUnsetClaims(m, c.customClaims)
 	return m
@@ -477,6 +508,14 @@ func (c *Claims) Clone() (*Claims, error) {
 		out.allowedCidrs = make([]string, len(c.allowedCidrs))
 		copy(out.allowedCidrs, c.allowedCidrs)
 	}
+	if c.policies != nil {
+		out.policies = make([]map[string]any, len(c.policies))
+		for i, p := range c.policies {
+			cp := make(map[string]any, len(p))
+			deepCopyMap(cp, p)
+			out.policies[i] = cp
+		}
+	}
 	if c.customClaims != nil {
 		out.customClaims = make(map[string]any, len(c.customClaims))
 		deepCopyMap(out.customClaims, c.customClaims)
@@ -530,6 +569,9 @@ func (c Claims) MarshalJSON() ([]byte, error) {
 	}
 	if len(c.allowedCidrs) > 0 {
 		m[claimKeyAllowedCidrs] = c.allowedCidrs
+	}
+	if len(c.policies) > 0 {
+		m[claimKeyPolicies] = c.policies
 	}
 	copyUnsetClaims(m, c.customClaims)
 
@@ -667,6 +709,12 @@ func (c *Claims) UnmarshalJSON(data []byte) error {
 				return errors.Wrapf(err, "unmarshal %s", key)
 			}
 			c.allowedCidrs = cidrs
+		case claimKeyPolicies:
+			var policies []map[string]any
+			if err := json.Unmarshal(rawVal, &policies); err != nil {
+				return errors.Wrapf(err, "unmarshal %s", key)
+			}
+			c.policies = policies
 		default:
 			// Unknown claims are stored as user-defined top-level claims
 			var v any

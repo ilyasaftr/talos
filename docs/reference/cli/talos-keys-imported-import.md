@@ -24,14 +24,14 @@ talos keys imported import [name] [flags]
       --actor string               Actor ID (required)
       --allowed-cidrs string       Comma-separated CIDR ranges for IP restriction (e.g., '10.0.0.0/8,192.168.0.0/16')
       --format string              Set the output format. One of table, json, yaml, json-pretty, jsonpath and jsonpointer. (default "table")
-  -h, --help                       help for import
+  -h, --help[=true|false]          help for import
       --metadata string            JSON metadata for the imported key
-  -q, --quiet                      Be quiet with output printing.
+  -q, --quiet[=true|false]         Be quiet with output printing.
       --rate-limit-quota int       Maximum requests allowed per window (0 = no limit)
       --rate-limit-window string   Rate limit window duration (e.g., 60s, 5m)
       --raw-key string             The raw key string to import (required)
       --scopes string              Comma-separated list of scopes
-      --ttl string                 Time-to-live duration (e.g., '24h', '8760h')
+      --ttl string                 Time-to-live duration (e.g., '24h', '8760h'); use '0s' for never-expire
 ```
 
 ### Options inherited from parent commands

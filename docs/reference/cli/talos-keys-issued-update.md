@@ -23,10 +23,10 @@ talos keys issued update [key-id] [flags]
 ```
       --allowed-cidrs string       Comma-separated CIDR ranges for IP restriction (empty string removes restrictions)
       --format string              Set the output format. One of table, json, yaml, json-pretty, jsonpath and jsonpointer. (default "table")
-  -h, --help                       help for update
+  -h, --help[=true|false]          help for update
       --metadata string            JSON metadata for the API key
       --name string                New name for the API key
-  -q, --quiet                      Be quiet with output printing.
+  -q, --quiet[=true|false]         Be quiet with output printing.
       --rate-limit-quota int       Maximum requests allowed per window (must be > 0; to remove a rate limit, use --update-mask rate_limit_policy)
       --rate-limit-window string   Rate limit window duration, required with --rate-limit-quota (e.g., 60s, 5m)
       --scopes string              Comma-separated list of scopes

@@ -69,6 +69,13 @@ type AuditEvent struct {
 	// Actor information (who performed the operation)
 	ActorID string `json:"actor_id,omitempty"`
 
+	// Credential attribution for mint/edit/roll/revoke audit events.
+	CreatorID       string   `json:"creator_id,omitempty"`
+	OrganizationIDs []string `json:"organization_ids,omitempty"`
+	Permissions     []string `json:"permissions,omitempty"`
+	TokenKind       string   `json:"token_kind,omitempty"`
+	ClientIP        string   `json:"client_ip,omitempty"`
+
 	// Key properties (present for create/rotate/update events)
 	Expiry     *time.Time `json:"expiry,omitempty"`
 	Visibility string     `json:"visibility,omitempty"` // "public" or "secret"
@@ -232,6 +239,36 @@ func (b *EventBuilder) WithExpiry(expiry *time.Time) *EventBuilder {
 // WithVisibility sets the key visibility ("public" or "secret").
 func (b *EventBuilder) WithVisibility(visibility string) *EventBuilder {
 	b.event.Visibility = visibility
+	return b
+}
+
+// WithCreator sets the creator attribution.
+func (b *EventBuilder) WithCreator(creatorID string) *EventBuilder {
+	b.event.CreatorID = creatorID
+	return b
+}
+
+// WithOrganizations sets the organization ids bound to the credential.
+func (b *EventBuilder) WithOrganizations(ids []string) *EventBuilder {
+	b.event.OrganizationIDs = ids
+	return b
+}
+
+// WithPermissions sets the canonical permissions on the credential.
+func (b *EventBuilder) WithPermissions(perms []string) *EventBuilder {
+	b.event.Permissions = perms
+	return b
+}
+
+// WithTokenKind sets the token kind label (user/account/generic).
+func (b *EventBuilder) WithTokenKind(kind string) *EventBuilder {
+	b.event.TokenKind = kind
+	return b
+}
+
+// WithClientIP sets the resolved client IP for the operation.
+func (b *EventBuilder) WithClientIP(ip string) *EventBuilder {
+	b.event.ClientIP = ip
 	return b
 }
 

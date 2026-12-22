@@ -126,13 +126,18 @@ func (d *Driver) CreateIssuedAPIKey(ctx context.Context, params persistencetypes
 	err = d.withTx(ctx, func(qtx *dbpg.Queries) error {
 		row, txErr := qtx.CreateIssuedAPIKey(ctx, dbpg.CreateIssuedAPIKeyParams{
 			NID: networkID, KeyID: params.KeyID, Name: params.Name, TokenPrefix: params.TokenPrefix,
-			Version: 1, ActorID: ptrStringNull(params.ActorID), Scopes: fields.ScopesJSON,
+			Version: 2, ActorID: ptrStringNull(params.ActorID), Scopes: fields.ScopesJSON,
 			Status: int32(talosv2alpha1.KeyStatus_KEY_STATUS_ACTIVE), Metadata: fields.MetadataJSON,
 			LastUsedAt: sql.NullTime{}, ExpiresAt: sqlutil.ToNullTime(params.ExpiresAt),
 			RateLimitQuota: sqlutil.ToNullInt64(params.RateLimitQuota), RateLimitWindow: sqlutil.ToNullInt64(params.RateLimitWindow),
 			AllowedCidrs: toNullRawMessage(sqlutil.NormalizeScopesJSON(params.AllowedCIDRs)),
 			RequestID:    nullStringFromPtr(sqlutil.PtrOrNil(params.RequestID)), Visibility: params.Visibility,
-			CreatedAt: now, UpdatedAt: now,
+			SecretHash: params.SecretHash, TokenKind: params.TokenKind,
+			Policies:     sqlutil.NormalizeScopesJSON(params.Policies),
+			CreatorID:    nullStringFromPtr(sqlutil.PtrOrNil(params.CreatorID)),
+			CreatorName:  nullStringFromPtr(sqlutil.PtrOrNil(params.CreatorName)),
+			CreatorEmail: nullStringFromPtr(sqlutil.PtrOrNil(params.CreatorEmail)),
+			CreatedAt:    now, UpdatedAt: now,
 		})
 		if txErr != nil {
 			return txErr
@@ -225,12 +230,18 @@ func (d *Driver) RotateIssuedAPIKeyAtomic(ctx context.Context, oldKeyID string, 
 		}
 		newRow, txErr := qtx.CreateIssuedAPIKey(ctx, dbpg.CreateIssuedAPIKeyParams{
 			NID: networkID, KeyID: params.NewKeyID, Name: params.Name, TokenPrefix: params.TokenPrefix,
-			Version: 1, ActorID: ptrStringNull(params.ActorID), Scopes: fields.ScopesJSON,
+			Version: 2, ActorID: ptrStringNull(params.ActorID), Scopes: fields.ScopesJSON,
 			Status: int32(talosv2alpha1.KeyStatus_KEY_STATUS_ACTIVE), Metadata: fields.MetadataJSON,
 			LastUsedAt: sql.NullTime{}, ExpiresAt: sqlutil.ToNullTime(params.ExpiresAt),
 			RateLimitQuota: sqlutil.ToNullInt64(params.RateLimitQuota), RateLimitWindow: sqlutil.ToNullInt64(params.RateLimitWindow),
 			AllowedCidrs: toNullRawMessage(sqlutil.NormalizeScopesJSON(params.AllowedCIDRs)),
-			Visibility:   params.Visibility, CreatedAt: now, UpdatedAt: now,
+			Visibility:   params.Visibility,
+			SecretHash:   params.SecretHash, TokenKind: params.TokenKind,
+			Policies:     sqlutil.NormalizeScopesJSON(params.Policies),
+			CreatorID:    nullStringFromPtr(sqlutil.PtrOrNil(params.CreatorID)),
+			CreatorName:  nullStringFromPtr(sqlutil.PtrOrNil(params.CreatorName)),
+			CreatorEmail: nullStringFromPtr(sqlutil.PtrOrNil(params.CreatorEmail)),
+			CreatedAt:    now, UpdatedAt: now,
 		})
 		if txErr != nil {
 			return txErr
@@ -325,11 +336,17 @@ func (d *Driver) UpdateIssuedAPIKeyMetadata(ctx context.Context, params persiste
 		return db.IssuedApiKey{}, err
 	}
 	now := sqlutil.UTCNow()
+	expiresSet := int64(0)
+	if params.ExpiresAtSet {
+		expiresSet = 1
+	}
 	row, err := d.q.UpdateIssuedAPIKey(ctx, dbpg.UpdateIssuedAPIKeyParams{
 		UpdateName: ptrStringNull(params.Name), UpdateScopes: nullJSON(fields.JSONScopes()),
 		UpdateMetadata: nullJSON(fields.JSONMetadata()), UpdateRateLimitQuota: sqlutil.ToNullInt64(params.RateLimitQuota),
 		UpdateRateLimitWindow: sqlutil.ToNullInt64(params.RateLimitWindow),
-		UpdateAllowedCidrs:    nullJSON(fields.JSONAllowedCIDRs()), UpdatedAt: now, NID: networkID, KeyID: params.KeyID,
+		UpdateAllowedCidrs:    nullJSON(fields.JSONAllowedCIDRs()), UpdatePolicies: nullJSON(params.Policies),
+		UpdateExpiresAtSet: expiresSet, UpdateExpiresAt: sqlutil.ToNullTime(params.ExpiresAt),
+		UpdatedAt: now, NID: networkID, KeyID: params.KeyID,
 	})
 	if err != nil {
 		return db.IssuedApiKey{}, err
@@ -396,7 +413,12 @@ func (d *Driver) CreateImportedAPIKey(ctx context.Context, params persistencetyp
 			RateLimitWindow: sqlutil.ToNullInt64(params.RateLimitWindow),
 			AllowedCidrs:    toNullRawMessage(sqlutil.NormalizeScopesJSON(params.AllowedCIDRs)),
 			RequestID:       nullStringFromPtr(sqlutil.PtrOrNil(params.RequestID)), Visibility: params.Visibility,
-			CreatedAt: now, UpdatedAt: now,
+			TokenKind:    params.TokenKind,
+			Policies:     sqlutil.NormalizeScopesJSON(params.Policies),
+			CreatorID:    nullStringFromPtr(sqlutil.PtrOrNil(params.CreatorID)),
+			CreatorName:  nullStringFromPtr(sqlutil.PtrOrNil(params.CreatorName)),
+			CreatorEmail: nullStringFromPtr(sqlutil.PtrOrNil(params.CreatorEmail)),
+			CreatedAt:    now, UpdatedAt: now,
 		})
 		if txErr != nil {
 			return txErr
@@ -409,15 +431,15 @@ func (d *Driver) CreateImportedAPIKey(ctx context.Context, params persistencetyp
 
 func buildBatchInsertImportedKeysQuery(nid uuid.UUID, keys []persistmodel.BatchCreateImportedAPIKeyInput, now time.Time) (string, []any) {
 	var b strings.Builder
-	b.WriteString("INSERT INTO imported_api_keys (nid, key_id, actor_id, name, scopes, metadata, status, expires_at, rate_limit_quota, rate_limit_window, allowed_cidrs, visibility, request_id, created_at, updated_at) VALUES ")
-	args := make([]any, 0, len(keys)*15)
+	b.WriteString("INSERT INTO imported_api_keys (nid, key_id, actor_id, name, scopes, metadata, status, expires_at, rate_limit_quota, rate_limit_window, allowed_cidrs, visibility, request_id, token_kind, policies, creator_id, creator_name, creator_email, created_at, updated_at) VALUES ")
+	args := make([]any, 0, len(keys)*20)
 	argN := 1
 	for i, key := range keys {
 		if i > 0 {
 			b.WriteString(", ")
 		}
-		placeholders := make([]string, 15)
-		for j := range 15 {
+		placeholders := make([]string, 20)
+		for j := range 20 {
 			placeholders[j] = fmt.Sprintf("$%d", argN)
 			argN++
 		}
@@ -425,9 +447,11 @@ func buildBatchInsertImportedKeysQuery(nid uuid.UUID, keys []persistmodel.BatchC
 		args = append(args, nid, key.KeyID, sqlutil.PtrOrNil(key.ActorID), key.Name,
 			sqlutil.NormalizeScopesJSON(key.Scopes), sqlutil.NormalizeMetadata(key.Metadata),
 			int32(talosv2alpha1.KeyStatus_KEY_STATUS_ACTIVE), key.ExpiresAt, key.RateLimitQuota, key.RateLimitWindow,
-			sqlutil.NormalizeScopesJSON(key.AllowedCIDRs), key.Visibility, sqlutil.PtrOrNil(key.RequestID), now, now)
+			sqlutil.NormalizeScopesJSON(key.AllowedCIDRs), key.Visibility, sqlutil.PtrOrNil(key.RequestID),
+			key.TokenKind, sqlutil.NormalizeScopesJSON(key.Policies), sqlutil.PtrOrNil(key.CreatorID),
+			sqlutil.PtrOrNil(key.CreatorName), sqlutil.PtrOrNil(key.CreatorEmail), now, now)
 	}
-	b.WriteString(" ON CONFLICT (nid, key_id) DO NOTHING RETURNING nid, key_id, name, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility")
+	b.WriteString(" ON CONFLICT (nid, key_id) DO NOTHING RETURNING nid, key_id, name, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, token_kind, policies, creator_id, creator_name, creator_email")
 	return b.String(), args
 }
 
@@ -556,11 +580,17 @@ func (d *Driver) UpdateImportedAPIKeyMetadata(ctx context.Context, params persis
 		return db.ImportedApiKey{}, err
 	}
 	now := sqlutil.UTCNow()
+	expiresSet := int64(0)
+	if params.ExpiresAtSet {
+		expiresSet = 1
+	}
 	row, err := d.q.UpdateImportedAPIKeyMetadata(ctx, dbpg.UpdateImportedAPIKeyMetadataParams{
 		UpdateName: ptrStringNull(params.Name), UpdateScopes: nullJSON(fields.JSONScopes()),
 		UpdateMetadata: nullJSON(fields.JSONMetadata()), UpdateRateLimitQuota: sqlutil.ToNullInt64(params.RateLimitQuota),
 		UpdateRateLimitWindow: sqlutil.ToNullInt64(params.RateLimitWindow),
-		UpdateAllowedCidrs:    nullJSON(fields.JSONAllowedCIDRs()), UpdatedAt: now, NID: networkID, KeyID: params.KeyID,
+		UpdateAllowedCidrs:    nullJSON(fields.JSONAllowedCIDRs()), UpdatePolicies: nullJSON(params.Policies),
+		UpdateExpiresAtSet: expiresSet, UpdateExpiresAt: sqlutil.ToNullTime(params.ExpiresAt),
+		UpdatedAt: now, NID: networkID, KeyID: params.KeyID,
 	})
 	if err != nil {
 		return db.ImportedApiKey{}, err
@@ -594,6 +624,47 @@ func (d *Driver) DeleteImportedAPIKey(ctx context.Context, keyID string) (err er
 	return d.withTx(ctx, func(qtx *dbpg.Queries) error {
 		return qtx.DeleteImportedAPIKey(ctx, networkID, keyID)
 	})
+}
+
+// GetIssuedAPIKeyBySecretHash retrieves an issued key by token hash.
+func (d *Driver) GetIssuedAPIKeyBySecretHash(ctx context.Context, secretHash string) (result db.IssuedApiKey, err error) {
+	ctx, span := tracing.Start(ctx, "persistence.GetIssuedAPIKeyBySecretHash")
+	defer otelx.End(span, &err)
+	row, err := d.q.GetIssuedAPIKeyBySecretHash(ctx, networkID, secretHash)
+	if err != nil {
+		return db.IssuedApiKey{}, err
+	}
+	return toIssued(row), nil
+}
+
+// GetIssuedAPIKeysBatchBySecretHash retrieves issued keys by token hashes.
+func (d *Driver) GetIssuedAPIKeysBatchBySecretHash(ctx context.Context, secretHashes []string) (result []db.IssuedApiKey, err error) {
+	ctx, span := tracing.Start(ctx, "persistence.GetIssuedAPIKeysBatchBySecretHash", attribute.Int("batch_size", len(secretHashes)))
+	defer otelx.End(span, &err)
+	if len(secretHashes) == 0 {
+		return []db.IssuedApiKey{}, nil
+	}
+	query, args := sqlutil.BuildINQueryColumn[dbpg.IssuedApiKey](sqlutil.DialectNumbered, "issued_api_keys", "secret_hash", networkID, secretHashes)
+	rows, err := sqlutil.QueryRows(ctx, d.conn, query, args, len(secretHashes), sqlutil.ScanRow[dbpg.IssuedApiKey])
+	if err != nil {
+		return nil, errors.Wrap(err, "batch query issued keys by secret hash")
+	}
+	return mapIssuedSlice(rows), nil
+}
+
+// ListIssuedAPIKeysByOrganization lists keys bound to an organization.
+func (d *Driver) ListIssuedAPIKeysByOrganization(ctx context.Context, organizationID string, statusFilter int32, cursorKeyID string, limit int64) (result []db.IssuedApiKey, err error) {
+	ctx, span := tracing.Start(ctx, "persistence.ListIssuedAPIKeysByOrganization", attribute.Int64("limit", limit))
+	defer otelx.End(span, &err)
+	rows, err := d.q.ListIssuedAPIKeysByOrganization(ctx, dbpg.ListIssuedAPIKeysByOrganizationParams{
+		NID: networkID, OrganizationID: nullString(organizationID),
+		StatusFilter: nullableStatus(statusFilter), CursorKeyID: nullString(cursorKeyID),
+		PageLimit: int32(limit), //nolint:gosec // limit is bounded by pagination
+	})
+	if err != nil {
+		return nil, err
+	}
+	return mapIssuedSlice(rows), nil
 }
 
 func (d *Driver) Close() error                   { return d.conn.Close() }

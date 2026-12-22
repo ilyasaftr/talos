@@ -57,6 +57,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.getIssuedAPIKeyByRequestIDStmt, err = db.PrepareContext(ctx, GetIssuedAPIKeyByRequestID); err != nil {
 		return nil, fmt.Errorf("error preparing query GetIssuedAPIKeyByRequestID: %w", err)
 	}
+	if q.getIssuedAPIKeyBySecretHashStmt, err = db.PrepareContext(ctx, GetIssuedAPIKeyBySecretHash); err != nil {
+		return nil, fmt.Errorf("error preparing query GetIssuedAPIKeyBySecretHash: %w", err)
+	}
 	if q.listActiveImportedKeyIDsBoundedStmt, err = db.PrepareContext(ctx, ListActiveImportedKeyIDsBounded); err != nil {
 		return nil, fmt.Errorf("error preparing query ListActiveImportedKeyIDsBounded: %w", err)
 	}
@@ -68,6 +71,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.listIssuedAPIKeysByNetworkStmt, err = db.PrepareContext(ctx, ListIssuedAPIKeysByNetwork); err != nil {
 		return nil, fmt.Errorf("error preparing query ListIssuedAPIKeysByNetwork: %w", err)
+	}
+	if q.listIssuedAPIKeysByOrganizationStmt, err = db.PrepareContext(ctx, ListIssuedAPIKeysByOrganization); err != nil {
+		return nil, fmt.Errorf("error preparing query ListIssuedAPIKeysByOrganization: %w", err)
 	}
 	if q.revokeImportedAPIKeyStmt, err = db.PrepareContext(ctx, RevokeImportedAPIKey); err != nil {
 		return nil, fmt.Errorf("error preparing query RevokeImportedAPIKey: %w", err)
@@ -147,6 +153,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing getIssuedAPIKeyByRequestIDStmt: %w", cerr)
 		}
 	}
+	if q.getIssuedAPIKeyBySecretHashStmt != nil {
+		if cerr := q.getIssuedAPIKeyBySecretHashStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getIssuedAPIKeyBySecretHashStmt: %w", cerr)
+		}
+	}
 	if q.listActiveImportedKeyIDsBoundedStmt != nil {
 		if cerr := q.listActiveImportedKeyIDsBoundedStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listActiveImportedKeyIDsBoundedStmt: %w", cerr)
@@ -165,6 +176,11 @@ func (q *Queries) Close() error {
 	if q.listIssuedAPIKeysByNetworkStmt != nil {
 		if cerr := q.listIssuedAPIKeysByNetworkStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listIssuedAPIKeysByNetworkStmt: %w", cerr)
+		}
+	}
+	if q.listIssuedAPIKeysByOrganizationStmt != nil {
+		if cerr := q.listIssuedAPIKeysByOrganizationStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listIssuedAPIKeysByOrganizationStmt: %w", cerr)
 		}
 	}
 	if q.revokeImportedAPIKeyStmt != nil {
@@ -247,10 +263,12 @@ type Queries struct {
 	getImportedAPIKeyByRequestIDStmt    *sql.Stmt
 	getIssuedAPIKeyStmt                 *sql.Stmt
 	getIssuedAPIKeyByRequestIDStmt      *sql.Stmt
+	getIssuedAPIKeyBySecretHashStmt     *sql.Stmt
 	listActiveImportedKeyIDsBoundedStmt *sql.Stmt
 	listActiveIssuedKeyIDsBoundedStmt   *sql.Stmt
 	listImportedAPIKeysStmt             *sql.Stmt
 	listIssuedAPIKeysByNetworkStmt      *sql.Stmt
+	listIssuedAPIKeysByOrganizationStmt *sql.Stmt
 	revokeImportedAPIKeyStmt            *sql.Stmt
 	revokeIssuedAPIKeyStmt              *sql.Stmt
 	updateImportedAPIKeyLastUsedStmt    *sql.Stmt
@@ -274,10 +292,12 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		getImportedAPIKeyByRequestIDStmt:    q.getImportedAPIKeyByRequestIDStmt,
 		getIssuedAPIKeyStmt:                 q.getIssuedAPIKeyStmt,
 		getIssuedAPIKeyByRequestIDStmt:      q.getIssuedAPIKeyByRequestIDStmt,
+		getIssuedAPIKeyBySecretHashStmt:     q.getIssuedAPIKeyBySecretHashStmt,
 		listActiveImportedKeyIDsBoundedStmt: q.listActiveImportedKeyIDsBoundedStmt,
 		listActiveIssuedKeyIDsBoundedStmt:   q.listActiveIssuedKeyIDsBoundedStmt,
 		listImportedAPIKeysStmt:             q.listImportedAPIKeysStmt,
 		listIssuedAPIKeysByNetworkStmt:      q.listIssuedAPIKeysByNetworkStmt,
+		listIssuedAPIKeysByOrganizationStmt: q.listIssuedAPIKeysByOrganizationStmt,
 		revokeImportedAPIKeyStmt:            q.revokeImportedAPIKeyStmt,
 		revokeIssuedAPIKeyStmt:              q.revokeIssuedAPIKeyStmt,
 		updateImportedAPIKeyLastUsedStmt:    q.updateImportedAPIKeyLastUsedStmt,

@@ -16,7 +16,6 @@ require (
 	buf.build/go/protovalidate v1.2.0 // align CEL import path with Buf v1.70.0
 	github.com/XSAM/otelsql v0.44.0
 	github.com/bradleyjkemp/cupaloy/v2 v2.8.0
-	github.com/btcsuite/btcd/btcutil v1.2.0
 	github.com/cenkalti/backoff/v4 v4.3.0
 	github.com/cockroachdb/errors v1.14.0
 	github.com/dgraph-io/ristretto/v2 v2.4.2

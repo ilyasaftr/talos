@@ -177,14 +177,13 @@ func BenchmarkVerifyAPIKey_CacheMiss(b *testing.B) {
 	require.NotEmpty(b, testNid, "benchmark setup produced empty network ID")
 
 	ctx := b.Context()
-	hmacSecret := []byte("benchmark-hmac-secret-for-testing-only-32-chars")
 
 	// Pre-generate keys outside the timer to isolate verification cost.
 	const poolSize = 1000
 	keys := make([]string, poolSize)
 	for i := range poolSize {
 		prefix := fmt.Sprintf("bench%d", i%100)
-		key, _, err := crypto.GenerateAPIKey(ctx, prefix, hmacSecret)
+		key, _, _, err := crypto.GenerateAPIKey(ctx, prefix)
 		require.NoError(b, err)
 		keys[i] = key
 	}
@@ -216,13 +215,12 @@ func BenchmarkVerifyDerivedToken(b *testing.B) {
 
 func BenchmarkKeyGeneration(b *testing.B) {
 	ctx := b.Context()
-	hmacSecret := []byte("benchmark-hmac-secret-for-testing-only-32-chars")
 
 	b.RunParallel(func(pb *testing.PB) {
 		for pb.Next() {
 			prefix := fmt.Sprintf("bench%d", time.Now().UnixNano()%1000)
 
-			key, keyID, err := crypto.GenerateAPIKey(ctx, prefix, hmacSecret)
+			key, keyID, _, err := crypto.GenerateAPIKey(ctx, prefix)
 			if err != nil {
 				b.Errorf("Key generation failed: %v", err)
 			}

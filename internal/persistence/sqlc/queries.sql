@@ -1,13 +1,14 @@
 -- API Key Queries
 
 -- name: CreateIssuedAPIKey :one
--- Create a new API key (v1 format - simplified schema)
+-- Create a new API key (checksummed klawu_* format, hash-only storage)
 INSERT INTO issued_api_keys (
     nid, key_id, name,
     token_prefix, version,
     actor_id, scopes, status, metadata, last_used_at, expires_at,
     rate_limit_quota, rate_limit_window,
     allowed_cidrs, request_id, visibility,
+    secret_hash, token_kind, policies, creator_id, creator_name, creator_email,
     created_at, updated_at
 ) VALUES (
     sqlc.arg(nid), sqlc.arg(key_id), sqlc.arg(name),
@@ -15,13 +16,14 @@ INSERT INTO issued_api_keys (
     sqlc.arg(actor_id), sqlc.arg(scopes), sqlc.arg(status), sqlc.arg(metadata), sqlc.narg(last_used_at), sqlc.arg(expires_at),
     sqlc.narg(rate_limit_quota), sqlc.narg(rate_limit_window),
     sqlc.arg(allowed_cidrs), sqlc.narg(request_id), sqlc.arg(visibility),
+    sqlc.arg(secret_hash), sqlc.arg(token_kind), sqlc.arg(policies), sqlc.narg(creator_id), sqlc.narg(creator_name), sqlc.narg(creator_email),
     sqlc.arg(created_at), sqlc.arg(updated_at)
-) RETURNING nid, key_id, name, token_prefix, version, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility;
+) RETURNING nid, key_id, name, token_prefix, version, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, secret_hash, token_kind, policies, creator_id, creator_name, creator_email;
 
 -- name: GetIssuedAPIKey :one
 -- Lookup API key by key_id and nid
 -- Returns keys in any status (active, revoked, expired) - caller must check status
-SELECT nid, key_id, name, token_prefix, version, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility
+SELECT nid, key_id, name, token_prefix, version, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, secret_hash, token_kind, policies, creator_id, creator_name, creator_email
 FROM issued_api_keys
 WHERE nid = sqlc.arg(nid) AND key_id = sqlc.arg(key_id)
 LIMIT 1;
@@ -29,7 +31,7 @@ LIMIT 1;
 -- name: GetActiveIssuedAPIKey :one
 -- Lookup ACTIVE API key by key_id and nid (for verification hot path)
 -- Only returns active keys (revoked/expired keys are filtered out)
-SELECT nid, key_id, name, token_prefix, version, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility
+SELECT nid, key_id, name, token_prefix, version, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, secret_hash, token_kind, policies, creator_id, creator_name, creator_email
 FROM issued_api_keys
 WHERE nid = sqlc.arg(nid) AND key_id = sqlc.arg(key_id) AND status = sqlc.arg(active_status)
 LIMIT 1;
@@ -43,9 +45,11 @@ SET
     rate_limit_quota = sqlc.narg(update_rate_limit_quota),
     rate_limit_window = sqlc.narg(update_rate_limit_window),
     allowed_cidrs = COALESCE(sqlc.narg(update_allowed_cidrs), allowed_cidrs),
+    policies = COALESCE(sqlc.narg(update_policies), policies),
+    expires_at = CASE WHEN sqlc.arg(update_expires_at_set) = 1 THEN sqlc.narg(update_expires_at) ELSE expires_at END,
     updated_at = sqlc.arg(updated_at)
 WHERE nid = sqlc.arg(nid) AND key_id = sqlc.arg(key_id)
-RETURNING nid, key_id, name, token_prefix, version, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility;
+RETURNING nid, key_id, name, token_prefix, version, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, secret_hash, token_kind, policies, creator_id, creator_name, creator_email;
 
 -- name: UpdateIssuedAPIKeyLastUsed :exec
 -- Application layer checks if update is needed before calling this
@@ -74,7 +78,7 @@ WHERE nid = sqlc.arg(nid) AND key_id = sqlc.arg(key_id);
 -- Optional actor_id filter (pass NULL to list all keys in network)
 -- Optional status_filter (pass NULL to return all statuses, requires actor_id)
 -- Uses idx_issued_api_keys_actor_pagination when actor_id is provided
-SELECT nid, key_id, name, token_prefix, version, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility
+SELECT nid, key_id, name, token_prefix, version, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, secret_hash, token_kind, policies, creator_id, creator_name, creator_email
 FROM issued_api_keys
 WHERE nid = sqlc.arg(nid)
   AND (sqlc.narg(actor_id) IS NULL OR actor_id = sqlc.narg(actor_id))
@@ -86,7 +90,7 @@ LIMIT sqlc.arg(page_limit);
 -- name: GetExpiredIssuedAPIKeys :many
 -- Batched selection for scalability (CockroachDB TTL-style)
 -- Returns up to LIMIT expired keys for incremental processing within a network
-SELECT nid, key_id, name, token_prefix, version, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility
+SELECT nid, key_id, name, token_prefix, version, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, secret_hash, token_kind, policies, creator_id, creator_name, creator_email
 FROM issued_api_keys
 WHERE nid = sqlc.arg(nid) AND status = sqlc.arg(active_status) AND expires_at < datetime('now')
 LIMIT sqlc.arg(batch_limit);
@@ -129,18 +133,20 @@ INSERT INTO imported_api_keys (
     actor_id, name, scopes, metadata, status,
     expires_at, rate_limit_quota, rate_limit_window,
     allowed_cidrs, request_id, visibility,
+    token_kind, policies, creator_id, creator_name, creator_email,
     created_at, updated_at
 ) VALUES (
     sqlc.arg(nid), sqlc.arg(key_id),
     sqlc.arg(actor_id), sqlc.arg(name), sqlc.arg(scopes), sqlc.arg(metadata), sqlc.arg(status),
     sqlc.arg(expires_at), sqlc.narg(rate_limit_quota), sqlc.narg(rate_limit_window),
     sqlc.arg(allowed_cidrs), sqlc.narg(request_id), sqlc.arg(visibility),
+    sqlc.arg(token_kind), sqlc.arg(policies), sqlc.narg(creator_id), sqlc.narg(creator_name), sqlc.narg(creator_email),
     sqlc.arg(created_at), sqlc.arg(updated_at)
-) RETURNING nid, key_id, name, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility;
+) RETURNING nid, key_id, name, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, token_kind, policies, creator_id, creator_name, creator_email;
 
 -- name: GetImportedAPIKeyByHash :one
 -- Lookup imported key by nid and key_id (SHA512/256 hash)
-SELECT nid, key_id, name, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility
+SELECT nid, key_id, name, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, token_kind, policies, creator_id, creator_name, creator_email
 FROM imported_api_keys
 WHERE nid = sqlc.arg(nid) AND key_id = sqlc.arg(key_id)
 LIMIT 1;
@@ -149,7 +155,7 @@ LIMIT 1;
 -- Cursor-based pagination using primary key (key_id)
 -- Pass NULL for cursor_key_id to start from the beginning
 -- Note: Imported keys use hash IDs (not time-sortable), so order is deterministic but not chronological
-SELECT nid, key_id, name, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility
+SELECT nid, key_id, name, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, token_kind, policies, creator_id, creator_name, creator_email
 FROM imported_api_keys
 WHERE nid = sqlc.arg(nid)
   AND (sqlc.narg(actor_id) IS NULL OR actor_id = sqlc.narg(actor_id))
@@ -166,7 +172,7 @@ SET status = sqlc.arg(revoked_status),
     revocation_reason = sqlc.arg(revocation_reason),
     revocation_reason_text = sqlc.arg(revocation_reason_text)
 WHERE nid = sqlc.arg(nid) AND key_id = sqlc.arg(key_id)
-RETURNING nid, key_id, name, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility;
+RETURNING nid, key_id, name, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, token_kind, policies, creator_id, creator_name, creator_email;
 
 -- name: DeleteImportedAPIKey :exec
 DELETE FROM imported_api_keys
@@ -181,9 +187,11 @@ SET
     rate_limit_quota = sqlc.narg(update_rate_limit_quota),
     rate_limit_window = sqlc.narg(update_rate_limit_window),
     allowed_cidrs = COALESCE(sqlc.narg(update_allowed_cidrs), allowed_cidrs),
+    policies = COALESCE(sqlc.narg(update_policies), policies),
+    expires_at = CASE WHEN sqlc.arg(update_expires_at_set) = 1 THEN sqlc.narg(update_expires_at) ELSE expires_at END,
     updated_at = sqlc.arg(updated_at)
 WHERE nid = sqlc.arg(nid) AND key_id = sqlc.arg(key_id)
-RETURNING nid, key_id, name, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility;
+RETURNING nid, key_id, name, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, token_kind, policies, creator_id, creator_name, creator_email;
 
 -- name: UpdateImportedAPIKeyLastUsed :exec
 -- Application layer checks if update is needed before calling this
@@ -193,16 +201,36 @@ WHERE nid = sqlc.arg(nid) AND key_id = sqlc.arg(key_id);
 
 -- name: GetIssuedAPIKeyByRequestID :one
 -- Lookup issued API key by idempotency key (AIP-133)
-SELECT nid, key_id, name, token_prefix, version, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility
+SELECT nid, key_id, name, token_prefix, version, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, secret_hash, token_kind, policies, creator_id, creator_name, creator_email
 FROM issued_api_keys
 WHERE nid = sqlc.arg(nid) AND request_id = sqlc.arg(request_id)
 LIMIT 1;
 
 -- name: GetImportedAPIKeyByRequestID :one
 -- Lookup imported API key by idempotency key (AIP-133)
-SELECT nid, key_id, name, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility
+SELECT nid, key_id, name, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, token_kind, policies, creator_id, creator_name, creator_email
 FROM imported_api_keys
 WHERE nid = sqlc.arg(nid) AND request_id = sqlc.arg(request_id)
 LIMIT 1;
+
+-- name: GetIssuedAPIKeyBySecretHash :one
+-- Verification hot path: lookup by SHA-256 hash of the full token.
+SELECT nid, key_id, name, token_prefix, version, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, secret_hash, token_kind, policies, creator_id, creator_name, creator_email
+FROM issued_api_keys
+WHERE nid = sqlc.arg(nid) AND secret_hash = sqlc.arg(secret_hash)
+LIMIT 1;
+
+-- name: ListIssuedAPIKeysByOrganization :many
+-- Organization inventory: account tokens owned by the organization
+-- plus member user tokens whose policies bind the organization.
+SELECT nid, key_id, name, token_prefix, version, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, secret_hash, token_kind, policies, creator_id, creator_name, creator_email
+FROM issued_api_keys
+WHERE nid = sqlc.arg(nid)
+  AND (actor_id = 'org:' || sqlc.arg(organization_id)
+       OR EXISTS (SELECT 1 FROM json_each(policies) AS p, json_each(json_extract(p.value, '$.organization_ids')) AS o WHERE o.value = sqlc.arg(organization_id)))
+  AND (sqlc.narg(status_filter) IS NULL OR status = sqlc.narg(status_filter))
+  AND (sqlc.narg(cursor_key_id) IS NULL OR key_id < sqlc.narg(cursor_key_id))
+ORDER BY key_id DESC
+LIMIT sqlc.arg(page_limit);
 
 -- reviewed - @aeneasr - 2026-03-26

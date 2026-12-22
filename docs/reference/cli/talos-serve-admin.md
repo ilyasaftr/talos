@@ -43,7 +43,7 @@ talos serve admin [flags]
 ### Options
 
 ```
-  -h, --help   help for admin
+  -h, --help[=true|false]   help for admin
 ```
 
 ### Options inherited from parent commands

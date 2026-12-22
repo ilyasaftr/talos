@@ -39,7 +39,7 @@ talos serve [flags]
 ### Options
 
 ```
-  -h, --help   help for serve
+  -h, --help[=true|false]   help for serve
 ```
 
 ### Options inherited from parent commands

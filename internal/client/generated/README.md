@@ -104,8 +104,10 @@ Class | Method | HTTP request | Description
 *ApiKeysAPI* | [**AdminIssueApiKey**](docs/ApiKeysAPI.md#adminissueapikey) | **Post** /v2alpha1/admin/issuedApiKeys | Issue API Key
 *ApiKeysAPI* | [**AdminListImportedApiKeys**](docs/ApiKeysAPI.md#adminlistimportedapikeys) | **Get** /v2alpha1/admin/importedApiKeys | List Imported API Keys
 *ApiKeysAPI* | [**AdminListIssuedApiKeys**](docs/ApiKeysAPI.md#adminlistissuedapikeys) | **Get** /v2alpha1/admin/issuedApiKeys | List Issued API Keys
+*ApiKeysAPI* | [**AdminListOrganizationApiKeys**](docs/ApiKeysAPI.md#adminlistorganizationapikeys) | **Get** /v2alpha1/admin/organizations/{organization_id}/issuedApiKeys | List Organization API Keys
 *ApiKeysAPI* | [**AdminRevokeImportedApiKey**](docs/ApiKeysAPI.md#adminrevokeimportedapikey) | **Post** /v2alpha1/admin/importedApiKeys/{key_id}:revoke | Revoke Imported API Key
 *ApiKeysAPI* | [**AdminRevokeIssuedApiKey**](docs/ApiKeysAPI.md#adminrevokeissuedapikey) | **Post** /v2alpha1/admin/issuedApiKeys/{key_id}:revoke | Revoke Issued API Key
+*ApiKeysAPI* | [**AdminRevokeOrganizationApiKey**](docs/ApiKeysAPI.md#adminrevokeorganizationapikey) | **Post** /v2alpha1/admin/organizations/{organization_id}/issuedApiKeys/{key_id}:revoke | Revoke Organization API Key
 *ApiKeysAPI* | [**AdminRotateIssuedApiKey**](docs/ApiKeysAPI.md#adminrotateissuedapikey) | **Post** /v2alpha1/admin/issuedApiKeys/{key_id}:rotate | Rotate Issued API Key
 *ApiKeysAPI* | [**AdminUpdateImportedApiKey**](docs/ApiKeysAPI.md#adminupdateimportedapikey) | **Patch** /v2alpha1/admin/importedApiKeys/{imported_api_key.key_id} | Update Imported API Key
 *ApiKeysAPI* | [**AdminUpdateIssuedApiKey**](docs/ApiKeysAPI.md#adminupdateissuedapikey) | **Patch** /v2alpha1/admin/issuedApiKeys/{issued_api_key.key_id} | Update Issued API Key
@@ -118,6 +120,7 @@ Class | Method | HTTP request | Description
 
  - [AdminRevokeImportedApiKeyBody](docs/AdminRevokeImportedApiKeyBody.md)
  - [AdminRevokeIssuedApiKeyBody](docs/AdminRevokeIssuedApiKeyBody.md)
+ - [AdminRevokeOrganizationApiKeyBody](docs/AdminRevokeOrganizationApiKeyBody.md)
  - [AdminRotateIssuedApiKeyBody](docs/AdminRotateIssuedApiKeyBody.md)
  - [AdminUpdateImportedApiKeyRequest](docs/AdminUpdateImportedApiKeyRequest.md)
  - [AdminUpdateIssuedApiKeyRequest](docs/AdminUpdateIssuedApiKeyRequest.md)
@@ -143,7 +146,9 @@ Class | Method | HTTP request | Description
  - [KeyVisibility](docs/KeyVisibility.md)
  - [ListImportedApiKeysResponse](docs/ListImportedApiKeysResponse.md)
  - [ListIssuedApiKeysResponse](docs/ListIssuedApiKeysResponse.md)
+ - [ListOrganizationApiKeysResponse](docs/ListOrganizationApiKeysResponse.md)
  - [NullValue](docs/NullValue.md)
+ - [PermissionCeiling](docs/PermissionCeiling.md)
  - [RateLimitPolicy](docs/RateLimitPolicy.md)
  - [RevocationReason](docs/RevocationReason.md)
  - [RotateIssuedApiKeyResponse](docs/RotateIssuedApiKeyResponse.md)
@@ -151,6 +156,8 @@ Class | Method | HTTP request | Description
  - [Status](docs/Status.md)
  - [Token](docs/Token.md)
  - [TokenAlgorithm](docs/TokenAlgorithm.md)
+ - [TokenKind](docs/TokenKind.md)
+ - [TokenPolicy](docs/TokenPolicy.md)
  - [VerificationErrorCode](docs/VerificationErrorCode.md)
  - [VerifyApiKeyRequest](docs/VerifyApiKeyRequest.md)
  - [VerifyApiKeyResponse](docs/VerifyApiKeyResponse.md)

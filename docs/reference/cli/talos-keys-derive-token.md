@@ -26,12 +26,12 @@ talos keys derive-token [api-key-token] [flags]
 ### Options
 
 ```
-      --algorithm string   Algorithm for derived token (jwt or macaroon) (default "jwt")
-      --claims string      Custom claims as JSON (e.g., '{"user_ip":"192.168.1.1","request_id":"abc123"}'). Reserved claims like iss, sub, exp cannot be overridden.
-      --format string      Set the output format. One of table, json, yaml, json-pretty, jsonpath and jsonpointer. (default "table")
-  -h, --help               help for derive-token
-  -q, --quiet              Be quiet with output printing.
-      --ttl string         Token time-to-live duration (default "1h")
+      --algorithm string     Algorithm for derived token (jwt or macaroon) (default "jwt")
+      --claims string        Custom claims as JSON (e.g., '{"user_ip":"192.168.1.1","request_id":"abc123"}'). Reserved claims like iss, sub, exp cannot be overridden.
+      --format string        Set the output format. One of table, json, yaml, json-pretty, jsonpath and jsonpointer. (default "table")
+  -h, --help[=true|false]    help for derive-token
+  -q, --quiet[=true|false]   Be quiet with output printing.
+      --ttl string           Token time-to-live duration (default "1h")
 ```
 
 ### Options inherited from parent commands

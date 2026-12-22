@@ -45,28 +45,13 @@ import (
 	"github.com/ory/x/otelx"
 )
 
-// clientIPSourceFromString parses a ClientIPSource enum name to its int32 value.
-// Returns 0 (UNSPECIFIED = remote addr) for unknown strings, logging a warning
-// so misconfigured values don't silently fall back to the wrong IP source.
+// clientIPSourceFromString parses a ClientIPSource enum name.
 func clientIPSourceFromString(s string) int32 {
-	switch s {
-	case "", "CLIENT_IP_SOURCE_UNSPECIFIED":
-		return 0
-	case "CLIENT_IP_SOURCE_REMOTE_ADDR":
-		return 1
-	case "CLIENT_IP_SOURCE_CF_CONNECTING_IP":
-		return 2
-	case "CLIENT_IP_SOURCE_X_FORWARDED_FOR":
-		return 3
-	case "CLIENT_IP_SOURCE_X_REAL_IP":
-		return 4
-	case "CLIENT_IP_SOURCE_TRUE_CLIENT_IP":
-		return 5
-	default:
+	if s != "" && clientip.ParseSource(s) == 0 && s != "CLIENT_IP_SOURCE_UNSPECIFIED" {
 		slog.Warn("unknown client IP source, falling back to remote address",
 			slog.String("configured_value", s))
-		return 0
 	}
+	return clientip.ParseSource(s)
 }
 
 // ConfigProvider defines configuration methods used by the verifier.
@@ -179,6 +164,7 @@ type Verifier struct {
 	tracker    *lastused.Tracker // Batched async last_used_at updates
 
 	failureEventLimiter failureEventLimiter // Per-NID rate limiter for failure events
+	selfRevokeLimiter   selfRevokeLimiter   // Per-IP/per-credential revocation limiter
 }
 
 // validateKeyStatusAndExpiration validates key status and expiration.
@@ -198,54 +184,32 @@ func validateKeyStatusAndExpiration(status int32, expiresAt *time.Time) error {
 	return nil
 }
 
-// authenticateIssuedKey validates an issued API key and returns the DB record.
-// Performs: parse, timestamp validation, prefix validation, checksum verification, DB lookup, status validation.
-// Does NOT: update last_used, cache operations, emit events, record metrics.
+// authenticateIssuedKey validates an issued token and returns the DB
+// record. The token must parse with a valid CRC-32 checksum and an
+// allowed kind prefix; lookup is by SHA-256 secret hash, so a public
+// key_id alone can never authenticate. Retired v1 tokens never reach
+// here (routing sends them to CredentialTypeInvalid).
 func (v *Verifier) authenticateIssuedKey(ctx context.Context, fullKey string) (_ *db.IssuedApiKey, err error) {
 	ctx, span := tracing.Start(ctx, "verifier.authenticateIssuedKey")
 	defer otelx.End(span, &err)
 
-	// Verify checksum (also parses the key into components, eliminating double parsing)
-	hmacSecrets, err := v.getHMACSecrets(ctx)
-	if err != nil {
-		return nil, errdef.InternalError("get HMAC secrets").WithWrap(errors.WithStack(err))
-	}
-	components, err := crypto.VerifyAPIKeyChecksum(fullKey, hmacSecrets)
+	components, err := crypto.ParseAPIKey(fullKey)
 	if err != nil {
 		span.SetAttributes(attribute.Bool("checksum_valid", false))
-		// Return NOT_FOUND (not INVALID_FORMAT) so callers cannot distinguish
-		// a cross-project key (wrong HMAC) from a non-existent key — prevents
-		// information leakage about project membership.
-		return nil, errors.WithStack(errdef.ErrAPIKeyNotFound().WithReason("invalid API key checksum").WithWrap(err))
+		return nil, errors.WithStack(errdef.ErrInvalidAPIKeyFormat().WithReason("invalid API key format or checksum").WithWrap(err))
 	}
 	span.SetAttributes(
-		attribute.String("key_id", components.KeyID),
 		attribute.Bool("checksum_valid", true),
 		attribute.String("prefix", components.TokenPrefix),
-		attribute.Int64("timestamp", components.Timestamp),
 	)
 
-	// Validate timestamp age
-	maxAge := v.provider.Duration(ctx, talosconfig.KeyCredentialsAPIKeysMaxTTL)
-	if err := crypto.ValidateKeyTimestamp(components.Timestamp, maxAge, v.clockSkew(ctx)); err != nil {
-		span.SetAttributes(attribute.Bool("timestamp_valid", false))
-		// Return NOT_FOUND so callers cannot distinguish an expired key from a
-		// non-existent one — prevents information leakage about key existence.
-		return nil, errors.WithStack(errdef.ErrAPIKeyNotFound().WithReason("timestamp out of range").WithWrap(err))
-	}
-	span.SetAttributes(attribute.Bool("timestamp_valid", true))
-
-	// Validate prefix is allowed.
-	// Return NOT_FOUND (not INVALID_FORMAT) so callers cannot distinguish
-	// "wrong project" from "key does not exist" — prevents information leakage.
 	if !v.isAllowedPrefix(ctx, components.TokenPrefix) {
 		span.SetAttributes(attribute.Bool("prefix_allowed", false))
 		return nil, errors.WithStack(errdef.ErrAPIKeyNotFound().WithReason("prefix not allowed"))
 	}
 	span.SetAttributes(attribute.Bool("prefix_allowed", true))
 
-	// DB lookup using the checksum-verified key_id.
-	dbKey, err := v.driver.GetIssuedAPIKey(ctx, components.KeyID)
+	dbKey, err := v.driver.GetIssuedAPIKeyBySecretHash(ctx, components.SecretHash)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			span.SetAttributes(attribute.Bool("found_in_db", false))
@@ -253,14 +217,14 @@ func (v *Verifier) authenticateIssuedKey(ctx context.Context, fullKey string) (_
 		}
 		return nil, errdef.InternalError("database error").WithWrap(errors.WithStack(err))
 	}
-	span.SetAttributes(attribute.Bool("found_in_db", true))
+	span.SetAttributes(attribute.Bool("found_in_db", true), attribute.String("key_id", dbKey.KeyID))
 
-	// Key validation stays in verifier because moving to persistence/types would
-	// introduce a proto dependency, violating the dependency graph.
+	if dbKey.TokenPrefix != "" && dbKey.TokenPrefix != components.TokenPrefix {
+		return nil, errors.WithStack(errdef.ErrAPIKeyNotFound().WithReason("prefix mismatch"))
+	}
 	if err := validateKeyStatusAndExpiration(dbKey.Status, dbKey.ExpiresAt); err != nil {
 		return nil, err
 	}
-
 	return &dbKey, nil
 }
 
@@ -408,19 +372,18 @@ func (v *Verifier) validateIPRestriction(ctx context.Context, key *db.IssuedApiK
 func (v *Verifier) cacheLookupKey(ctx context.Context, route crypto.CredentialRoute, credential string) (lookupID string, ok bool) {
 	switch route.Type {
 	case crypto.CredentialTypeIssued:
-		hmacSecrets, err := v.getHMACSecrets(ctx)
-		if err != nil {
+		components, err := crypto.ParseAPIKey(credential)
+		if err != nil || !v.isAllowedPrefix(ctx, components.TokenPrefix) {
 			return "", false
 		}
-		components, err := crypto.VerifyAPIKeyChecksum(credential, hmacSecrets)
-		if err != nil {
-			return "", false
-		}
-		return components.KeyID, true // Checksum-verified key_id, matching cache.Set(dbKey.KeyID).
+		// Cache is keyed by secret hash: a hit proves possession.
+		return components.SecretHash, true
 	case crypto.CredentialTypeImported:
 		return crypto.HashImportedAPIKey(credential, contextx.NetworkIDFromContext(ctx).String()), true
 	case crypto.CredentialTypeDerivedJWT, crypto.CredentialTypeDerivedMacaroon:
 		// Derived tokens are verified statelessly and are never cached by key_id.
+		return "", false
+	case crypto.CredentialTypeInvalid:
 		return "", false
 	default:
 		return "", false
@@ -500,6 +463,11 @@ func (v *Verifier) VerifyAPIKey(ctx context.Context, credential string) (_ *db.I
 			}
 			span.SetAttributes(attribute.Bool("cache_hit", true))
 			v.metrics.RecordVerification(string(route.Type), true, true, time.Since(startTime).Seconds())
+			// Last-used stays accurate on the cache-hit path too
+			// (hourly debounce; see persistence.LastUsedGranularity).
+			if persistence.ShouldUpdateLastUsed(cachedKey.LastUsedAt, time.Now().UTC()) {
+				v.tracker.Publish(cachedKey.KeyID, contextx.NetworkIDFromContext(ctx), cachedKey.SecretHash == "")
+			}
 			return &cachedKey, cachecontrol.CacheHit, nil
 		}
 	}
@@ -520,6 +488,9 @@ func (v *Verifier) VerifyAPIKey(ctx context.Context, credential string) (_ *db.I
 	case crypto.CredentialTypeDerivedMacaroon:
 		dbKey, err = v.verifyDerivedMacaroon(ctx, credential)
 
+	case crypto.CredentialTypeInvalid:
+		// Retired v1 format, bad checksum, or malformed klawu_* token.
+		err = errdef.ErrInvalidAPIKeyFormat().WithReason("invalid API key format or checksum")
 	default:
 		err = errdef.ErrUnknownCredential()
 	}
@@ -548,7 +519,11 @@ func (v *Verifier) VerifyAPIKey(ctx context.Context, credential string) (_ *db.I
 		cacheTTL, cacheable := v.getCacheTTL(ctx, dbKey.ExpiresAt)
 		cc := cachecontrol.FromContext(ctx)
 		if cacheable && !cc.NoStore {
-			if cacheErr := v.cache.Set(ctx, dbKey.KeyID, *dbKey, cacheTTL); cacheErr != nil {
+			cacheKey := dbKey.KeyID
+			if dbKey.SecretHash != "" {
+				cacheKey = dbKey.SecretHash
+			}
+			if cacheErr := v.cache.Set(ctx, cacheKey, *dbKey, cacheTTL); cacheErr != nil {
 				span.SetAttributes(attribute.Bool("cache_write_error", true))
 				v.metrics.CacheErrors.WithLabelValues("write").Inc()
 				slog.WarnContext(ctx, "write verification result to cache",
@@ -671,6 +646,15 @@ func claimsToAPIKey(ctx context.Context, claims *token.Claims) db.IssuedApiKey {
 		}
 	}
 
+	policies := json.RawMessage(`[]`)
+	if pol := claims.GetPolicies(); len(pol) > 0 {
+		if b, err := json.Marshal(pol); err == nil {
+			policies = b
+		} else {
+			slog.WarnContext(ctx, "marshal token claim policies", slog.Any("error", err))
+		}
+	}
+
 	return db.IssuedApiKey{
 		NID:          contextx.NetworkIDFromContext(ctx),
 		KeyID:        claims.GetKeyID(),
@@ -681,6 +665,7 @@ func claimsToAPIKey(ctx context.Context, claims *token.Claims) db.IssuedApiKey {
 		AllowedCidrs: allowedCidrs,
 		ExpiresAt:    expiresAt,
 		Visibility:   visibility,
+		Policies:     policies,
 	}
 }
 
@@ -820,17 +805,66 @@ func (v *Verifier) emitVerificationFailureEvent(ctx context.Context, credentialT
 	builder.Emit(ctx, v.emitter)
 }
 
-// SelfRevokeAPIKey allows a key holder to revoke their own key by providing the full secret.
-// Supports both issued API keys and imported keys. JWT/macaroon tokens cannot be revoked.
-// Returns nil on success, or an error for invalid credentials or internal failures.
+// selfRevokeLimiter bounds unauthenticated revocation calls: per
+// client IP and per credential hash, fixed one-minute windows.
+// Buckets are in-memory per replica and evicted when stale; the
+// bound that matters (no oracle, no DB hammering) holds per replica.
+type selfRevokeLimiter struct {
+	mu      sync.Mutex
+	buckets map[string]*selfRevokeBucket
+}
+
+type selfRevokeBucket struct {
+	windowStart time.Time
+	count       int
+}
+
+func (l *selfRevokeLimiter) allow(key string, limit int, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.buckets == nil {
+		l.buckets = make(map[string]*selfRevokeBucket)
+	}
+	if len(l.buckets) > 10000 {
+		for k, b := range l.buckets {
+			if now.Sub(b.windowStart) > 2*time.Minute {
+				delete(l.buckets, k)
+			}
+		}
+	}
+	b, ok := l.buckets[key]
+	if !ok || now.Sub(b.windowStart) >= time.Minute {
+		l.buckets[key] = &selfRevokeBucket{windowStart: now, count: 1}
+		return true
+	}
+	b.count++
+	return b.count <= limit
+}
+
+// SelfRevokeAPIKey revokes the presented credential itself. It is
+// not an oracle: valid, revoked, expired, malformed, legacy-format,
+// derived, and unknown credentials all return nil. Only rate
+// limiting and internal DB failures return an error.
 func (v *Verifier) SelfRevokeAPIKey(ctx context.Context, credential string, reason int32) (err error) {
 	ctx, span := tracing.Start(ctx, "verifier.SelfRevokeAPIKey")
 	defer otelx.End(span, &err)
 
-	if credential == "" {
-		return errdef.ErrCredentialRequired()
+	now := time.Now().UTC()
+	ip := clientip.ResolveClientIP(ctx, clientIPSourceFromString(
+		v.provider.String(ctx, talosconfig.KeyServeHTTPClientIPSource),
+	))
+	ipKey := "ip:unknown"
+	if ip != nil {
+		ipKey = "ip:" + ip.String()
+	}
+	credKey := "cred:" + crypto.HashAPIKeySecret(credential)
+	if !v.selfRevokeLimiter.allow(ipKey, 30, now) || !v.selfRevokeLimiter.allow(credKey, 5, now) {
+		return errdef.ErrTooManyRequests().WithReason("revocation rate limit exceeded")
 	}
 
+	if credential == "" {
+		return nil
+	}
 	route := crypto.RouteCredential(credential, v.getMacaroonPrefixes(ctx))
 	span.SetAttributes(attribute.String("credential_type", string(route.Type)))
 
@@ -839,117 +873,117 @@ func (v *Verifier) SelfRevokeAPIKey(ctx context.Context, credential string, reas
 		return v.selfRevokeIssuedKey(ctx, credential, reason)
 	case crypto.CredentialTypeImported:
 		return v.selfRevokeImportedKey(ctx, credential, reason)
-	case crypto.CredentialTypeDerivedJWT, crypto.CredentialTypeDerivedMacaroon:
-		return errdef.ErrDerivedTokenNotRevocable()
+	case crypto.CredentialTypeDerivedJWT, crypto.CredentialTypeDerivedMacaroon, crypto.CredentialTypeInvalid:
+		// Derived, invalid/legacy, unknown: same empty success.
+		return nil
 	default:
-		return errdef.ErrUnknownCredential()
+		// Derived, invalid/legacy, unknown: same empty success.
+		return nil
 	}
 }
 
-// completeSelfRevocation performs post-revocation housekeeping: cache invalidation,
-// metrics recording, and audit event emission. keyID is the key identifier,
-// eventType is the revocation event to emit (issued vs. imported), and eventPrefix
-// is "" for native keys or "imported" for imported keys.
-func (v *Verifier) completeSelfRevocation(ctx context.Context, span trace.Span, keyID string, eventType events.EventType, eventPrefix string, reason int32) {
-	// Invalidate the cached verification result by key_id; the cache is keyed
-	// by key_id, so the raw credential is not needed.
-	if cacheErr := v.cache.Delete(ctx, keyID); cacheErr != nil {
-		span.SetAttributes(attribute.Bool("cache_delete_error", true))
-		slog.WarnContext(ctx, "invalidate cache entry",
-			slog.String("key_id", keyID),
-			slog.Any("error", cacheErr))
+func (v *Verifier) auditSelfRevocation(ctx context.Context, span trace.Span, key db.IssuedApiKey, eventType events.EventType, reason int32, cacheKeys ...string) {
+	for _, cacheKey := range cacheKeys {
+		if cacheKey == "" {
+			continue
+		}
+		if cacheErr := v.cache.Delete(ctx, cacheKey); cacheErr != nil {
+			span.SetAttributes(attribute.Bool("cache_delete_error", true))
+			slog.WarnContext(ctx, "invalidate cache entry",
+				slog.String("key_id", key.KeyID),
+				slog.Any("error", cacheErr))
+		}
 	}
-
-	// Record metrics
 	metricReason := talosv2alpha1.RevocationReason(reason).String()
 	v.metrics.APIKeysRevoked.WithLabelValues(metricReason).Inc()
 
-	// Emit audit event
 	builder := eventcontext.NewFromContext(ctx, eventType).
-		WithKeyID(keyID).
+		WithKeyID(key.KeyID).
+		WithActor(sqlutil.Deref(key.ActorID)).
+		WithCreator(sqlutil.Deref(key.CreatorID)).
+		WithTokenKind(tokenKindLabelForAudit(key.TokenKind)).
 		WithMetadata("initiated_by", "self")
-	if eventPrefix != "" {
-		builder.WithPrefix(eventPrefix)
+	if ip := clientip.ResolveClientIP(ctx, clientIPSourceFromString(
+		v.provider.String(ctx, talosconfig.KeyServeHTTPClientIPSource),
+	)); ip != nil {
+		builder = builder.WithClientIP(ip.String())
 	}
 	if reason != 0 {
-		builder.WithReason(metricReason)
+		builder = builder.WithReason(metricReason)
 	}
 	builder.Emit(ctx, v.emitter)
 }
 
-// selfRevokeIssuedKey handles self-revocation for issued API keys.
+func tokenKindLabelForAudit(kind int64) string {
+	switch kind {
+	case int64(talosv2alpha1.TokenKind_TOKEN_KIND_USER):
+		return "user"
+	case int64(talosv2alpha1.TokenKind_TOKEN_KIND_ACCOUNT):
+		return "account"
+	default:
+		return "generic"
+	}
+}
+
 func (v *Verifier) selfRevokeIssuedKey(ctx context.Context, fullKey string, reason int32) (err error) {
-	ctx, span := tracing.Start(
-		ctx, "verifier.selfRevokeIssuedKey",
-		attribute.Int("revocation_reason", int(reason)),
-	)
+	ctx, span := tracing.Start(ctx, "verifier.selfRevokeIssuedKey",
+		attribute.Int("revocation_reason", int(reason)))
 	defer otelx.End(span, &err)
 
-	// Authenticate and validate the key
-	apiKey, err := v.authenticateIssuedKey(ctx, fullKey)
+	components, parseErr := crypto.ParseAPIKey(fullKey)
+	if parseErr != nil || !v.isAllowedPrefix(ctx, components.TokenPrefix) {
+		return nil
+	}
+	apiKey, err := v.driver.GetIssuedAPIKeyBySecretHash(ctx, components.SecretHash)
 	if err != nil {
-		if errors.Is(err, errdef.ErrAPIKeyRevoked()) {
-			// Idempotent: already revoked is success
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
-		return err
+		return errdef.ErrServiceUnavailable().WithReason("revocation failed").WithWrap(errors.WithStack(err))
 	}
+	if apiKey.Status != int32(talosv2alpha1.KeyStatus_KEY_STATUS_ACTIVE) {
+		return nil
+	}
+	span.SetAttributes(attribute.String("key_id", apiKey.KeyID))
 
-	// Use the DB-confirmed key_id for the revocation and cache invalidation.
-	keyID := apiKey.KeyID
-	span.SetAttributes(attribute.String("key_id", keyID))
-
-	// Calculate new expiration: max(now + 30 days, original_expires_at)
 	now := sqlutil.UTCNow()
-	newExpiresAt := sqlutil.CalculateRevocationExpiry(now, apiKey.ExpiresAt)
-
-	// Revoke the key
-	if err = v.driver.RevokeIssuedAPIKey(ctx, persistencetypes.RevokeIssuedAPIKeyParams{
-		KeyID:     keyID,
+	if err := v.driver.RevokeIssuedAPIKey(ctx, persistencetypes.RevokeIssuedAPIKeyParams{
+		KeyID:     apiKey.KeyID,
 		Reason:    reason,
-		ExpiresAt: newExpiresAt,
+		ExpiresAt: sqlutil.CalculateRevocationExpiry(now, apiKey.ExpiresAt),
 	}); err != nil {
-		return errdef.InternalError("revoke key").WithWrap(errors.WithStack(err))
+		return errdef.ErrServiceUnavailable().WithReason("revocation failed").WithWrap(errors.WithStack(err))
 	}
-
-	v.completeSelfRevocation(ctx, span, keyID, events.EventIssuedAPIKeyRevoked, "", reason)
+	v.auditSelfRevocation(ctx, span, apiKey, events.EventIssuedAPIKeyRevoked, reason, apiKey.KeyID, apiKey.SecretHash)
 	return nil
 }
 
-// selfRevokeImportedKey handles self-revocation for imported API keys.
-// credential is the raw imported key; the tenant-scoped hash is computed here
-// (matching the import and verify paths).
 func (v *Verifier) selfRevokeImportedKey(ctx context.Context, credential string, reason int32) (err error) {
-	ctx, span := tracing.Start(
-		ctx, "verifier.selfRevokeImportedKey",
-		attribute.Int("revocation_reason", int(reason)),
-	)
+	ctx, span := tracing.Start(ctx, "verifier.selfRevokeImportedKey",
+		attribute.Int("revocation_reason", int(reason)))
 	defer otelx.End(span, &err)
 
-	// Authenticate and validate the key
-	importedKey, err := v.authenticateImportedKey(ctx, credential)
+	keyHash := crypto.HashImportedAPIKey(credential, contextx.NetworkIDFromContext(ctx).String())
+	importedKey, err := v.driver.GetImportedAPIKeyByHash(ctx, keyHash)
 	if err != nil {
-		if errors.Is(err, errdef.ErrAPIKeyRevoked()) {
-			// Idempotent: already revoked is success
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
-		return err
+		return errdef.ErrServiceUnavailable().WithReason("revocation failed").WithWrap(errors.WithStack(err))
 	}
-
-	// Calculate new expiration: max(now + 30 days, original_expires_at)
+	if importedKey.Status != int32(talosv2alpha1.KeyStatus_KEY_STATUS_ACTIVE) {
+		return nil
+	}
 	now := sqlutil.UTCNow()
-	newExpiresAt := sqlutil.CalculateRevocationExpiry(now, importedKey.ExpiresAt)
-
-	// Revoke the key
 	if _, err := v.driver.RevokeImportedAPIKey(ctx, persistencetypes.RevokeImportedKeyParams{
 		KeyID:     importedKey.KeyID,
 		Reason:    reason,
-		ExpiresAt: newExpiresAt,
+		ExpiresAt: sqlutil.CalculateRevocationExpiry(now, importedKey.ExpiresAt),
 	}); err != nil {
-		return errdef.InternalError("revoke imported key").WithWrap(errors.WithStack(err))
+		return errdef.ErrServiceUnavailable().WithReason("revocation failed").WithWrap(errors.WithStack(err))
 	}
-
-	v.completeSelfRevocation(ctx, span, importedKey.KeyID, events.EventImportedAPIKeyRevoked, "imported", reason)
+	converted := persistencetypes.ImportedAPIKeyToIssuedAPIKey(ctx, importedKey)
+	v.auditSelfRevocation(ctx, span, converted, events.EventImportedAPIKeyRevoked, reason, importedKey.KeyID)
 	return nil
 }
 
@@ -979,21 +1013,16 @@ func (v *Verifier) BatchVerifyAPIKeys(ctx context.Context, credentials []string)
 
 	// Pass 1: route and pre-validate issued/imported credentials (CPU-only, no DB).
 	type issuedEntry struct {
-		idx   int
-		keyID string
+		idx        int
+		secretHash string
+		prefix     string
 	}
 	type importedEntry struct {
 		idx  int
 		hash string
 	}
 
-	hmacSecrets, err := v.getHMACSecrets(ctx)
-	if err != nil {
-		return nil, errdef.InternalError("get HMAC secrets").WithWrap(errors.WithStack(err))
-	}
 	macaroonPrefixes := v.getMacaroonPrefixes(ctx)
-	maxAge := v.provider.Duration(ctx, talosconfig.KeyCredentialsAPIKeysMaxTTL)
-	clockSkew := v.clockSkew(ctx)
 	cacheEnabled := v.provider.Bool(ctx, talosconfig.KeyCacheEnabled)
 	nid := contextx.NetworkIDFromContext(ctx)
 	nidStr := nid.String()
@@ -1013,49 +1042,45 @@ func (v *Verifier) BatchVerifyAPIKeys(ctx context.Context, credentials []string)
 			hash := crypto.HashImportedAPIKey(cred, nidStr)
 			importedEntries = append(importedEntries, importedEntry{idx: i, hash: hash})
 
+		case crypto.CredentialTypeInvalid:
+			results[i] = BatchVerifyResult{Err: errors.WithStack(errdef.ErrInvalidAPIKeyFormat().WithReason("invalid API key format or checksum"))}
+			v.emitVerificationFailureEvent(ctx, string(route.Type), results[i].Err)
 		case crypto.CredentialTypeIssued:
-			components, checksumErr := crypto.VerifyAPIKeyChecksum(cred, hmacSecrets)
-			if checksumErr != nil {
-				// Return NOT_FOUND (not INVALID_FORMAT) to match single-key behavior
-				// and prevent callers from distinguishing a cross-project key from
-				// a non-existent one.
-				results[i] = BatchVerifyResult{Err: errors.WithStack(errdef.ErrAPIKeyNotFound().WithReason("invalid API key checksum").WithWrap(checksumErr))}
+			components, parseErr := crypto.ParseAPIKey(cred)
+			if parseErr != nil {
+				results[i] = BatchVerifyResult{Err: errors.WithStack(errdef.ErrInvalidAPIKeyFormat().WithReason("invalid API key format or checksum").WithWrap(parseErr))}
 				continue
 			}
-
-			if tsErr := crypto.ValidateKeyTimestamp(components.Timestamp, maxAge, clockSkew); tsErr != nil {
-				results[i] = BatchVerifyResult{Err: errors.WithStack(errdef.ErrAPIKeyNotFound().WithReason("timestamp out of range").WithWrap(tsErr))}
-				continue
-			}
-
 			if !v.isAllowedPrefix(ctx, components.TokenPrefix) {
 				results[i] = BatchVerifyResult{Err: errors.WithStack(errdef.ErrAPIKeyNotFound().WithReason("prefix not allowed"))}
 				continue
 			}
-
-			issuedEntries = append(issuedEntries, issuedEntry{idx: i, keyID: components.KeyID})
+			issuedEntries = append(issuedEntries, issuedEntry{idx: i, secretHash: components.SecretHash, prefix: components.TokenPrefix})
 		}
 	}
 
 	// Pass 2a: single batch DB fetch for all valid issued keys.
 	if len(issuedEntries) > 0 {
-		keyIDs := make([]string, len(issuedEntries))
+		secretHashes := make([]string, len(issuedEntries))
 		for j, e := range issuedEntries {
-			keyIDs[j] = e.keyID
+			secretHashes[j] = e.secretHash
 		}
 
-		dbKeys, dbErr := v.driver.GetIssuedAPIKeysBatch(ctx, keyIDs)
+		dbKeys, dbErr := v.driver.GetIssuedAPIKeysBatchBySecretHash(ctx, secretHashes)
 		if dbErr != nil {
 			return nil, errdef.InternalError("batch fetch issued keys").WithWrap(errors.WithStack(dbErr))
 		}
 
 		keyMap := make(map[string]db.IssuedApiKey, len(dbKeys))
 		for _, k := range dbKeys {
-			keyMap[k.KeyID] = k
+			keyMap[k.SecretHash] = k
 		}
 
 		for _, e := range issuedEntries {
-			dbKey, found := keyMap[e.keyID]
+			dbKey, found := keyMap[e.secretHash]
+			if found && dbKey.TokenPrefix != "" && dbKey.TokenPrefix != e.prefix {
+				found = false
+			}
 			if !found {
 				results[e.idx] = BatchVerifyResult{Err: errors.WithStack(errdef.ErrAPIKeyNotFound())}
 				v.emitVerificationFailureEvent(ctx, string(crypto.CredentialTypeIssued), errdef.ErrAPIKeyNotFound())
@@ -1077,7 +1102,7 @@ func (v *Verifier) BatchVerifyAPIKeys(ctx context.Context, credentials []string)
 			cacheTTL, cacheable := v.getCacheTTL(ctx, dbKey.ExpiresAt)
 			cc := cachecontrol.FromContext(ctx)
 			if cacheEnabled && cacheable && !cc.NoStore {
-				if cacheErr := v.cache.Set(ctx, dbKey.KeyID, dbKey, cacheTTL); cacheErr != nil {
+				if cacheErr := v.cache.Set(ctx, dbKey.SecretHash, dbKey, cacheTTL); cacheErr != nil {
 					slog.WarnContext(ctx, "write batch verification result to cache",
 						slog.String("key_id", dbKey.KeyID),
 						slog.Any("error", cacheErr))
@@ -1163,28 +1188,16 @@ func (v *Verifier) BatchVerifyAPIKeys(ctx context.Context, credentials []string)
 	return results, nil
 }
 
-// isAllowedPrefix checks if the given prefix is allowed by configuration.
-// Returns true if prefix matches current, public, or any retired prefix.
+// isAllowedPrefix checks the token-kind prefixes (user, account,
+// generic). There are no retired prefixes: old-format tokens are
+// rejected at routing, before prefix checks.
 func (v *Verifier) isAllowedPrefix(ctx context.Context, prefix string) bool {
-	// Check current prefix
-	current := v.provider.String(ctx, talosconfig.KeyCredentialsAPIKeysPrefixCurrent)
-	if prefix == current {
-		return true
+	allowed := []string{
+		cmp.Or(v.provider.String(ctx, talosconfig.KeyCredentialsAPIKeysPrefixUser), "klawu_uat"),
+		cmp.Or(v.provider.String(ctx, talosconfig.KeyCredentialsAPIKeysPrefixAccount), "klawu_oat"),
+		cmp.Or(v.provider.String(ctx, talosconfig.KeyCredentialsAPIKeysPrefixCurrent), "klawu_pat"),
 	}
-
-	// Check public current prefix
-	publicCurrent := v.provider.String(ctx, talosconfig.KeyCredentialsAPIKeysPrefixPublicCurrent)
-	if publicCurrent != "" && prefix == publicCurrent {
-		return true
-	}
-
-	// Check retired prefixes (standard and public)
-	retired := v.provider.Strings(ctx, talosconfig.KeyCredentialsAPIKeysPrefixRetired)
-	if slices.Contains(retired, prefix) {
-		return true
-	}
-	publicRetired := v.provider.Strings(ctx, talosconfig.KeyCredentialsAPIKeysPrefixPublicRetired)
-	return slices.Contains(publicRetired, prefix)
+	return slices.Contains(allowed, prefix)
 }
 
 // ResetFailureEventLimiter clears all per-NID rate limit buckets for the

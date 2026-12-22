@@ -458,7 +458,7 @@ func TestMigrateCmd_VerboseOutput(t *testing.T) {
 		assert.Contains(t, out, "sqlite", "should name the database driver")
 		assert.Contains(t, out, "database not initialized", "should report a fresh database")
 		assert.Contains(t, out, "initial_schema", "should log each applied migration by name")
-		assert.Contains(t, out, "Successfully migrated to version 1", "should summarize the new version")
+		assert.Contains(t, out, "Successfully migrated to version 2", "should summarize the new version")
 	})
 
 	t.Run("up again reports no pending migrations", func(t *testing.T) {
@@ -470,8 +470,8 @@ func TestMigrateCmd_VerboseOutput(t *testing.T) {
 	t.Run("status reports latest available version and pending count", func(t *testing.T) {
 		out := runCmd(t, newMigrateStatusCmd())
 
-		assert.Contains(t, out, "Current Version: 1")
-		assert.Contains(t, out, "Latest Available: 1")
+		assert.Contains(t, out, "Current Version: 2")
+		assert.Contains(t, out, "Latest Available: 2")
 		assert.Contains(t, out, "0 pending")
 		assert.Contains(t, out, "sqlite", "should name the database driver")
 	})
@@ -479,7 +479,7 @@ func TestMigrateCmd_VerboseOutput(t *testing.T) {
 	t.Run("down logs the rolled-back migration and driver in the summary", func(t *testing.T) {
 		out := runCmd(t, newMigrateDownCmd())
 
-		assert.Contains(t, out, "1/d initial_schema", "should log the rolled-back migration")
+		assert.Contains(t, out, "2/d token_policies_and_format", "should log the rolled-back migration")
 		assert.Contains(t, out, "sqlite", "should name the driver in the summary")
 	})
 }

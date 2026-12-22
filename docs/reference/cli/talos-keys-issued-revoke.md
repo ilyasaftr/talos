@@ -22,8 +22,8 @@ talos keys issued revoke [key-id] [flags]
 
 ```
       --format string        Set the output format. One of table, json, yaml, json-pretty, jsonpath and jsonpointer. (default "table")
-  -h, --help                 help for revoke
-  -q, --quiet                Be quiet with output printing.
+  -h, --help[=true|false]    help for revoke
+  -q, --quiet[=true|false]   Be quiet with output printing.
       --reason string        Reason for revocation (key_compromise, affiliation_changed, superseded, privilege_withdrawn)
       --reason-text string   Human-readable reason text
 ```

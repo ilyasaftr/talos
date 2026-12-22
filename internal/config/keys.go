@@ -49,19 +49,20 @@ var (
 	KeyLogFormat = Key{s: "log.format"}
 
 	// KeyCredentialsAPIKeysDefaultTTL is the default API key time-to-live.
-	// When unset or set to "0s", keys never expire (no expire_time).
+	// Schema default is 2160h (90 days). Never-expire is never a default:
+	// it requires an explicit ttl of 0s plus never_expire_acknowledged.
 	KeyCredentialsAPIKeysDefaultTTL = Key{s: "credentials.api_keys.default_ttl"}
-	// KeyCredentialsAPIKeysMaxTTL is the maximum allowed age for API keys with timestamps.
-	// A TTL of 0s (never-expire) bypasses this cap.
+	// KeyCredentialsAPIKeysMaxTTL caps finite API key TTLs.
 	KeyCredentialsAPIKeysMaxTTL = Key{s: "credentials.api_keys.max_ttl"}
-	// KeyCredentialsAPIKeysPrefixCurrent is the current API key prefix.
+	// KeyCredentialsAPIKeysAllowNeverExpire is the admin ceiling for
+	// never-expire keys. When false, explicit never-expire is rejected.
+	KeyCredentialsAPIKeysAllowNeverExpire = Key{s: "credentials.api_keys.allow_never_expire"}
+	// KeyCredentialsAPIKeysPrefixCurrent is the generic issued-token prefix.
 	KeyCredentialsAPIKeysPrefixCurrent = Key{s: "credentials.api_keys.prefix.current"}
-	// KeyCredentialsAPIKeysPrefixRetired is the retired API key prefix.
-	KeyCredentialsAPIKeysPrefixRetired = Key{s: "credentials.api_keys.prefix.retired"}
-	// KeyCredentialsAPIKeysPrefixPublicCurrent is the prefix for new public API keys.
-	KeyCredentialsAPIKeysPrefixPublicCurrent = Key{s: "credentials.api_keys.prefix.public_current"}
-	// KeyCredentialsAPIKeysPrefixPublicRetired lists retired public prefixes for verification.
-	KeyCredentialsAPIKeysPrefixPublicRetired = Key{s: "credentials.api_keys.prefix.public_retired"}
+	// KeyCredentialsAPIKeysPrefixUser is the user-token prefix (klawu_uat).
+	KeyCredentialsAPIKeysPrefixUser = Key{s: "credentials.api_keys.prefix.user"}
+	// KeyCredentialsAPIKeysPrefixAccount is the account-token prefix (klawu_oat).
+	KeyCredentialsAPIKeysPrefixAccount = Key{s: "credentials.api_keys.prefix.account"}
 
 	// KeyCredentialsDerivedTokensDefaultTTL is the default derived token time-to-live (applies to both JWT and macaroon tokens).
 	KeyCredentialsDerivedTokensDefaultTTL = Key{s: "credentials.derived_tokens.default_ttl"}

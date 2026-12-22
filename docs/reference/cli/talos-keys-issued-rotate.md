@@ -21,12 +21,14 @@ talos keys issued rotate [key-id] [flags]
 ### Options
 
 ```
-      --format string     Set the output format. One of table, json, yaml, json-pretty, jsonpath and jsonpointer. (default "table")
-  -h, --help              help for rotate
-      --metadata string   JSON metadata for the rotated key
-      --name string       New name for the rotated API key
-  -q, --quiet             Be quiet with output printing.
-      --scopes string     Comma-separated list of scopes for the rotated key
+      --format string                            Set the output format. One of table, json, yaml, json-pretty, jsonpath and jsonpointer. (default "table")
+  -h, --help[=true|false]                        help for rotate
+      --metadata string                          JSON metadata for the rotated key
+      --name string                              New name for the rotated API key
+      --never-expire-acknowledged[=true|false]   Acknowledge that --ttl 0s creates a never-expire key
+  -q, --quiet[=true|false]                       Be quiet with output printing.
+      --scopes string                            Comma-separated list of scopes for the rotated key
+      --ttl string                               New TTL from now (e.g., 2160h); 0s means never-expire and requires --never-expire-acknowledged
 ```
 
 ### Options inherited from parent commands

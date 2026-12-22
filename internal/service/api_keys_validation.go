@@ -68,6 +68,13 @@ type dbAPIKeyFields struct {
 	revocationDescription *string
 	rateLimitPolicy       *talosv2alpha1.RateLimitPolicy
 	ipRestriction         *talosv2alpha1.IPRestriction
+	tokenKind             talosv2alpha1.TokenKind
+	policies              []*talosv2alpha1.TokenPolicy
+	creatorID             string
+	creatorName           string
+	creatorEmail          string
+	expiringSoon          bool
+	displayPrefix         string
 }
 
 // dbAPIKeyCommonFields extracts the fields that IssuedApiKey and ImportedApiKey share.
@@ -94,6 +101,27 @@ func dbAPIKeyCommonFields(key db.IssuedApiKey) (dbAPIKeyFields, error) {
 	if key.RevocationReason != 0 {
 		r := talosv2alpha1.RevocationReason(key.RevocationReason)
 		f.revocationReason = &r
+	}
+	f.tokenKind = tokenKindFromDB(key.TokenKind)
+	if f.tokenKind == talosv2alpha1.TokenKind_TOKEN_KIND_UNSPECIFIED {
+		f.tokenKind = resolveTokenKind(f.tokenKind, key.Metadata, f.actorID)
+	}
+	f.policies = keyPolicies(key)
+	creator := resolveCreator(sqlutil.Deref(key.CreatorID), sqlutil.Deref(key.CreatorName), sqlutil.Deref(key.CreatorEmail), key.Metadata)
+	f.creatorID, f.creatorName, f.creatorEmail = creator.ID, creator.Name, creator.Email
+	f.expiringSoon = expiringSoon(key.Status, key.ExpiresAt, time.Now().UTC())
+	f.displayPrefix = key.TokenPrefix
+	if f.displayPrefix == "" || f.displayPrefix == "imported" {
+		switch f.tokenKind {
+		case talosv2alpha1.TokenKind_TOKEN_KIND_USER:
+			f.displayPrefix = DefaultUserPrefix
+		case talosv2alpha1.TokenKind_TOKEN_KIND_ACCOUNT:
+			f.displayPrefix = DefaultAccountPrefix
+		case talosv2alpha1.TokenKind_TOKEN_KIND_UNSPECIFIED:
+			f.displayPrefix = DefaultGenericPrefix
+		default:
+			f.displayPrefix = DefaultGenericPrefix
+		}
 	}
 	f.revocationDescription = key.RevocationReasonText
 	f.rateLimitPolicy = buildRateLimitPolicy(key.RateLimitQuota, key.RateLimitWindow)
@@ -127,6 +155,13 @@ func dbIssuedKeyToProto(key db.IssuedApiKey) (*talosv2alpha1.IssuedApiKey, error
 		RevocationDescription: f.revocationDescription,
 		RateLimitPolicy:       f.rateLimitPolicy,
 		IpRestriction:         f.ipRestriction,
+		TokenKind:             f.tokenKind,
+		Policies:              f.policies,
+		CreatorId:             f.creatorID,
+		CreatorName:           f.creatorName,
+		CreatorEmail:          f.creatorEmail,
+		ExpiringSoon:          f.expiringSoon,
+		DisplayPrefix:         f.displayPrefix,
 	}, nil
 }
 
@@ -152,6 +187,13 @@ func dbImportedKeyToProto(key db.IssuedApiKey) (*talosv2alpha1.ImportedApiKey, e
 		RevocationDescription: f.revocationDescription,
 		RateLimitPolicy:       f.rateLimitPolicy,
 		IpRestriction:         f.ipRestriction,
+		TokenKind:             f.tokenKind,
+		Policies:              f.policies,
+		CreatorId:             f.creatorID,
+		CreatorName:           f.creatorName,
+		CreatorEmail:          f.creatorEmail,
+		ExpiringSoon:          f.expiringSoon,
+		DisplayPrefix:         f.displayPrefix,
 	}, nil
 }
 
