@@ -89,4 +89,20 @@ func TestMetricsEndpointExposesTalosMetrics(t *testing.T) {
 	} {
 		assert.Contains(t, text, name)
 	}
+	assert.Contains(t, resp.Header.Get("Content-Type"), "text/plain", "classic text format without negotiation")
+
+	// Scrapers that negotiate OpenMetrics receive that exposition format, the
+	// only one that carries trace exemplars.
+	req, err = http.NewRequestWithContext(t.Context(), http.MethodGet, scrape.URL+"/metrics", nil)
+	require.NoError(t, err)
+	req.Header.Set("Accept", "application/openmetrics-text;version=1.0.0")
+	resp, err = hc.Do(req)
+	require.NoError(t, err)
+	body, err = io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	_ = resp.Body.Close()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Contains(t, resp.Header.Get("Content-Type"), "application/openmetrics-text")
+	assert.Contains(t, string(body), "# EOF")
+	assert.Contains(t, string(body), "http_requests_total")
 }
