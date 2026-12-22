@@ -2696,34 +2696,14 @@ func (a *ApiKeysAPIService) AdminUpdateImportedApiKeyExecute(r ApiKeysAPIAdminUp
 }
 
 type ApiKeysAPIAdminUpdateIssuedApiKeyRequest struct {
-	ctx                            context.Context
-	ApiService                     ApiKeysAPI
-	issuedApiKeyKeyId              string
-	adminUpdateIssuedApiKeyRequest *AdminUpdateIssuedApiKeyRequest
-	updateMask                     *string
-	neverExpireAcknowledged        *bool
-	ceilingAllowNeverExpire        *bool
+	ctx                         context.Context
+	ApiService                  ApiKeysAPI
+	issuedApiKeyKeyId           string
+	adminUpdateIssuedApiKeyBody *AdminUpdateIssuedApiKeyBody
 }
 
-func (r ApiKeysAPIAdminUpdateIssuedApiKeyRequest) AdminUpdateIssuedApiKeyRequest(adminUpdateIssuedApiKeyRequest AdminUpdateIssuedApiKeyRequest) ApiKeysAPIAdminUpdateIssuedApiKeyRequest {
-	r.adminUpdateIssuedApiKeyRequest = &adminUpdateIssuedApiKeyRequest
-	return r
-}
-
-// The list of fields to update. See AIP-134.
-func (r ApiKeysAPIAdminUpdateIssuedApiKeyRequest) UpdateMask(updateMask string) ApiKeysAPIAdminUpdateIssuedApiKeyRequest {
-	r.updateMask = &updateMask
-	return r
-}
-
-// Required when update_mask clears expire_time (never-expire).
-func (r ApiKeysAPIAdminUpdateIssuedApiKeyRequest) NeverExpireAcknowledged(neverExpireAcknowledged bool) ApiKeysAPIAdminUpdateIssuedApiKeyRequest {
-	r.neverExpireAcknowledged = &neverExpireAcknowledged
-	return r
-}
-
-func (r ApiKeysAPIAdminUpdateIssuedApiKeyRequest) CeilingAllowNeverExpire(ceilingAllowNeverExpire bool) ApiKeysAPIAdminUpdateIssuedApiKeyRequest {
-	r.ceilingAllowNeverExpire = &ceilingAllowNeverExpire
+func (r ApiKeysAPIAdminUpdateIssuedApiKeyRequest) AdminUpdateIssuedApiKeyBody(adminUpdateIssuedApiKeyBody AdminUpdateIssuedApiKeyBody) ApiKeysAPIAdminUpdateIssuedApiKeyRequest {
+	r.adminUpdateIssuedApiKeyBody = &adminUpdateIssuedApiKeyBody
 	return r
 }
 
@@ -2789,19 +2769,10 @@ func (a *ApiKeysAPIService) AdminUpdateIssuedApiKeyExecute(r ApiKeysAPIAdminUpda
 	localVarHeaderParams := make(map[string]string)
 	localVarQueryParams := url.Values{}
 	localVarFormParams := url.Values{}
-	if r.adminUpdateIssuedApiKeyRequest == nil {
-		return localVarReturnValue, nil, reportError("adminUpdateIssuedApiKeyRequest is required and must be specified")
+	if r.adminUpdateIssuedApiKeyBody == nil {
+		return localVarReturnValue, nil, reportError("adminUpdateIssuedApiKeyBody is required and must be specified")
 	}
 
-	if r.updateMask != nil {
-		parameterAddToHeaderOrQuery(localVarQueryParams, "update_mask", r.updateMask, "form", "")
-	}
-	if r.neverExpireAcknowledged != nil {
-		parameterAddToHeaderOrQuery(localVarQueryParams, "never_expire_acknowledged", r.neverExpireAcknowledged, "form", "")
-	}
-	if r.ceilingAllowNeverExpire != nil {
-		parameterAddToHeaderOrQuery(localVarQueryParams, "ceiling.allow_never_expire", r.ceilingAllowNeverExpire, "form", "")
-	}
 	// to determine the Content-Type header
 	localVarHTTPContentTypes := []string{"application/json"}
 
@@ -2820,7 +2791,7 @@ func (a *ApiKeysAPIService) AdminUpdateIssuedApiKeyExecute(r ApiKeysAPIAdminUpda
 		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
 	}
 	// body params
-	localVarPostBody = r.adminUpdateIssuedApiKeyRequest
+	localVarPostBody = r.adminUpdateIssuedApiKeyBody
 	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
 	if err != nil {
 		return localVarReturnValue, nil, err
