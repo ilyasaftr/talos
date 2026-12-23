@@ -763,17 +763,6 @@ func (d *Driver) GetIssuedAPIKeysBatchBySecretHash(ctx context.Context, secretHa
 	return result, nil
 }
 
-// ListIssuedAPIKeysByOrganization lists keys bound to an organization.
-func (d *Driver) ListIssuedAPIKeysByOrganization(ctx context.Context, organizationID string, statusFilter int32, cursorKeyID string, limit int64) (result []db.IssuedApiKey, err error) {
-	ctx, span := tracing.Start(ctx, "persistence.ListIssuedAPIKeysByOrganization", attribute.Int64("limit", limit))
-	defer otelx.End(span, &err)
-	return d.q.ListIssuedAPIKeysByOrganization(ctx, db.ListIssuedAPIKeysByOrganizationParams{
-		NID: networkID, OrganizationID: new(organizationID),
-		StatusFilter: sqliteshared.Int32ToNullable(statusFilter),
-		CursorKeyID:  sqlutil.ToNullString(cursorKeyID), PageLimit: limit,
-	})
-}
-
 // Close closes the database connection.
 func (d *Driver) Close() error {
 	return d.conn.Close()

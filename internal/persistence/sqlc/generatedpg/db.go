@@ -72,9 +72,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listIssuedAPIKeysByNetworkStmt, err = db.PrepareContext(ctx, ListIssuedAPIKeysByNetwork); err != nil {
 		return nil, fmt.Errorf("error preparing query ListIssuedAPIKeysByNetwork: %w", err)
 	}
-	if q.listIssuedAPIKeysByOrganizationStmt, err = db.PrepareContext(ctx, ListIssuedAPIKeysByOrganization); err != nil {
-		return nil, fmt.Errorf("error preparing query ListIssuedAPIKeysByOrganization: %w", err)
-	}
 	if q.revokeImportedAPIKeyStmt, err = db.PrepareContext(ctx, RevokeImportedAPIKey); err != nil {
 		return nil, fmt.Errorf("error preparing query RevokeImportedAPIKey: %w", err)
 	}
@@ -178,11 +175,6 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listIssuedAPIKeysByNetworkStmt: %w", cerr)
 		}
 	}
-	if q.listIssuedAPIKeysByOrganizationStmt != nil {
-		if cerr := q.listIssuedAPIKeysByOrganizationStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing listIssuedAPIKeysByOrganizationStmt: %w", cerr)
-		}
-	}
 	if q.revokeImportedAPIKeyStmt != nil {
 		if cerr := q.revokeImportedAPIKeyStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing revokeImportedAPIKeyStmt: %w", cerr)
@@ -268,7 +260,6 @@ type Queries struct {
 	listActiveIssuedKeyIDsBoundedStmt   *sql.Stmt
 	listImportedAPIKeysStmt             *sql.Stmt
 	listIssuedAPIKeysByNetworkStmt      *sql.Stmt
-	listIssuedAPIKeysByOrganizationStmt *sql.Stmt
 	revokeImportedAPIKeyStmt            *sql.Stmt
 	revokeIssuedAPIKeyStmt              *sql.Stmt
 	updateImportedAPIKeyLastUsedStmt    *sql.Stmt
@@ -297,7 +288,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		listActiveIssuedKeyIDsBoundedStmt:   q.listActiveIssuedKeyIDsBoundedStmt,
 		listImportedAPIKeysStmt:             q.listImportedAPIKeysStmt,
 		listIssuedAPIKeysByNetworkStmt:      q.listIssuedAPIKeysByNetworkStmt,
-		listIssuedAPIKeysByOrganizationStmt: q.listIssuedAPIKeysByOrganizationStmt,
 		revokeImportedAPIKeyStmt:            q.revokeImportedAPIKeyStmt,
 		revokeIssuedAPIKeyStmt:              q.revokeIssuedAPIKeyStmt,
 		updateImportedAPIKeyLastUsedStmt:    q.updateImportedAPIKeyLastUsedStmt,

@@ -219,17 +219,4 @@ FROM issued_api_keys
 WHERE nid = sqlc.arg(nid) AND secret_hash = sqlc.arg(secret_hash)
 LIMIT 1;
 
--- name: ListIssuedAPIKeysByOrganization :many
--- Organization inventory: account tokens owned by the organization
--- plus member user tokens whose policies bind the organization.
-SELECT nid, key_id, name, token_prefix, version, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, secret_hash, token_kind, policies, creator_id, creator_name, creator_email
-FROM issued_api_keys
-WHERE nid = sqlc.arg(nid)
-  AND (actor_id = 'org:' || sqlc.arg(organization_id)::text
-       OR policies @> jsonb_build_array(jsonb_build_object('organization_ids', jsonb_build_array(sqlc.arg(organization_id)::text))))
-  AND (sqlc.narg(status_filter)::int IS NULL OR status = sqlc.narg(status_filter))
-  AND (sqlc.narg(cursor_key_id)::text IS NULL OR key_id < sqlc.narg(cursor_key_id))
-ORDER BY key_id DESC
-LIMIT sqlc.arg(page_limit);
-
 -- reviewed - @aeneasr - 2026-03-26

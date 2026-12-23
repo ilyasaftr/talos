@@ -8,6 +8,7 @@ package talosv2alpha1
 
 import (
 	context "context"
+
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -23,8 +24,6 @@ const (
 	ApiKeys_AdminIssueApiKey_FullMethodName                = "/talos.v2alpha1.ApiKeys/AdminIssueApiKey"
 	ApiKeys_AdminGetIssuedApiKey_FullMethodName            = "/talos.v2alpha1.ApiKeys/AdminGetIssuedApiKey"
 	ApiKeys_AdminListIssuedApiKeys_FullMethodName          = "/talos.v2alpha1.ApiKeys/AdminListIssuedApiKeys"
-	ApiKeys_AdminListOrganizationApiKeys_FullMethodName    = "/talos.v2alpha1.ApiKeys/AdminListOrganizationApiKeys"
-	ApiKeys_AdminRevokeOrganizationApiKey_FullMethodName   = "/talos.v2alpha1.ApiKeys/AdminRevokeOrganizationApiKey"
 	ApiKeys_AdminUpdateIssuedApiKey_FullMethodName         = "/talos.v2alpha1.ApiKeys/AdminUpdateIssuedApiKey"
 	ApiKeys_AdminRotateIssuedApiKey_FullMethodName         = "/talos.v2alpha1.ApiKeys/AdminRotateIssuedApiKey"
 	ApiKeys_AdminRevokeIssuedApiKey_FullMethodName         = "/talos.v2alpha1.ApiKeys/AdminRevokeIssuedApiKey"
@@ -94,20 +93,6 @@ type ApiKeysClient interface {
 	// GET /v2alpha1/admin/issuedApiKeys?page_size=50&filter=actor_id%3D%22user_123%22
 	// ```
 	AdminListIssuedApiKeys(ctx context.Context, in *ListIssuedApiKeysRequest, opts ...grpc.CallOption) (*ListIssuedApiKeysResponse, error)
-	// List Organization API Keys
-	//
-	// Inventory for organization admins: every issued key bound to the
-	// organization, including member user tokens whose policies name the
-	// organization and account tokens owned by the organization. Callers
-	// (core/portal) authorize the organization admin before calling; Talos
-	// only scopes the result to the organization.
-	AdminListOrganizationApiKeys(ctx context.Context, in *ListOrganizationApiKeysRequest, opts ...grpc.CallOption) (*ListOrganizationApiKeysResponse, error)
-	// Revoke Organization API Key
-	//
-	// Revokes a key only if it is bound to the organization (same binding as
-	// AdminListOrganizationApiKeys). A key bound to another organization is
-	// reported as not found, so this surface cannot revoke across tenants.
-	AdminRevokeOrganizationApiKey(ctx context.Context, in *RevokeOrganizationApiKeyRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	// Update Issued API Key
 	//
 	// Updates metadata, scopes, or rate limits of an issued key without rotating
@@ -380,26 +365,6 @@ func (c *apiKeysClient) AdminListIssuedApiKeys(ctx context.Context, in *ListIssu
 	return out, nil
 }
 
-func (c *apiKeysClient) AdminListOrganizationApiKeys(ctx context.Context, in *ListOrganizationApiKeysRequest, opts ...grpc.CallOption) (*ListOrganizationApiKeysResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ListOrganizationApiKeysResponse)
-	err := c.cc.Invoke(ctx, ApiKeys_AdminListOrganizationApiKeys_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *apiKeysClient) AdminRevokeOrganizationApiKey(ctx context.Context, in *RevokeOrganizationApiKeyRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(emptypb.Empty)
-	err := c.cc.Invoke(ctx, ApiKeys_AdminRevokeOrganizationApiKey_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *apiKeysClient) AdminUpdateIssuedApiKey(ctx context.Context, in *UpdateIssuedApiKeyRequest, opts ...grpc.CallOption) (*IssuedApiKey, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(IssuedApiKey)
@@ -602,20 +567,6 @@ type ApiKeysServer interface {
 	// GET /v2alpha1/admin/issuedApiKeys?page_size=50&filter=actor_id%3D%22user_123%22
 	// ```
 	AdminListIssuedApiKeys(context.Context, *ListIssuedApiKeysRequest) (*ListIssuedApiKeysResponse, error)
-	// List Organization API Keys
-	//
-	// Inventory for organization admins: every issued key bound to the
-	// organization, including member user tokens whose policies name the
-	// organization and account tokens owned by the organization. Callers
-	// (core/portal) authorize the organization admin before calling; Talos
-	// only scopes the result to the organization.
-	AdminListOrganizationApiKeys(context.Context, *ListOrganizationApiKeysRequest) (*ListOrganizationApiKeysResponse, error)
-	// Revoke Organization API Key
-	//
-	// Revokes a key only if it is bound to the organization (same binding as
-	// AdminListOrganizationApiKeys). A key bound to another organization is
-	// reported as not found, so this surface cannot revoke across tenants.
-	AdminRevokeOrganizationApiKey(context.Context, *RevokeOrganizationApiKeyRequest) (*emptypb.Empty, error)
 	// Update Issued API Key
 	//
 	// Updates metadata, scopes, or rate limits of an issued key without rotating
@@ -866,12 +817,6 @@ func (UnimplementedApiKeysServer) AdminGetIssuedApiKey(context.Context, *GetIssu
 func (UnimplementedApiKeysServer) AdminListIssuedApiKeys(context.Context, *ListIssuedApiKeysRequest) (*ListIssuedApiKeysResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method AdminListIssuedApiKeys not implemented")
 }
-func (UnimplementedApiKeysServer) AdminListOrganizationApiKeys(context.Context, *ListOrganizationApiKeysRequest) (*ListOrganizationApiKeysResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method AdminListOrganizationApiKeys not implemented")
-}
-func (UnimplementedApiKeysServer) AdminRevokeOrganizationApiKey(context.Context, *RevokeOrganizationApiKeyRequest) (*emptypb.Empty, error) {
-	return nil, status.Error(codes.Unimplemented, "method AdminRevokeOrganizationApiKey not implemented")
-}
 func (UnimplementedApiKeysServer) AdminUpdateIssuedApiKey(context.Context, *UpdateIssuedApiKeyRequest) (*IssuedApiKey, error) {
 	return nil, status.Error(codes.Unimplemented, "method AdminUpdateIssuedApiKey not implemented")
 }
@@ -987,42 +932,6 @@ func _ApiKeys_AdminListIssuedApiKeys_Handler(srv interface{}, ctx context.Contex
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ApiKeysServer).AdminListIssuedApiKeys(ctx, req.(*ListIssuedApiKeysRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _ApiKeys_AdminListOrganizationApiKeys_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ListOrganizationApiKeysRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(ApiKeysServer).AdminListOrganizationApiKeys(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: ApiKeys_AdminListOrganizationApiKeys_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ApiKeysServer).AdminListOrganizationApiKeys(ctx, req.(*ListOrganizationApiKeysRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _ApiKeys_AdminRevokeOrganizationApiKey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(RevokeOrganizationApiKeyRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(ApiKeysServer).AdminRevokeOrganizationApiKey(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: ApiKeys_AdminRevokeOrganizationApiKey_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ApiKeysServer).AdminRevokeOrganizationApiKey(ctx, req.(*RevokeOrganizationApiKeyRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1315,14 +1224,6 @@ var ApiKeys_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AdminListIssuedApiKeys",
 			Handler:    _ApiKeys_AdminListIssuedApiKeys_Handler,
-		},
-		{
-			MethodName: "AdminListOrganizationApiKeys",
-			Handler:    _ApiKeys_AdminListOrganizationApiKeys_Handler,
-		},
-		{
-			MethodName: "AdminRevokeOrganizationApiKey",
-			Handler:    _ApiKeys_AdminRevokeOrganizationApiKey_Handler,
 		},
 		{
 			MethodName: "AdminUpdateIssuedApiKey",

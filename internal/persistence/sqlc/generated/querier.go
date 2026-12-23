@@ -59,9 +59,6 @@ type Querier interface {
 	// Optional status_filter (pass NULL to return all statuses, requires actor_id)
 	// Uses idx_issued_api_keys_actor_pagination when actor_id is provided
 	ListIssuedAPIKeysByNetwork(ctx context.Context, arg ListIssuedAPIKeysByNetworkParams) ([]IssuedApiKey, error)
-	// Organization inventory: account tokens owned by the organization
-	// plus member user tokens whose policies bind the organization.
-	ListIssuedAPIKeysByOrganization(ctx context.Context, arg ListIssuedAPIKeysByOrganizationParams) ([]IssuedApiKey, error)
 	RevokeImportedAPIKey(ctx context.Context, arg RevokeImportedAPIKeyParams) (ImportedApiKey, error)
 	// Revoke an API key by setting status to revoked (integer status code)
 	// SQLite version uses :exec (like MySQL) to ensure idempotent behavior

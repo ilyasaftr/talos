@@ -652,21 +652,6 @@ func (d *Driver) GetIssuedAPIKeysBatchBySecretHash(ctx context.Context, secretHa
 	return mapIssuedSlice(rows), nil
 }
 
-// ListIssuedAPIKeysByOrganization lists keys bound to an organization.
-func (d *Driver) ListIssuedAPIKeysByOrganization(ctx context.Context, organizationID string, statusFilter int32, cursorKeyID string, limit int64) (result []db.IssuedApiKey, err error) {
-	ctx, span := tracing.Start(ctx, "persistence.ListIssuedAPIKeysByOrganization", attribute.Int64("limit", limit))
-	defer otelx.End(span, &err)
-	rows, err := d.q.ListIssuedAPIKeysByOrganization(ctx, dbpg.ListIssuedAPIKeysByOrganizationParams{
-		NID: networkID, OrganizationID: organizationID,
-		StatusFilter: nullableStatus(statusFilter), CursorKeyID: nullString(cursorKeyID),
-		PageLimit: int32(limit), //nolint:gosec // limit is bounded by pagination
-	})
-	if err != nil {
-		return nil, err
-	}
-	return mapIssuedSlice(rows), nil
-}
-
 func (d *Driver) Close() error                   { return d.conn.Close() }
 func (d *Driver) Ping(ctx context.Context) error { return d.conn.PingContext(ctx) }
 func (d *Driver) DB() *sql.DB                    { return d.conn.DB }

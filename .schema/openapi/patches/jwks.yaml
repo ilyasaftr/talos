@@ -1,0 +1,18 @@
+- op: add
+  path: /components/schemas/GetJWKSResponse/properties/jwks/properties
+  value:
+    keys:
+      description: "Array of JWK objects. Each key is an ML-DSA-44 AKP JWK (RFC 9964) with `kty`, `kid`, `alg`, `use`, and public key material in `pub`."
+      items:
+        properties:
+          alg: { type: string }
+          kid: { type: string }
+          kty: { type: string }
+          pub: { type: string }
+          use: { type: string }
+        required: [kty, kid]
+        type: object
+      type: array
+- op: add
+  path: /components/schemas/GetJWKSResponse/properties/jwks/required
+  value: [keys]
