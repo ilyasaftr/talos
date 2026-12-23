@@ -1,6 +1,9 @@
 # Klawu local Talos using published GHCR image + shared Ory Redis.
 #
-# Prerequisites: klawu-ory is up (network klawu-ory_ory-public, service alias "redis").
+# Prerequisites: klawu-ory is up (network klawu-ory_ory-public, service alias "redis"),
+# and the internal PKI is issued: ${INTERNAL_PKI_DIR:-../internal-pki}/talos.crt,
+# talos.key, and ca-bundle.crt (both client CAs) must exist. The API listener
+# (4420) requires mTLS peer certificates; see the talos service below.
 #
 # Usage:
 #   cd klawu-talos
@@ -82,6 +85,20 @@ services:
       METRICS_ADDR: "0.0.0.0:4422"
       LOG_LEVEL: info
       LOG_FORMAT: json
+      # mTLS peer authentication on the API listener (4420). Callers present a
+      # client certificate issued by a CA in ca-bundle.crt; the peer identity
+      # is the first non-localhost DNS SAN. core-backend gets full admin
+      # access; marketplace-data may only verify/batch-verify. Override the
+      # peer lists at deploy time via TALOS_TLS_ALLOWED_PEERS /
+      # TALOS_TLS_VERIFY_ONLY_PEERS (comma-separated) without editing this
+      # file — for example to add marketplace-control as verify-only if it
+      # keeps a Talos client. The metrics/health listener (4422) stays
+      # plaintext for the healthcheck below and Prometheus.
+      SERVE_HTTP_TLS_CERT_FILE: /etc/internal-pki/talos.crt
+      SERVE_HTTP_TLS_KEY_FILE: /etc/internal-pki/talos.key
+      SERVE_HTTP_TLS_CLIENT_CA_FILE: /etc/internal-pki/ca-bundle.crt
+      SERVE_HTTP_TLS_ALLOWED_PEERS: "${TALOS_TLS_ALLOWED_PEERS:-core-backend}"
+      SERVE_HTTP_TLS_VERIFY_ONLY_PEERS: "${TALOS_TLS_VERIFY_ONLY_PEERS:-marketplace-data}"
     # Host port RANGES, not fixed ports, so a second replica takes the next free port
     # instead of failing to bind. Replica 1 still lands on the documented 4420 (API) and
     # 4422 (metrics/health), so existing local tooling and the README keep working.
@@ -94,12 +111,19 @@ services:
     # Metrics (4422) are never published on a public interface. They bind to loopback for
     # on-host tooling, and to the docker0 gateway (172.17.0.1) so Prometheus containers can
     # scrape via host.docker.internal (host-gateway). Other host addresses refuse the connection.
+    # The API port stays published on loopback for on-host tooling, but it is now
+    # mTLS-gated: a caller without an allowed peer certificate cannot use it.
     ports:
       - "127.0.0.1:4420-4421:4420"
       - "127.0.0.1:4422-4423:4422"
       - "172.17.0.1:4422-4423:4422"
     volumes:
       - ./deployments/docker/config/config.klawu.local.yaml:/etc/talos/config.yaml:ro
+      - ${INTERNAL_PKI_DIR:-../internal-pki}/talos.crt:/etc/internal-pki/talos.crt:ro
+      - ${INTERNAL_PKI_DIR:-../internal-pki}/talos.key:/etc/internal-pki/talos.key:ro
+      - ${INTERNAL_PKI_DIR:-../internal-pki}/ca-bundle.crt:/etc/internal-pki/ca-bundle.crt:ro
+    # Healthcheck stays on the plaintext metrics/health listener (4422): the
+    # API listener (4420) requires a client certificate wget does not hold.
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:4422/health/alive"]
       interval: 10s
@@ -110,7 +134,10 @@ services:
       ory-public:
         aliases:
           - talos
-    command: ["serve", "--config", "/etc/talos/config.yaml"]
+    # Admin-only mode: the anonymous self-revoke and JWKS routes of the
+    # all-in-one mode are not served at all. Verification stays available to
+    # allowed and verify-only mTLS peers.
+    command: ["serve", "admin", "--config", "/etc/talos/config.yaml"]
 
 networks:
   ory-public:

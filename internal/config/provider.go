@@ -153,13 +153,31 @@ type Provider struct {
 	*configx.Provider
 }
 
+// immutableKeys lists config keys that require a server restart to change.
+// A hot-reload that changes one of them is rolled back by configx. The mTLS
+// keys are immutable because the listener's TLS configuration and the peer
+// allowlists are built once at startup; silently accepting a changed peer
+// list while the running listener kept the old one would misreport the
+// effective authorization policy.
+func immutableKeys() []string {
+	return []string{
+		KeyDBDSN.String(),
+		KeyCacheRedisPassword.String(),
+		KeyServeHTTPTLSCertFile.String(),
+		KeyServeHTTPTLSKeyFile.String(),
+		KeyServeHTTPTLSClientCAFile.String(),
+		KeyServeHTTPTLSAllowedPeers.String(),
+		KeyServeHTTPTLSVerifyOnlyPeers.String(),
+	}
+}
+
 // NewProviderWithOptions creates a Provider with custom configx options.
 // Used for creating network-specific config providers with overrides.
 func NewProviderWithOptions(ctx context.Context, opts ...configx.OptionModifier) (*Provider, error) {
 	p, err := configx.New(ctx, configschema.SchemaJSON, append(
 		[]configx.OptionModifier{
 			configx.WithContext(ctx),
-			configx.WithImmutables(KeyDBDSN.String(), KeyCacheRedisPassword.String()),
+			configx.WithImmutables(immutableKeys()...),
 			configx.WithStderrValidationReporter(),
 		},
 		opts...,
@@ -194,7 +212,7 @@ func NewProvider(ctx context.Context, configFile string) (*Provider, error) {
 
 	opts := []configx.OptionModifier{
 		configx.WithContext(ctx),
-		configx.WithImmutables("db.dsn", "tls.key", "redis.password"),
+		configx.WithImmutables(immutableKeys()...),
 		configx.WithStderrValidationReporter(),
 		configx.AttachWatcher(func(e watcherx.Event, err error) {
 			if l := watchLog.Load(); l != nil {

@@ -239,7 +239,7 @@ func (tc *testContext) getImportedRateLimitPolicy(t *testing.T, keyID string) *c
 // sdkClient returns an OpenAPI SDK client pointing at the test server.
 // Use this for verification assertions that cannot be done through CLI commands.
 func (tc *testContext) sdkClient() *client.APIClient {
-	return newSDKClient(tc.endpoint)
+	return newSDKClient(context.Background(), tc.endpoint)
 }
 
 // writeTestConfig writes a minimal YAML config file for the test server.

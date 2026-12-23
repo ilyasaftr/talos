@@ -98,6 +98,12 @@ func HTTPHandlerFromDependencies(ctx context.Context, deps *ServerDependencies, 
 	// Wrap with CORS middleware (reads config dynamically per-request for hot-reload)
 	handler = httpserver.CORSMiddleware(deps.Provider)(handler)
 
+	// Authorize by mTLS peer identity when serve.http.tls is configured.
+	// Sits inside the logging/metrics/otel wrappers so rejections are logged
+	// and counted, and outside CORS and the gateway so a rejected peer never
+	// reaches route handling. A no-op in plaintext mode.
+	handler = httpserver.PeerAuthMiddleware(deps.Provider, deps.Writer, deps.Log)(handler)
+
 	// Wrap with security headers middleware
 	handler = httpserver.SecurityHeadersMiddleware(handler)
 

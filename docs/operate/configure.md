@@ -32,7 +32,7 @@ restart.
 
 **Requires restart** (the configx immutable list, plus keys marked immutable in the schema):
 
-- `db.dsn`, `tls.key`, `redis.password` (configx-enforced immutables)
+- `db.dsn`, `cache.redis.password`, `serve.http.tls.*` (configx-enforced immutables)
 - `serve.http.host` / `port`
 - `serve.http.trust_forwarded_host`
 - `serve.metrics.host` / `port` (Commercial only)

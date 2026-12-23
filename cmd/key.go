@@ -119,9 +119,16 @@ func batchVerifyTable(resp *client.BatchVerifyApiKeysResponse) rawTable {
 	}
 }
 
-func newSDKClient(serverURL string) *client.APIClient {
+// newSDKClient builds an SDK client for serverURL. When the operator
+// configured client TLS (--tls-cert/--tls-key/--tls-ca), prepareClientTLS has
+// stored the mTLS HTTP client in ctx and it is used for every request;
+// otherwise the SDK default plaintext client is used.
+func newSDKClient(ctx context.Context, serverURL string) *client.APIClient {
 	cfg := client.NewConfiguration()
 	cfg.Servers = client.ServerConfigurations{{URL: serverURL}}
+	if httpClient := httpClientFromContext(ctx); httpClient != nil {
+		cfg.HTTPClient = httpClient
+	}
 	return client.NewAPIClient(cfg)
 }
 
@@ -196,7 +203,7 @@ func newRevokeAPIKeyCmd(cfg revokeAPIKeyCmdConfig) *cobra.Command {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Second)
 			defer cancel()
 
-			sdkClient := newSDKClient(serverAddr)
+			sdkClient := newSDKClient(ctx, serverAddr)
 			if err := executeRevokeAPIKey(cfg.revoke(ctx, sdkClient.ApiKeysAPI, keyID, reasonEnum, reasonText)); err != nil {
 				return failAPIError(cmd, err, cfg.revokeError)
 			}
@@ -432,7 +439,7 @@ func newIssueAPIKeyCmd() *cobra.Command {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Second)
 			defer cancel()
 
-			resp, httpResp, err := newSDKClient(serverAddr).ApiKeysAPI.
+			resp, httpResp, err := newSDKClient(ctx, serverAddr).ApiKeysAPI.
 				AdminIssueApiKey(ctx).
 				IssueApiKeyRequest(req).
 				Execute()
@@ -517,7 +524,7 @@ func newDeriveTokenCmd() *cobra.Command {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Second)
 			defer cancel()
 
-			resp, httpResp, err := newSDKClient(serverAddr).ApiKeysAPI.
+			resp, httpResp, err := newSDKClient(ctx, serverAddr).ApiKeysAPI.
 				AdminDeriveToken(ctx).
 				DeriveTokenRequest(req).
 				Execute()
@@ -565,7 +572,7 @@ func newVerifyAPIKeyCmd() *cobra.Command {
 			req := client.VerifyApiKeyRequest{}
 			req.SetCredential(credential)
 
-			sdkClient := newSDKClient(serverAddr)
+			sdkClient := newSDKClient(cmd.Context(), serverAddr)
 			if noCache {
 				sdkClient.GetConfig().AddDefaultHeader("Cache-Control", "no-cache")
 			}
@@ -642,7 +649,7 @@ func newSelfRevokeAPIKeyCmd() *cobra.Command {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Second)
 			defer cancel()
 
-			_, httpResp, err := newSDKClient(serverAddr).ApiKeysAPI.
+			_, httpResp, err := newSDKClient(ctx, serverAddr).ApiKeysAPI.
 				RevokeApiKey(ctx).
 				SelfRevokeApiKeyRequest(req).
 				Execute()
@@ -688,7 +695,7 @@ func newBatchVerifyAPIKeysCmd() *cobra.Command {
 			batchReq := client.BatchVerifyApiKeysRequest{}
 			batchReq.SetRequests(requests)
 
-			sdkClient := newSDKClient(serverAddr)
+			sdkClient := newSDKClient(cmd.Context(), serverAddr)
 			if noCache {
 				sdkClient.GetConfig().AddDefaultHeader("Cache-Control", "no-cache")
 			}

@@ -180,7 +180,7 @@ func newImportAPIKeyCmd() *cobra.Command {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Second)
 			defer cancel()
 
-			resp, httpResp, err := newSDKClient(serverAddr).ApiKeysAPI.
+			resp, httpResp, err := newSDKClient(ctx, serverAddr).ApiKeysAPI.
 				AdminImportApiKey(ctx).
 				ImportApiKeyRequest(req).
 				Execute()
@@ -242,7 +242,7 @@ func newBatchImportAPIKeysCmd() *cobra.Command {
 			ctx, cancel := context.WithTimeout(cmd.Context(), batchImportTimeout)
 			defer cancel()
 
-			resp, httpResp, err := newSDKClient(serverAddr).ApiKeysAPI.
+			resp, httpResp, err := newSDKClient(ctx, serverAddr).ApiKeysAPI.
 				AdminBatchCreateImportedApiKeys(ctx).
 				BatchCreateImportedApiKeysRequest(*req).
 				Execute()
@@ -318,7 +318,7 @@ func newGetImportedAPIKeyCmd() *cobra.Command {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Second)
 			defer cancel()
 
-			resp, httpResp, err := newSDKClient(serverAddr).ApiKeysAPI.
+			resp, httpResp, err := newSDKClient(ctx, serverAddr).ApiKeysAPI.
 				AdminGetImportedApiKey(ctx, keyID).
 				Execute()
 			if httpResp != nil {
@@ -361,7 +361,7 @@ func newListImportedAPIKeysCmd() *cobra.Command {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Second)
 			defer cancel()
 
-			req := newSDKClient(serverAddr).ApiKeysAPI.
+			req := newSDKClient(ctx, serverAddr).ApiKeysAPI.
 				AdminListImportedApiKeys(ctx)
 
 			if f := buildListFilter(actorID, status); f != "" {
@@ -468,7 +468,7 @@ func newUpdateImportedAPIKeyCmd() *cobra.Command {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Second)
 			defer cancel()
 
-			req := newSDKClient(serverAddr).ApiKeysAPI.
+			req := newSDKClient(ctx, serverAddr).ApiKeysAPI.
 				AdminUpdateImportedApiKey(ctx, keyID).
 				AdminUpdateImportedApiKeyRequest(body)
 			if useMask {
@@ -541,7 +541,7 @@ func newDeleteImportedAPIKeyCmd() *cobra.Command {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Second)
 			defer cancel()
 
-			_, httpResp, err := newSDKClient(serverAddr).ApiKeysAPI.
+			_, httpResp, err := newSDKClient(ctx, serverAddr).ApiKeysAPI.
 				AdminDeleteImportedApiKey(ctx, keyID).
 				Execute()
 			if httpResp != nil {
