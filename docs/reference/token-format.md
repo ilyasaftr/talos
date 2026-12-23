@@ -63,17 +63,6 @@ Mint, update, and import enforce the caller-supplied `ceiling` when present. Rot
 ceiling for permissioned keys and re-checks it, so a demoted creator cannot roll permissions they no
 longer hold. Rotation also cannot expand beyond the old key.
 
-## Organization inventory
-
-Org admins list and revoke every key bound to an organization (account tokens it owns plus member
-user tokens whose policies name it):
-
-- `GET /v2alpha1/admin/organizations/{organization_id}/issuedApiKeys`
-- `POST /v2alpha1/admin/organizations/{organization_id}/issuedApiKeys/{key_id}:revoke`
-
-A key bound to a different organization is reported as not found. Key responses carry `token_kind`,
-`policies`, `creator_id`, `creator_name`, `creator_email`, `display_prefix`, and `expiring_soon`.
-
 ## Unauthenticated revocation (secret scanning)
 
 `POST /v2alpha1/apiKeys:selfRevoke` with body `{"credential": "<token>"}` revokes the presented

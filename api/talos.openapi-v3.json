@@ -27,21 +27,6 @@
         },
         "type": "object"
       },
-      "AdminRevokeOrganizationApiKeyBody": {
-        "properties": {
-          "creator_id": {
-            "description": "Attribution for the audit event (the organization admin acting).",
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "reason": {
-            "$ref": "#/components/schemas/RevocationReason"
-          }
-        },
-        "type": "object"
-      },
       "AdminRotateIssuedApiKeyBody": {
         "description": "RotateIssuedApiKeyRequest is the request for AdminRotateIssuedApiKey.\n\nRotation is a custom method (AIP-136) that swaps an active key for a new\none with a fresh secret and key_id, then revokes the old key. It is not a\npartial update, so it does not carry an update_mask. Mutable fields use\npresence-based semantics: an absent field inherits from the old key, while\na present field (including an explicitly empty value) overrides.",
         "properties": {
@@ -93,6 +78,107 @@
           },
           "visibility": {
             "$ref": "#/components/schemas/KeyVisibility"
+          }
+        },
+        "type": "object"
+      },
+      "AdminUpdateIssuedApiKeyBody": {
+        "description": "UpdateIssuedApiKeyRequest is the request for AdminUpdateIssuedApiKey.\n\nFollows AIP-134: the resource being updated is embedded directly. The\n`key_id` inside `issued_api_key` identifies which key to update, and only\nfields listed in `update_mask` are applied. Server-managed fields on\nIssuedApiKey (status, timestamps, revocation_*) are ignored on input.",
+        "properties": {
+          "ceiling": {
+            "$ref": "#/components/schemas/PermissionCeiling"
+          },
+          "issued_api_key": {
+            "description": "IssuedApiKey represents an API key issued (generated) by Talos.\nRoot keys are opaque checksummed tokens (klawu_uat_/klawu_oat_/klawu_pat_)\nstored only as a SHA-256 hash. The pre-2026 v1 format is rejected.\nDerived tokens (JWT/Macaroon) are created via DeriveToken and are stateless (not stored).",
+            "properties": {
+              "actor_id": {
+                "type": "string"
+              },
+              "create_time": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "creator_email": {
+                "type": "string"
+              },
+              "creator_id": {
+                "type": "string"
+              },
+              "creator_name": {
+                "type": "string"
+              },
+              "display_prefix": {
+                "description": "display_prefix is the token prefix without the trailing underscore\n(for example \"klawu_uat\"), safe to show in inventory UIs.",
+                "type": "string"
+              },
+              "expire_time": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "expiring_soon": {
+                "description": "expiring_soon is true when the key is active and expires within\n14 days. Computed at read time, never persisted.",
+                "type": "boolean"
+              },
+              "ip_restriction": {
+                "$ref": "#/components/schemas/IPRestriction"
+              },
+              "last_used_time": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "metadata": {
+                "description": "metadata is a free-form JSON object for caller-defined attributes\n(e.g., source, environment, tags). Values may be strings, numbers,\nbooleans, arrays, objects, or null. Total serialized size is capped\nat 4KB. AIP-148 metadata field.",
+                "type": "object"
+              },
+              "name": {
+                "type": "string"
+              },
+              "policies": {
+                "description": "policies is the authoritative per-organization permission binding.\nscopes remains the flat union for display only; enforcement must\nuse policies.",
+                "items": {
+                  "$ref": "#/components/schemas/TokenPolicy"
+                },
+                "type": "array"
+              },
+              "rate_limit_policy": {
+                "$ref": "#/components/schemas/RateLimitPolicy"
+              },
+              "revocation_description": {
+                "description": "revocation_description provides free-form context for a revocation.\nOnly set when revocation_reason is PRIVILEGE_WITHDRAWN.\nJSON API change: field was formerly revocation_reason_text. Field number 13\nis unchanged so the change is wire-compatible for binary proto encoding.",
+                "type": "string"
+              },
+              "revocation_reason": {
+                "$ref": "#/components/schemas/RevocationReason"
+              },
+              "scopes": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "status": {
+                "$ref": "#/components/schemas/KeyStatus"
+              },
+              "token_kind": {
+                "$ref": "#/components/schemas/TokenKind"
+              },
+              "update_time": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "visibility": {
+                "$ref": "#/components/schemas/KeyVisibility"
+              }
+            },
+            "type": "object"
+          },
+          "never_expire_acknowledged": {
+            "description": "Required when update_mask clears expire_time (never-expire).",
+            "type": "boolean"
+          },
+          "update_mask": {
+            "description": "The list of fields to update. See AIP-134.",
+            "type": "string"
           }
         },
         "type": "object"
@@ -215,7 +301,7 @@
             "type": "array"
           },
           "ttl": {
-            "description": "ttl sets the expiry as a duration from now. Encoded as a\ngoogle.protobuf.Duration (string ending in \"s\", e.g. \"3600s\").\nAccepted bounds: 1s to 315360000s (~10 years). If unset, the derived\ntoken default (`credentials.derived_tokens.default_ttl`, default 1h)\napplies. `0s` is rejected for derived tokens \u2014 they must always expire\n(parent never-expire does not imply derived never-expire).\nFor convenience, the server also accepts Go-style duration strings\n(\"24h\", \"30m\", \"1h30m\") and an extended unit set (\"1d\", \"1w\", \"1mo\",\n\"1y\"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer\nthe standard Duration encoding for portability.",
+            "description": "ttl sets the expiry as a duration from now. Encoded as a\ngoogle.protobuf.Duration (string ending in \"s\", e.g. \"3600s\").\nAccepted bounds: 1s to 315360000s (~10 years). If unset, the derived\ntoken default (`credentials.derived_tokens.default_ttl`, default 1h)\napplies. `0s` is rejected for derived tokens — they must always expire\n(parent never-expire does not imply derived never-expire).\nFor convenience, the server also accepts Go-style duration strings\n(\"24h\", \"30m\", \"1h30m\") and an extended unit set (\"1d\", \"1w\", \"1mo\",\n\"1y\"; approximations: 1mo = 30d, 1y = 365d). Clients should prefer\nthe standard Duration encoding for portability.",
             "type": "string"
           }
         },
@@ -233,7 +319,7 @@
       "GetJWKSResponse": {
         "properties": {
           "jwks": {
-            "description": "A JSON Web Key Set (RFC 7517). Contains a single field `keys`, an array of JWK objects.",
+            "description": "jwks is a JSON Web Key Set (RFC 7517). Always contains a single top-level\nfield \"keys\" whose value is an array of JWK objects. Each JWK has at\nminimum a \"kty\" (key type), \"kid\" (key ID), \"alg\" (\"ML-DSA-44\"), and\nthe AKP public key material in \"pub\" (RFC 9964).",
             "properties": {
               "keys": {
                 "description": "Array of JWK objects. Each key is an ML-DSA-44 AKP JWK (RFC 9964) with `kty`, `kid`, `alg`, `use`, and public key material in `pub`.",
@@ -619,7 +705,7 @@
       },
       "KeyVisibility": {
         "default": "KEY_VISIBILITY_UNSPECIFIED",
-        "description": "KeyVisibility distinguishes public (client-safe) keys from secret (server-only) keys.\nPublic keys use a different configurable prefix for visual distinction.\nBoth types share the same scope/permission system \u2014 visibility is about exposure safety.\n\n - KEY_VISIBILITY_UNSPECIFIED: Treated as SECRET",
+        "description": "KeyVisibility distinguishes public (client-safe) keys from secret (server-only) keys.\nPublic keys use a different configurable prefix for visual distinction.\nBoth types share the same scope/permission system — visibility is about exposure safety.\n\n - KEY_VISIBILITY_UNSPECIFIED: Treated as SECRET",
         "enum": [
           "KEY_VISIBILITY_UNSPECIFIED",
           "KEY_VISIBILITY_SECRET",
@@ -645,20 +731,6 @@
         "type": "object"
       },
       "ListIssuedApiKeysResponse": {
-        "properties": {
-          "issued_api_keys": {
-            "items": {
-              "$ref": "#/components/schemas/IssuedApiKey"
-            },
-            "type": "array"
-          },
-          "next_page_token": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "ListOrganizationApiKeysResponse": {
         "properties": {
           "issued_api_keys": {
             "items": {
@@ -822,7 +894,7 @@
         "type": "string"
       },
       "TokenPolicy": {
-        "description": "TokenPolicy binds a set of canonical permissions\n(com.klawu.<resource>.<action>) to the organizations they apply to.\nPolicies are never flattened into a permission/organization union:\na permission granted for organization A does not apply to\norganization B unless a policy says so. service_ids and\nresource_kind further narrow the binding (for example a marketplace\nslug travels as a service/resource binding, never as a suffixed\npermission id).",
+        "description": "TokenPolicy binds a set of canonical permissions\n(com.klawu.\u003cresource\u003e.\u003caction\u003e) to the organizations they apply to.\nPolicies are never flattened into a permission/organization union:\na permission granted for organization A does not apply to\norganization B unless a policy says so. service_ids and\nresource_kind further narrow the binding (for example a marketplace\nslug travels as a service/resource binding, never as a suffixed\npermission id).",
         "properties": {
           "organization_ids": {
             "items": {
@@ -965,107 +1037,6 @@
           }
         },
         "type": "object"
-      },
-      "AdminUpdateIssuedApiKeyBody": {
-        "description": "UpdateIssuedApiKeyRequest is the request for AdminUpdateIssuedApiKey.\n\nFollows AIP-134: the resource being updated is embedded directly. The\n`key_id` inside `issued_api_key` identifies which key to update, and only\nfields listed in `update_mask` are applied. Server-managed fields on\nIssuedApiKey (status, timestamps, revocation_*) are ignored on input.",
-        "properties": {
-          "ceiling": {
-            "$ref": "#/components/schemas/PermissionCeiling"
-          },
-          "issued_api_key": {
-            "description": "IssuedApiKey represents an API key issued (generated) by Talos.\nRoot keys are opaque checksummed tokens (klawu_uat_/klawu_oat_/klawu_pat_)\nstored only as a SHA-256 hash. The pre-2026 v1 format is rejected.\nDerived tokens (JWT/Macaroon) are created via DeriveToken and are stateless (not stored).",
-            "properties": {
-              "actor_id": {
-                "type": "string"
-              },
-              "create_time": {
-                "format": "date-time",
-                "type": "string"
-              },
-              "creator_email": {
-                "type": "string"
-              },
-              "creator_id": {
-                "type": "string"
-              },
-              "creator_name": {
-                "type": "string"
-              },
-              "display_prefix": {
-                "description": "display_prefix is the token prefix without the trailing underscore\n(for example \"klawu_uat\"), safe to show in inventory UIs.",
-                "type": "string"
-              },
-              "expire_time": {
-                "format": "date-time",
-                "type": "string"
-              },
-              "expiring_soon": {
-                "description": "expiring_soon is true when the key is active and expires within\n14 days. Computed at read time, never persisted.",
-                "type": "boolean"
-              },
-              "ip_restriction": {
-                "$ref": "#/components/schemas/IPRestriction"
-              },
-              "last_used_time": {
-                "format": "date-time",
-                "type": "string"
-              },
-              "metadata": {
-                "description": "metadata is a free-form JSON object for caller-defined attributes\n(e.g., source, environment, tags). Values may be strings, numbers,\nbooleans, arrays, objects, or null. Total serialized size is capped\nat 4KB. AIP-148 metadata field.",
-                "type": "object"
-              },
-              "name": {
-                "type": "string"
-              },
-              "policies": {
-                "description": "policies is the authoritative per-organization permission binding.\nscopes remains the flat union for display only; enforcement must\nuse policies.",
-                "items": {
-                  "$ref": "#/components/schemas/TokenPolicy"
-                },
-                "type": "array"
-              },
-              "rate_limit_policy": {
-                "$ref": "#/components/schemas/RateLimitPolicy"
-              },
-              "revocation_description": {
-                "description": "revocation_description provides free-form context for a revocation.\nOnly set when revocation_reason is PRIVILEGE_WITHDRAWN.\nJSON API change: field was formerly revocation_reason_text. Field number 13\nis unchanged so the change is wire-compatible for binary proto encoding.",
-                "type": "string"
-              },
-              "revocation_reason": {
-                "$ref": "#/components/schemas/RevocationReason"
-              },
-              "scopes": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "status": {
-                "$ref": "#/components/schemas/KeyStatus"
-              },
-              "token_kind": {
-                "$ref": "#/components/schemas/TokenKind"
-              },
-              "update_time": {
-                "format": "date-time",
-                "type": "string"
-              },
-              "visibility": {
-                "$ref": "#/components/schemas/KeyVisibility"
-              }
-            },
-            "type": "object"
-          },
-          "never_expire_acknowledged": {
-            "description": "Required when update_mask clears expire_time (never-expire).",
-            "type": "boolean"
-          },
-          "update_mask": {
-            "description": "The list of fields to update. See AIP-134.",
-            "type": "string"
-          }
-        },
-        "type": "object"
       }
     }
   },
@@ -1182,7 +1153,7 @@
     },
     "/v2alpha1/admin/apiKeys:verify": {
       "post": {
-        "description": "Verifies a single API key or derived token. Validates the credential's\nsignature, expiration, and revocation status. Works with any credential\ntype (issued keys, imported keys, JWT, macaroon). The verification result\nincludes decoded claims and metadata \u2014 admin access only.\n\nCache Control (HTTP Headers):\n  - Cache-Control: no-cache  - Bypasses cache read, forces fresh DB lookup\n  - Cache-Control: no-store  - Bypasses cache read AND write (never cached)\n  - Pragma: no-cache         - Same as Cache-Control: no-cache (HTTP/1.0)\n\n```http\nPOST /v2alpha1/admin/apiKeys:verify\n{\n  \"credential\": \"klawu_uat_...\"\n}\n```",
+        "description": "Verifies a single API key or derived token. Validates the credential's\nsignature, expiration, and revocation status. Works with any credential\ntype (issued keys, imported keys, JWT, macaroon). The verification result\nincludes decoded claims and metadata — admin access only.\n\nCache Control (HTTP Headers):\n  - Cache-Control: no-cache  - Bypasses cache read, forces fresh DB lookup\n  - Cache-Control: no-store  - Bypasses cache read AND write (never cached)\n  - Pragma: no-cache         - Same as Cache-Control: no-cache (HTTP/1.0)\n\n```http\nPOST /v2alpha1/admin/apiKeys:verify\n{\n  \"credential\": \"klawu_uat_...\"\n}\n```",
         "operationId": "adminVerifyApiKey",
         "parameters": [
           {
@@ -1243,7 +1214,7 @@
     },
     "/v2alpha1/admin/importedApiKeys": {
       "get": {
-        "description": "Lists all imported keys with filtering. Returns imported keys only (not\nissued keys). Supports pagination and AIP-160 filter expressions.\n\n```http\nGET /v2alpha1/admin/importedApiKeys?page_size=50&filter=status%3DKEY_STATUS_ACTIVE\n```",
+        "description": "Lists all imported keys with filtering. Returns imported keys only (not\nissued keys). Supports pagination and AIP-160 filter expressions.\n\n```http\nGET /v2alpha1/admin/importedApiKeys?page_size=50\u0026filter=status%3DKEY_STATUS_ACTIVE\n```",
         "operationId": "adminListImportedApiKeys",
         "parameters": [
           {
@@ -1707,7 +1678,7 @@
     },
     "/v2alpha1/admin/issuedApiKeys": {
       "get": {
-        "description": "Lists issued API keys with optional filtering. Supports cursor-based\npagination and AIP-160 filter expressions. Returns only issued\n(generated) API keys; use ListImportedApiKeys for imported keys.\n\n```http\nGET /v2alpha1/admin/issuedApiKeys?page_size=50&filter=actor_id%3D%22user_123%22\n```",
+        "description": "Lists issued API keys with optional filtering. Supports cursor-based\npagination and AIP-160 filter expressions. Returns only issued\n(generated) API keys; use ListImportedApiKeys for imported keys.\n\n```http\nGET /v2alpha1/admin/issuedApiKeys?page_size=50\u0026filter=actor_id%3D%22user_123%22\n```",
         "operationId": "adminListIssuedApiKeys",
         "parameters": [
           {
@@ -2027,140 +1998,6 @@
           }
         },
         "summary": "Rotate Issued API Key",
-        "tags": [
-          "ApiKeys"
-        ]
-      }
-    },
-    "/v2alpha1/admin/organizations/{organization_id}/issuedApiKeys": {
-      "get": {
-        "description": "Inventory for organization admins: every issued key bound to the\norganization, including member user tokens whose policies name the\norganization and account tokens owned by the organization. Callers\n(core/portal) authorize the organization admin before calling; Talos\nonly scopes the result to the organization.",
-        "operationId": "adminListOrganizationApiKeys",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "organization_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "page_size",
-            "schema": {
-              "format": "int32",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "page_token",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Optional status filter, same syntax as ListIssuedApiKeysRequest\n(for example status=KEY_STATUS_ACTIVE).",
-            "in": "query",
-            "name": "filter",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListOrganizationApiKeysResponse"
-                }
-              }
-            },
-            "description": "A successful response."
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Status"
-                }
-              }
-            },
-            "description": "An unexpected error response."
-          }
-        },
-        "summary": "List Organization API Keys",
-        "tags": [
-          "ApiKeys"
-        ]
-      }
-    },
-    "/v2alpha1/admin/organizations/{organization_id}/issuedApiKeys/{key_id}:revoke": {
-      "post": {
-        "description": "Revokes a key only if it is bound to the organization (same binding as\nAdminListOrganizationApiKeys). A key bound to another organization is\nreported as not found, so this surface cannot revoke across tenants.",
-        "operationId": "adminRevokeOrganizationApiKey",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "organization_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "key_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdminRevokeOrganizationApiKeyBody"
-              }
-            }
-          },
-          "required": true,
-          "x-originalParamName": "body"
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            },
-            "description": "A successful response."
-          },
-          "204": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "API key revoked successfully."
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Status"
-                }
-              }
-            },
-            "description": "An unexpected error response."
-          }
-        },
-        "summary": "Revoke Organization API Key",
         "tags": [
           "ApiKeys"
         ]

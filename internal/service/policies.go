@@ -297,16 +297,6 @@ func policyOrganizationIDs(policies []*talosv2alpha1.TokenPolicy) []string {
 	return dedupeStrings(all)
 }
 
-// keyBoundToOrganization reports whether a key belongs in an
-// organization's inventory: account tokens owned by the organization
-// (actor_id org:<id>) and member user tokens whose policies bind it.
-func keyBoundToOrganization(key db.IssuedApiKey, organizationID string) bool {
-	if sqlutil.Deref(key.ActorID) == "org:"+organizationID {
-		return true
-	}
-	return slices.Contains(policyOrganizationIDs(keyPolicies(key)), organizationID)
-}
-
 func expiringSoon(status int32, expiresAt *time.Time, now time.Time) bool {
 	if status != int32(talosv2alpha1.KeyStatus_KEY_STATUS_ACTIVE) || expiresAt == nil {
 		return false

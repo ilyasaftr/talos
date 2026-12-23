@@ -7,6 +7,10 @@
 package talosv2alpha1
 
 import (
+	reflect "reflect"
+	sync "sync"
+	unsafe "unsafe"
+
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-openapiv2/options"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
@@ -17,9 +21,6 @@ import (
 	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
 	structpb "google.golang.org/protobuf/types/known/structpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
-	reflect "reflect"
-	sync "sync"
-	unsafe "unsafe"
 )
 
 const (
@@ -3347,205 +3348,6 @@ func (x *BatchVerifyApiKeysResponse) GetResults() []*VerifyApiKeyResponse {
 	return nil
 }
 
-type ListOrganizationApiKeysRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
-	PageSize       int32                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken      string                 `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
-	// Optional status filter, same syntax as ListIssuedApiKeysRequest
-	// (for example status=KEY_STATUS_ACTIVE).
-	Filter        string `protobuf:"bytes,4,opt,name=filter,proto3" json:"filter,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListOrganizationApiKeysRequest) Reset() {
-	*x = ListOrganizationApiKeysRequest{}
-	mi := &file_api_talos_v2alpha1_talos_proto_msgTypes[34]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListOrganizationApiKeysRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListOrganizationApiKeysRequest) ProtoMessage() {}
-
-func (x *ListOrganizationApiKeysRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_talos_v2alpha1_talos_proto_msgTypes[34]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListOrganizationApiKeysRequest.ProtoReflect.Descriptor instead.
-func (*ListOrganizationApiKeysRequest) Descriptor() ([]byte, []int) {
-	return file_api_talos_v2alpha1_talos_proto_rawDescGZIP(), []int{34}
-}
-
-func (x *ListOrganizationApiKeysRequest) GetOrganizationId() string {
-	if x != nil {
-		return x.OrganizationId
-	}
-	return ""
-}
-
-func (x *ListOrganizationApiKeysRequest) GetPageSize() int32 {
-	if x != nil {
-		return x.PageSize
-	}
-	return 0
-}
-
-func (x *ListOrganizationApiKeysRequest) GetPageToken() string {
-	if x != nil {
-		return x.PageToken
-	}
-	return ""
-}
-
-func (x *ListOrganizationApiKeysRequest) GetFilter() string {
-	if x != nil {
-		return x.Filter
-	}
-	return ""
-}
-
-type ListOrganizationApiKeysResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	IssuedApiKeys []*IssuedApiKey        `protobuf:"bytes,1,rep,name=issued_api_keys,json=issuedApiKeys,proto3" json:"issued_api_keys,omitempty"`
-	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListOrganizationApiKeysResponse) Reset() {
-	*x = ListOrganizationApiKeysResponse{}
-	mi := &file_api_talos_v2alpha1_talos_proto_msgTypes[35]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListOrganizationApiKeysResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListOrganizationApiKeysResponse) ProtoMessage() {}
-
-func (x *ListOrganizationApiKeysResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_talos_v2alpha1_talos_proto_msgTypes[35]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListOrganizationApiKeysResponse.ProtoReflect.Descriptor instead.
-func (*ListOrganizationApiKeysResponse) Descriptor() ([]byte, []int) {
-	return file_api_talos_v2alpha1_talos_proto_rawDescGZIP(), []int{35}
-}
-
-func (x *ListOrganizationApiKeysResponse) GetIssuedApiKeys() []*IssuedApiKey {
-	if x != nil {
-		return x.IssuedApiKeys
-	}
-	return nil
-}
-
-func (x *ListOrganizationApiKeysResponse) GetNextPageToken() string {
-	if x != nil {
-		return x.NextPageToken
-	}
-	return ""
-}
-
-type RevokeOrganizationApiKeyRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
-	KeyId          string                 `protobuf:"bytes,2,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
-	Reason         RevocationReason       `protobuf:"varint,3,opt,name=reason,proto3,enum=talos.v2alpha1.RevocationReason" json:"reason,omitempty"`
-	Description    string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
-	// Attribution for the audit event (the organization admin acting).
-	CreatorId     string `protobuf:"bytes,5,opt,name=creator_id,json=creatorId,proto3" json:"creator_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RevokeOrganizationApiKeyRequest) Reset() {
-	*x = RevokeOrganizationApiKeyRequest{}
-	mi := &file_api_talos_v2alpha1_talos_proto_msgTypes[36]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RevokeOrganizationApiKeyRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RevokeOrganizationApiKeyRequest) ProtoMessage() {}
-
-func (x *RevokeOrganizationApiKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_talos_v2alpha1_talos_proto_msgTypes[36]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RevokeOrganizationApiKeyRequest.ProtoReflect.Descriptor instead.
-func (*RevokeOrganizationApiKeyRequest) Descriptor() ([]byte, []int) {
-	return file_api_talos_v2alpha1_talos_proto_rawDescGZIP(), []int{36}
-}
-
-func (x *RevokeOrganizationApiKeyRequest) GetOrganizationId() string {
-	if x != nil {
-		return x.OrganizationId
-	}
-	return ""
-}
-
-func (x *RevokeOrganizationApiKeyRequest) GetKeyId() string {
-	if x != nil {
-		return x.KeyId
-	}
-	return ""
-}
-
-func (x *RevokeOrganizationApiKeyRequest) GetReason() RevocationReason {
-	if x != nil {
-		return x.Reason
-	}
-	return RevocationReason_REVOCATION_REASON_UNSPECIFIED
-}
-
-func (x *RevokeOrganizationApiKeyRequest) GetDescription() string {
-	if x != nil {
-		return x.Description
-	}
-	return ""
-}
-
-func (x *RevokeOrganizationApiKeyRequest) GetCreatorId() string {
-	if x != nil {
-		return x.CreatorId
-	}
-	return ""
-}
-
 // SelfRevokeApiKeyRequest allows an API key holder to revoke their own key
 // by providing the full key secret as proof of possession.
 type SelfRevokeApiKeyRequest struct {
@@ -3561,7 +3363,7 @@ type SelfRevokeApiKeyRequest struct {
 
 func (x *SelfRevokeApiKeyRequest) Reset() {
 	*x = SelfRevokeApiKeyRequest{}
-	mi := &file_api_talos_v2alpha1_talos_proto_msgTypes[37]
+	mi := &file_api_talos_v2alpha1_talos_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3573,7 +3375,7 @@ func (x *SelfRevokeApiKeyRequest) String() string {
 func (*SelfRevokeApiKeyRequest) ProtoMessage() {}
 
 func (x *SelfRevokeApiKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_talos_v2alpha1_talos_proto_msgTypes[37]
+	mi := &file_api_talos_v2alpha1_talos_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3586,7 +3388,7 @@ func (x *SelfRevokeApiKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelfRevokeApiKeyRequest.ProtoReflect.Descriptor instead.
 func (*SelfRevokeApiKeyRequest) Descriptor() ([]byte, []int) {
-	return file_api_talos_v2alpha1_talos_proto_rawDescGZIP(), []int{37}
+	return file_api_talos_v2alpha1_talos_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SelfRevokeApiKeyRequest) GetCredential() string {
@@ -3616,7 +3418,7 @@ type SelfRevokeApiKeyResponse struct {
 
 func (x *SelfRevokeApiKeyResponse) Reset() {
 	*x = SelfRevokeApiKeyResponse{}
-	mi := &file_api_talos_v2alpha1_talos_proto_msgTypes[38]
+	mi := &file_api_talos_v2alpha1_talos_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3628,7 +3430,7 @@ func (x *SelfRevokeApiKeyResponse) String() string {
 func (*SelfRevokeApiKeyResponse) ProtoMessage() {}
 
 func (x *SelfRevokeApiKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_talos_v2alpha1_talos_proto_msgTypes[38]
+	mi := &file_api_talos_v2alpha1_talos_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3641,7 +3443,7 @@ func (x *SelfRevokeApiKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelfRevokeApiKeyResponse.ProtoReflect.Descriptor instead.
 func (*SelfRevokeApiKeyResponse) Descriptor() ([]byte, []int) {
-	return file_api_talos_v2alpha1_talos_proto_rawDescGZIP(), []int{38}
+	return file_api_talos_v2alpha1_talos_proto_rawDescGZIP(), []int{35}
 }
 
 var File_api_talos_v2alpha1_talos_proto protoreflect.FileDescriptor
@@ -3960,26 +3762,7 @@ const file_api_talos_v2alpha1_talos_proto_rawDesc = "" +
 	"\brequests\x18\x01 \x03(\v2#.talos.v2alpha1.VerifyApiKeyRequestB\n" +
 	"\xbaH\a\x92\x01\x04\b\x01\x10dR\brequests\"\\\n" +
 	"\x1aBatchVerifyApiKeysResponse\x12>\n" +
-	"\aresults\x18\x01 \x03(\v2$.talos.v2alpha1.VerifyApiKeyResponseR\aresults\"\xb5\x01\n" +
-	"\x1eListOrganizationApiKeysRequest\x123\n" +
-	"\x0forganization_id\x18\x01 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0eorganizationId\x12'\n" +
-	"\tpage_size\x18\x02 \x01(\x05B\n" +
-	"\xbaH\a\x1a\x05\x18\xe8\a(\x00R\bpageSize\x12\x1d\n" +
-	"\n" +
-	"page_token\x18\x03 \x01(\tR\tpageToken\x12\x16\n" +
-	"\x06filter\x18\x04 \x01(\tR\x06filter\"\x8f\x01\n" +
-	"\x1fListOrganizationApiKeysResponse\x12D\n" +
-	"\x0fissued_api_keys\x18\x01 \x03(\v2\x1c.talos.v2alpha1.IssuedApiKeyR\rissuedApiKeys\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xfb\x01\n" +
-	"\x1fRevokeOrganizationApiKeyRequest\x123\n" +
-	"\x0forganization_id\x18\x01 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x0eorganizationId\x12\x1e\n" +
-	"\x06key_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x05keyId\x128\n" +
-	"\x06reason\x18\x03 \x01(\x0e2 .talos.v2alpha1.RevocationReasonR\x06reason\x12 \n" +
-	"\vdescription\x18\x04 \x01(\tR\vdescription\x12'\n" +
-	"\n" +
-	"creator_id\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\tcreatorId\"\x7f\n" +
+	"\aresults\x18\x01 \x03(\v2$.talos.v2alpha1.VerifyApiKeyResponseR\aresults\"\x7f\n" +
 	"\x17SelfRevokeApiKeyRequest\x12*\n" +
 	"\n" +
 	"credential\x18\x01 \x01(\tB\n" +
@@ -4026,17 +3809,13 @@ const file_api_talos_v2alpha1_talos_proto_rawDesc = "" +
 	"$VERIFICATION_ERROR_SIGNATURE_INVALID\x10\x05\x12\x1f\n" +
 	"\x1bVERIFICATION_ERROR_INTERNAL\x10\x06\x12%\n" +
 	"!VERIFICATION_ERROR_IP_NOT_ALLOWED\x10\a\x12#\n" +
-	"\x1fVERIFICATION_ERROR_RATE_LIMITED\x10\b2\xe6%\n" +
+	"\x1fVERIFICATION_ERROR_RATE_LIMITED\x10\b2\xec!\n" +
 	"\aApiKeys\x12\xc1\x01\n" +
 	"\x10AdminIssueApiKey\x12\".talos.v2alpha1.IssueApiKeyRequest\x1a#.talos.v2alpha1.IssueApiKeyResponse\"d\x92A9*\x10adminIssueApiKeyJ%\n" +
 	"\x03201\x12\x1e\n" +
 	"\x1cAPI key issued successfully.\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/v2alpha1/admin/issuedApiKeys\x12\xa5\x01\n" +
 	"\x14AdminGetIssuedApiKey\x12&.talos.v2alpha1.GetIssuedApiKeyRequest\x1a\x1c.talos.v2alpha1.IssuedApiKey\"G\x92A\x16*\x14adminGetIssuedApiKey\x82\xd3\xe4\x93\x02(\x12&/v2alpha1/admin/issuedApiKeys/{key_id}\x12\xaf\x01\n" +
-	"\x16AdminListIssuedApiKeys\x12(.talos.v2alpha1.ListIssuedApiKeysRequest\x1a).talos.v2alpha1.ListIssuedApiKeysResponse\"@\x92A\x18*\x16adminListIssuedApiKeys\x82\xd3\xe4\x93\x02\x1f\x12\x1d/v2alpha1/admin/issuedApiKeys\x12\xe7\x01\n" +
-	"\x1cAdminListOrganizationApiKeys\x12..talos.v2alpha1.ListOrganizationApiKeysRequest\x1a/.talos.v2alpha1.ListOrganizationApiKeysResponse\"f\x92A\x1e*\x1cadminListOrganizationApiKeys\x82\xd3\xe4\x93\x02?\x12=/v2alpha1/admin/organizations/{organization_id}/issuedApiKeys\x12\x8d\x02\n" +
-	"\x1dAdminRevokeOrganizationApiKey\x12/.talos.v2alpha1.RevokeOrganizationApiKeyRequest\x1a\x16.google.protobuf.Empty\"\xa2\x01\x92AG*\x1dadminRevokeOrganizationApiKeyJ&\n" +
-	"\x03204\x12\x1f\n" +
-	"\x1dAPI key revoked successfully.\x82\xd3\xe4\x93\x02R:\x01*\"M/v2alpha1/admin/organizations/{organization_id}/issuedApiKeys/{key_id}:revoke\x12\xc0\x01\n" +
+	"\x16AdminListIssuedApiKeys\x12(.talos.v2alpha1.ListIssuedApiKeysRequest\x1a).talos.v2alpha1.ListIssuedApiKeysResponse\"@\x92A\x18*\x16adminListIssuedApiKeys\x82\xd3\xe4\x93\x02\x1f\x12\x1d/v2alpha1/admin/issuedApiKeys\x12\xc0\x01\n" +
 	"\x17AdminUpdateIssuedApiKey\x12).talos.v2alpha1.UpdateIssuedApiKeyRequest\x1a\x1c.talos.v2alpha1.IssuedApiKey\"\\\x92A\x19*\x17adminUpdateIssuedApiKey\x82\xd3\xe4\x93\x02::\x01*25/v2alpha1/admin/issuedApiKeys/{issued_api_key.key_id}\x12\x90\x02\n" +
 	"\x17AdminRotateIssuedApiKey\x12).talos.v2alpha1.RotateIssuedApiKeyRequest\x1a*.talos.v2alpha1.RotateIssuedApiKeyResponse\"\x9d\x01\x92Ab*\x17adminRotateIssuedApiKeyJG\n" +
 	"\x03201\x12@\n" +
@@ -4106,7 +3885,7 @@ func file_api_talos_v2alpha1_talos_proto_rawDescGZIP() []byte {
 }
 
 var file_api_talos_v2alpha1_talos_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_api_talos_v2alpha1_talos_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
+var file_api_talos_v2alpha1_talos_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_api_talos_v2alpha1_talos_proto_goTypes = []any{
 	(KeyStatus)(0),                             // 0: talos.v2alpha1.KeyStatus
 	(KeyVisibility)(0),                         // 1: talos.v2alpha1.KeyVisibility
@@ -4149,48 +3928,45 @@ var file_api_talos_v2alpha1_talos_proto_goTypes = []any{
 	(*VerifyApiKeyResponse)(nil),               // 38: talos.v2alpha1.VerifyApiKeyResponse
 	(*BatchVerifyApiKeysRequest)(nil),          // 39: talos.v2alpha1.BatchVerifyApiKeysRequest
 	(*BatchVerifyApiKeysResponse)(nil),         // 40: talos.v2alpha1.BatchVerifyApiKeysResponse
-	(*ListOrganizationApiKeysRequest)(nil),     // 41: talos.v2alpha1.ListOrganizationApiKeysRequest
-	(*ListOrganizationApiKeysResponse)(nil),    // 42: talos.v2alpha1.ListOrganizationApiKeysResponse
-	(*RevokeOrganizationApiKeyRequest)(nil),    // 43: talos.v2alpha1.RevokeOrganizationApiKeyRequest
-	(*SelfRevokeApiKeyRequest)(nil),            // 44: talos.v2alpha1.SelfRevokeApiKeyRequest
-	(*SelfRevokeApiKeyResponse)(nil),           // 45: talos.v2alpha1.SelfRevokeApiKeyResponse
-	(*structpb.Struct)(nil),                    // 46: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),              // 47: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),                // 48: google.protobuf.Duration
-	(*fieldmaskpb.FieldMask)(nil),              // 49: google.protobuf.FieldMask
-	(*emptypb.Empty)(nil),                      // 50: google.protobuf.Empty
+	(*SelfRevokeApiKeyRequest)(nil),            // 41: talos.v2alpha1.SelfRevokeApiKeyRequest
+	(*SelfRevokeApiKeyResponse)(nil),           // 42: talos.v2alpha1.SelfRevokeApiKeyResponse
+	(*structpb.Struct)(nil),                    // 43: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),              // 44: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),                // 45: google.protobuf.Duration
+	(*fieldmaskpb.FieldMask)(nil),              // 46: google.protobuf.FieldMask
+	(*emptypb.Empty)(nil),                      // 47: google.protobuf.Empty
 }
 var file_api_talos_v2alpha1_talos_proto_depIdxs = []int32{
 	7,   // 0: talos.v2alpha1.PermissionCeiling.policies:type_name -> talos.v2alpha1.TokenPolicy
-	46,  // 1: talos.v2alpha1.IssuedApiKey.metadata:type_name -> google.protobuf.Struct
+	43,  // 1: talos.v2alpha1.IssuedApiKey.metadata:type_name -> google.protobuf.Struct
 	0,   // 2: talos.v2alpha1.IssuedApiKey.status:type_name -> talos.v2alpha1.KeyStatus
-	47,  // 3: talos.v2alpha1.IssuedApiKey.create_time:type_name -> google.protobuf.Timestamp
-	47,  // 4: talos.v2alpha1.IssuedApiKey.update_time:type_name -> google.protobuf.Timestamp
-	47,  // 5: talos.v2alpha1.IssuedApiKey.expire_time:type_name -> google.protobuf.Timestamp
-	47,  // 6: talos.v2alpha1.IssuedApiKey.last_used_time:type_name -> google.protobuf.Timestamp
+	44,  // 3: talos.v2alpha1.IssuedApiKey.create_time:type_name -> google.protobuf.Timestamp
+	44,  // 4: talos.v2alpha1.IssuedApiKey.update_time:type_name -> google.protobuf.Timestamp
+	44,  // 5: talos.v2alpha1.IssuedApiKey.expire_time:type_name -> google.protobuf.Timestamp
+	44,  // 6: talos.v2alpha1.IssuedApiKey.last_used_time:type_name -> google.protobuf.Timestamp
 	13,  // 7: talos.v2alpha1.IssuedApiKey.rate_limit_policy:type_name -> talos.v2alpha1.RateLimitPolicy
 	2,   // 8: talos.v2alpha1.IssuedApiKey.revocation_reason:type_name -> talos.v2alpha1.RevocationReason
 	12,  // 9: talos.v2alpha1.IssuedApiKey.ip_restriction:type_name -> talos.v2alpha1.IPRestriction
 	1,   // 10: talos.v2alpha1.IssuedApiKey.visibility:type_name -> talos.v2alpha1.KeyVisibility
 	4,   // 11: talos.v2alpha1.IssuedApiKey.token_kind:type_name -> talos.v2alpha1.TokenKind
 	7,   // 12: talos.v2alpha1.IssuedApiKey.policies:type_name -> talos.v2alpha1.TokenPolicy
-	46,  // 13: talos.v2alpha1.ImportedApiKey.metadata:type_name -> google.protobuf.Struct
+	43,  // 13: talos.v2alpha1.ImportedApiKey.metadata:type_name -> google.protobuf.Struct
 	0,   // 14: talos.v2alpha1.ImportedApiKey.status:type_name -> talos.v2alpha1.KeyStatus
-	47,  // 15: talos.v2alpha1.ImportedApiKey.create_time:type_name -> google.protobuf.Timestamp
-	47,  // 16: talos.v2alpha1.ImportedApiKey.update_time:type_name -> google.protobuf.Timestamp
-	47,  // 17: talos.v2alpha1.ImportedApiKey.expire_time:type_name -> google.protobuf.Timestamp
-	47,  // 18: talos.v2alpha1.ImportedApiKey.last_used_time:type_name -> google.protobuf.Timestamp
+	44,  // 15: talos.v2alpha1.ImportedApiKey.create_time:type_name -> google.protobuf.Timestamp
+	44,  // 16: talos.v2alpha1.ImportedApiKey.update_time:type_name -> google.protobuf.Timestamp
+	44,  // 17: talos.v2alpha1.ImportedApiKey.expire_time:type_name -> google.protobuf.Timestamp
+	44,  // 18: talos.v2alpha1.ImportedApiKey.last_used_time:type_name -> google.protobuf.Timestamp
 	13,  // 19: talos.v2alpha1.ImportedApiKey.rate_limit_policy:type_name -> talos.v2alpha1.RateLimitPolicy
 	2,   // 20: talos.v2alpha1.ImportedApiKey.revocation_reason:type_name -> talos.v2alpha1.RevocationReason
 	12,  // 21: talos.v2alpha1.ImportedApiKey.ip_restriction:type_name -> talos.v2alpha1.IPRestriction
 	1,   // 22: talos.v2alpha1.ImportedApiKey.visibility:type_name -> talos.v2alpha1.KeyVisibility
 	4,   // 23: talos.v2alpha1.ImportedApiKey.token_kind:type_name -> talos.v2alpha1.TokenKind
 	7,   // 24: talos.v2alpha1.ImportedApiKey.policies:type_name -> talos.v2alpha1.TokenPolicy
-	47,  // 25: talos.v2alpha1.Token.expire_time:type_name -> google.protobuf.Timestamp
-	46,  // 26: talos.v2alpha1.Token.claims:type_name -> google.protobuf.Struct
-	48,  // 27: talos.v2alpha1.RateLimitPolicy.window:type_name -> google.protobuf.Duration
-	48,  // 28: talos.v2alpha1.IssueApiKeyRequest.ttl:type_name -> google.protobuf.Duration
-	46,  // 29: talos.v2alpha1.IssueApiKeyRequest.metadata:type_name -> google.protobuf.Struct
+	44,  // 25: talos.v2alpha1.Token.expire_time:type_name -> google.protobuf.Timestamp
+	43,  // 26: talos.v2alpha1.Token.claims:type_name -> google.protobuf.Struct
+	45,  // 27: talos.v2alpha1.RateLimitPolicy.window:type_name -> google.protobuf.Duration
+	45,  // 28: talos.v2alpha1.IssueApiKeyRequest.ttl:type_name -> google.protobuf.Duration
+	43,  // 29: talos.v2alpha1.IssueApiKeyRequest.metadata:type_name -> google.protobuf.Struct
 	13,  // 30: talos.v2alpha1.IssueApiKeyRequest.rate_limit_policy:type_name -> talos.v2alpha1.RateLimitPolicy
 	12,  // 31: talos.v2alpha1.IssueApiKeyRequest.ip_restriction:type_name -> talos.v2alpha1.IPRestriction
 	1,   // 32: talos.v2alpha1.IssueApiKeyRequest.visibility:type_name -> talos.v2alpha1.KeyVisibility
@@ -4200,19 +3976,19 @@ var file_api_talos_v2alpha1_talos_proto_depIdxs = []int32{
 	9,   // 36: talos.v2alpha1.IssueApiKeyResponse.issued_api_key:type_name -> talos.v2alpha1.IssuedApiKey
 	9,   // 37: talos.v2alpha1.ListIssuedApiKeysResponse.issued_api_keys:type_name -> talos.v2alpha1.IssuedApiKey
 	9,   // 38: talos.v2alpha1.UpdateIssuedApiKeyRequest.issued_api_key:type_name -> talos.v2alpha1.IssuedApiKey
-	49,  // 39: talos.v2alpha1.UpdateIssuedApiKeyRequest.update_mask:type_name -> google.protobuf.FieldMask
+	46,  // 39: talos.v2alpha1.UpdateIssuedApiKeyRequest.update_mask:type_name -> google.protobuf.FieldMask
 	8,   // 40: talos.v2alpha1.UpdateIssuedApiKeyRequest.ceiling:type_name -> talos.v2alpha1.PermissionCeiling
-	46,  // 41: talos.v2alpha1.RotateIssuedApiKeyRequest.metadata:type_name -> google.protobuf.Struct
+	43,  // 41: talos.v2alpha1.RotateIssuedApiKeyRequest.metadata:type_name -> google.protobuf.Struct
 	13,  // 42: talos.v2alpha1.RotateIssuedApiKeyRequest.rate_limit_policy:type_name -> talos.v2alpha1.RateLimitPolicy
 	12,  // 43: talos.v2alpha1.RotateIssuedApiKeyRequest.ip_restriction:type_name -> talos.v2alpha1.IPRestriction
 	1,   // 44: talos.v2alpha1.RotateIssuedApiKeyRequest.visibility:type_name -> talos.v2alpha1.KeyVisibility
-	48,  // 45: talos.v2alpha1.RotateIssuedApiKeyRequest.ttl:type_name -> google.protobuf.Duration
+	45,  // 45: talos.v2alpha1.RotateIssuedApiKeyRequest.ttl:type_name -> google.protobuf.Duration
 	8,   // 46: talos.v2alpha1.RotateIssuedApiKeyRequest.ceiling:type_name -> talos.v2alpha1.PermissionCeiling
 	7,   // 47: talos.v2alpha1.RotateIssuedApiKeyRequest.policies:type_name -> talos.v2alpha1.TokenPolicy
 	9,   // 48: talos.v2alpha1.RotateIssuedApiKeyResponse.issued_api_key:type_name -> talos.v2alpha1.IssuedApiKey
 	9,   // 49: talos.v2alpha1.RotateIssuedApiKeyResponse.old_issued_api_key:type_name -> talos.v2alpha1.IssuedApiKey
-	48,  // 50: talos.v2alpha1.ImportApiKeyRequest.ttl:type_name -> google.protobuf.Duration
-	46,  // 51: talos.v2alpha1.ImportApiKeyRequest.metadata:type_name -> google.protobuf.Struct
+	45,  // 50: talos.v2alpha1.ImportApiKeyRequest.ttl:type_name -> google.protobuf.Duration
+	43,  // 51: talos.v2alpha1.ImportApiKeyRequest.metadata:type_name -> google.protobuf.Struct
 	13,  // 52: talos.v2alpha1.ImportApiKeyRequest.rate_limit_policy:type_name -> talos.v2alpha1.RateLimitPolicy
 	12,  // 53: talos.v2alpha1.ImportApiKeyRequest.ip_restriction:type_name -> talos.v2alpha1.IPRestriction
 	1,   // 54: talos.v2alpha1.ImportApiKeyRequest.visibility:type_name -> talos.v2alpha1.KeyVisibility
@@ -4225,75 +4001,69 @@ var file_api_talos_v2alpha1_talos_proto_depIdxs = []int32{
 	24,  // 61: talos.v2alpha1.BatchCreateImportedApiKeysResponse.results:type_name -> talos.v2alpha1.BatchCreateImportedApiKeysResult
 	10,  // 62: talos.v2alpha1.ListImportedApiKeysResponse.imported_api_keys:type_name -> talos.v2alpha1.ImportedApiKey
 	10,  // 63: talos.v2alpha1.UpdateImportedApiKeyRequest.imported_api_key:type_name -> talos.v2alpha1.ImportedApiKey
-	49,  // 64: talos.v2alpha1.UpdateImportedApiKeyRequest.update_mask:type_name -> google.protobuf.FieldMask
+	46,  // 64: talos.v2alpha1.UpdateImportedApiKeyRequest.update_mask:type_name -> google.protobuf.FieldMask
 	8,   // 65: talos.v2alpha1.UpdateImportedApiKeyRequest.ceiling:type_name -> talos.v2alpha1.PermissionCeiling
 	2,   // 66: talos.v2alpha1.RevokeIssuedApiKeyRequest.reason:type_name -> talos.v2alpha1.RevocationReason
 	2,   // 67: talos.v2alpha1.RevokeImportedApiKeyRequest.reason:type_name -> talos.v2alpha1.RevocationReason
 	3,   // 68: talos.v2alpha1.DeriveTokenRequest.algorithm:type_name -> talos.v2alpha1.TokenAlgorithm
-	48,  // 69: talos.v2alpha1.DeriveTokenRequest.ttl:type_name -> google.protobuf.Duration
-	46,  // 70: talos.v2alpha1.DeriveTokenRequest.custom_claims:type_name -> google.protobuf.Struct
+	45,  // 69: talos.v2alpha1.DeriveTokenRequest.ttl:type_name -> google.protobuf.Duration
+	43,  // 70: talos.v2alpha1.DeriveTokenRequest.custom_claims:type_name -> google.protobuf.Struct
 	11,  // 71: talos.v2alpha1.DeriveTokenResponse.token:type_name -> talos.v2alpha1.Token
-	46,  // 72: talos.v2alpha1.GetJWKSResponse.jwks:type_name -> google.protobuf.Struct
-	47,  // 73: talos.v2alpha1.VerifyApiKeyResponse.expire_time:type_name -> google.protobuf.Timestamp
-	46,  // 74: talos.v2alpha1.VerifyApiKeyResponse.metadata:type_name -> google.protobuf.Struct
+	43,  // 72: talos.v2alpha1.GetJWKSResponse.jwks:type_name -> google.protobuf.Struct
+	44,  // 73: talos.v2alpha1.VerifyApiKeyResponse.expire_time:type_name -> google.protobuf.Timestamp
+	43,  // 74: talos.v2alpha1.VerifyApiKeyResponse.metadata:type_name -> google.protobuf.Struct
 	6,   // 75: talos.v2alpha1.VerifyApiKeyResponse.error_code:type_name -> talos.v2alpha1.VerificationErrorCode
 	13,  // 76: talos.v2alpha1.VerifyApiKeyResponse.rate_limit_policy:type_name -> talos.v2alpha1.RateLimitPolicy
-	47,  // 77: talos.v2alpha1.VerifyApiKeyResponse.rate_limit_reset_time:type_name -> google.protobuf.Timestamp
+	44,  // 77: talos.v2alpha1.VerifyApiKeyResponse.rate_limit_reset_time:type_name -> google.protobuf.Timestamp
 	1,   // 78: talos.v2alpha1.VerifyApiKeyResponse.visibility:type_name -> talos.v2alpha1.KeyVisibility
 	0,   // 79: talos.v2alpha1.VerifyApiKeyResponse.status:type_name -> talos.v2alpha1.KeyStatus
 	7,   // 80: talos.v2alpha1.VerifyApiKeyResponse.policies:type_name -> talos.v2alpha1.TokenPolicy
 	4,   // 81: talos.v2alpha1.VerifyApiKeyResponse.token_kind:type_name -> talos.v2alpha1.TokenKind
-	47,  // 82: talos.v2alpha1.VerifyApiKeyResponse.last_used_time:type_name -> google.protobuf.Timestamp
+	44,  // 82: talos.v2alpha1.VerifyApiKeyResponse.last_used_time:type_name -> google.protobuf.Timestamp
 	37,  // 83: talos.v2alpha1.BatchVerifyApiKeysRequest.requests:type_name -> talos.v2alpha1.VerifyApiKeyRequest
 	38,  // 84: talos.v2alpha1.BatchVerifyApiKeysResponse.results:type_name -> talos.v2alpha1.VerifyApiKeyResponse
-	9,   // 85: talos.v2alpha1.ListOrganizationApiKeysResponse.issued_api_keys:type_name -> talos.v2alpha1.IssuedApiKey
-	2,   // 86: talos.v2alpha1.RevokeOrganizationApiKeyRequest.reason:type_name -> talos.v2alpha1.RevocationReason
-	2,   // 87: talos.v2alpha1.SelfRevokeApiKeyRequest.reason:type_name -> talos.v2alpha1.RevocationReason
-	14,  // 88: talos.v2alpha1.ApiKeys.AdminIssueApiKey:input_type -> talos.v2alpha1.IssueApiKeyRequest
-	16,  // 89: talos.v2alpha1.ApiKeys.AdminGetIssuedApiKey:input_type -> talos.v2alpha1.GetIssuedApiKeyRequest
-	17,  // 90: talos.v2alpha1.ApiKeys.AdminListIssuedApiKeys:input_type -> talos.v2alpha1.ListIssuedApiKeysRequest
-	41,  // 91: talos.v2alpha1.ApiKeys.AdminListOrganizationApiKeys:input_type -> talos.v2alpha1.ListOrganizationApiKeysRequest
-	43,  // 92: talos.v2alpha1.ApiKeys.AdminRevokeOrganizationApiKey:input_type -> talos.v2alpha1.RevokeOrganizationApiKeyRequest
-	19,  // 93: talos.v2alpha1.ApiKeys.AdminUpdateIssuedApiKey:input_type -> talos.v2alpha1.UpdateIssuedApiKeyRequest
-	20,  // 94: talos.v2alpha1.ApiKeys.AdminRotateIssuedApiKey:input_type -> talos.v2alpha1.RotateIssuedApiKeyRequest
-	31,  // 95: talos.v2alpha1.ApiKeys.AdminRevokeIssuedApiKey:input_type -> talos.v2alpha1.RevokeIssuedApiKeyRequest
-	22,  // 96: talos.v2alpha1.ApiKeys.AdminImportApiKey:input_type -> talos.v2alpha1.ImportApiKeyRequest
-	23,  // 97: talos.v2alpha1.ApiKeys.AdminBatchCreateImportedApiKeys:input_type -> talos.v2alpha1.BatchCreateImportedApiKeysRequest
-	30,  // 98: talos.v2alpha1.ApiKeys.AdminUpdateImportedApiKey:input_type -> talos.v2alpha1.UpdateImportedApiKeyRequest
-	28,  // 99: talos.v2alpha1.ApiKeys.AdminGetImportedApiKey:input_type -> talos.v2alpha1.GetImportedApiKeyRequest
-	26,  // 100: talos.v2alpha1.ApiKeys.AdminListImportedApiKeys:input_type -> talos.v2alpha1.ListImportedApiKeysRequest
-	29,  // 101: talos.v2alpha1.ApiKeys.AdminDeleteImportedApiKey:input_type -> talos.v2alpha1.DeleteImportedApiKeyRequest
-	32,  // 102: talos.v2alpha1.ApiKeys.AdminRevokeImportedApiKey:input_type -> talos.v2alpha1.RevokeImportedApiKeyRequest
-	44,  // 103: talos.v2alpha1.ApiKeys.RevokeApiKey:input_type -> talos.v2alpha1.SelfRevokeApiKeyRequest
-	33,  // 104: talos.v2alpha1.ApiKeys.AdminDeriveToken:input_type -> talos.v2alpha1.DeriveTokenRequest
-	35,  // 105: talos.v2alpha1.ApiKeys.GetJwks:input_type -> talos.v2alpha1.GetJWKSRequest
-	37,  // 106: talos.v2alpha1.ApiKeys.AdminVerifyApiKey:input_type -> talos.v2alpha1.VerifyApiKeyRequest
-	39,  // 107: talos.v2alpha1.ApiKeys.AdminBatchVerifyApiKeys:input_type -> talos.v2alpha1.BatchVerifyApiKeysRequest
-	15,  // 108: talos.v2alpha1.ApiKeys.AdminIssueApiKey:output_type -> talos.v2alpha1.IssueApiKeyResponse
-	9,   // 109: talos.v2alpha1.ApiKeys.AdminGetIssuedApiKey:output_type -> talos.v2alpha1.IssuedApiKey
-	18,  // 110: talos.v2alpha1.ApiKeys.AdminListIssuedApiKeys:output_type -> talos.v2alpha1.ListIssuedApiKeysResponse
-	42,  // 111: talos.v2alpha1.ApiKeys.AdminListOrganizationApiKeys:output_type -> talos.v2alpha1.ListOrganizationApiKeysResponse
-	50,  // 112: talos.v2alpha1.ApiKeys.AdminRevokeOrganizationApiKey:output_type -> google.protobuf.Empty
-	9,   // 113: talos.v2alpha1.ApiKeys.AdminUpdateIssuedApiKey:output_type -> talos.v2alpha1.IssuedApiKey
-	21,  // 114: talos.v2alpha1.ApiKeys.AdminRotateIssuedApiKey:output_type -> talos.v2alpha1.RotateIssuedApiKeyResponse
-	50,  // 115: talos.v2alpha1.ApiKeys.AdminRevokeIssuedApiKey:output_type -> google.protobuf.Empty
-	10,  // 116: talos.v2alpha1.ApiKeys.AdminImportApiKey:output_type -> talos.v2alpha1.ImportedApiKey
-	25,  // 117: talos.v2alpha1.ApiKeys.AdminBatchCreateImportedApiKeys:output_type -> talos.v2alpha1.BatchCreateImportedApiKeysResponse
-	10,  // 118: talos.v2alpha1.ApiKeys.AdminUpdateImportedApiKey:output_type -> talos.v2alpha1.ImportedApiKey
-	10,  // 119: talos.v2alpha1.ApiKeys.AdminGetImportedApiKey:output_type -> talos.v2alpha1.ImportedApiKey
-	27,  // 120: talos.v2alpha1.ApiKeys.AdminListImportedApiKeys:output_type -> talos.v2alpha1.ListImportedApiKeysResponse
-	50,  // 121: talos.v2alpha1.ApiKeys.AdminDeleteImportedApiKey:output_type -> google.protobuf.Empty
-	50,  // 122: talos.v2alpha1.ApiKeys.AdminRevokeImportedApiKey:output_type -> google.protobuf.Empty
-	45,  // 123: talos.v2alpha1.ApiKeys.RevokeApiKey:output_type -> talos.v2alpha1.SelfRevokeApiKeyResponse
-	34,  // 124: talos.v2alpha1.ApiKeys.AdminDeriveToken:output_type -> talos.v2alpha1.DeriveTokenResponse
-	36,  // 125: talos.v2alpha1.ApiKeys.GetJwks:output_type -> talos.v2alpha1.GetJWKSResponse
-	38,  // 126: talos.v2alpha1.ApiKeys.AdminVerifyApiKey:output_type -> talos.v2alpha1.VerifyApiKeyResponse
-	40,  // 127: talos.v2alpha1.ApiKeys.AdminBatchVerifyApiKeys:output_type -> talos.v2alpha1.BatchVerifyApiKeysResponse
-	108, // [108:128] is the sub-list for method output_type
-	88,  // [88:108] is the sub-list for method input_type
-	88,  // [88:88] is the sub-list for extension type_name
-	88,  // [88:88] is the sub-list for extension extendee
-	0,   // [0:88] is the sub-list for field type_name
+	2,   // 85: talos.v2alpha1.SelfRevokeApiKeyRequest.reason:type_name -> talos.v2alpha1.RevocationReason
+	14,  // 86: talos.v2alpha1.ApiKeys.AdminIssueApiKey:input_type -> talos.v2alpha1.IssueApiKeyRequest
+	16,  // 87: talos.v2alpha1.ApiKeys.AdminGetIssuedApiKey:input_type -> talos.v2alpha1.GetIssuedApiKeyRequest
+	17,  // 88: talos.v2alpha1.ApiKeys.AdminListIssuedApiKeys:input_type -> talos.v2alpha1.ListIssuedApiKeysRequest
+	19,  // 89: talos.v2alpha1.ApiKeys.AdminUpdateIssuedApiKey:input_type -> talos.v2alpha1.UpdateIssuedApiKeyRequest
+	20,  // 90: talos.v2alpha1.ApiKeys.AdminRotateIssuedApiKey:input_type -> talos.v2alpha1.RotateIssuedApiKeyRequest
+	31,  // 91: talos.v2alpha1.ApiKeys.AdminRevokeIssuedApiKey:input_type -> talos.v2alpha1.RevokeIssuedApiKeyRequest
+	22,  // 92: talos.v2alpha1.ApiKeys.AdminImportApiKey:input_type -> talos.v2alpha1.ImportApiKeyRequest
+	23,  // 93: talos.v2alpha1.ApiKeys.AdminBatchCreateImportedApiKeys:input_type -> talos.v2alpha1.BatchCreateImportedApiKeysRequest
+	30,  // 94: talos.v2alpha1.ApiKeys.AdminUpdateImportedApiKey:input_type -> talos.v2alpha1.UpdateImportedApiKeyRequest
+	28,  // 95: talos.v2alpha1.ApiKeys.AdminGetImportedApiKey:input_type -> talos.v2alpha1.GetImportedApiKeyRequest
+	26,  // 96: talos.v2alpha1.ApiKeys.AdminListImportedApiKeys:input_type -> talos.v2alpha1.ListImportedApiKeysRequest
+	29,  // 97: talos.v2alpha1.ApiKeys.AdminDeleteImportedApiKey:input_type -> talos.v2alpha1.DeleteImportedApiKeyRequest
+	32,  // 98: talos.v2alpha1.ApiKeys.AdminRevokeImportedApiKey:input_type -> talos.v2alpha1.RevokeImportedApiKeyRequest
+	41,  // 99: talos.v2alpha1.ApiKeys.RevokeApiKey:input_type -> talos.v2alpha1.SelfRevokeApiKeyRequest
+	33,  // 100: talos.v2alpha1.ApiKeys.AdminDeriveToken:input_type -> talos.v2alpha1.DeriveTokenRequest
+	35,  // 101: talos.v2alpha1.ApiKeys.GetJwks:input_type -> talos.v2alpha1.GetJWKSRequest
+	37,  // 102: talos.v2alpha1.ApiKeys.AdminVerifyApiKey:input_type -> talos.v2alpha1.VerifyApiKeyRequest
+	39,  // 103: talos.v2alpha1.ApiKeys.AdminBatchVerifyApiKeys:input_type -> talos.v2alpha1.BatchVerifyApiKeysRequest
+	15,  // 104: talos.v2alpha1.ApiKeys.AdminIssueApiKey:output_type -> talos.v2alpha1.IssueApiKeyResponse
+	9,   // 105: talos.v2alpha1.ApiKeys.AdminGetIssuedApiKey:output_type -> talos.v2alpha1.IssuedApiKey
+	18,  // 106: talos.v2alpha1.ApiKeys.AdminListIssuedApiKeys:output_type -> talos.v2alpha1.ListIssuedApiKeysResponse
+	9,   // 107: talos.v2alpha1.ApiKeys.AdminUpdateIssuedApiKey:output_type -> talos.v2alpha1.IssuedApiKey
+	21,  // 108: talos.v2alpha1.ApiKeys.AdminRotateIssuedApiKey:output_type -> talos.v2alpha1.RotateIssuedApiKeyResponse
+	47,  // 109: talos.v2alpha1.ApiKeys.AdminRevokeIssuedApiKey:output_type -> google.protobuf.Empty
+	10,  // 110: talos.v2alpha1.ApiKeys.AdminImportApiKey:output_type -> talos.v2alpha1.ImportedApiKey
+	25,  // 111: talos.v2alpha1.ApiKeys.AdminBatchCreateImportedApiKeys:output_type -> talos.v2alpha1.BatchCreateImportedApiKeysResponse
+	10,  // 112: talos.v2alpha1.ApiKeys.AdminUpdateImportedApiKey:output_type -> talos.v2alpha1.ImportedApiKey
+	10,  // 113: talos.v2alpha1.ApiKeys.AdminGetImportedApiKey:output_type -> talos.v2alpha1.ImportedApiKey
+	27,  // 114: talos.v2alpha1.ApiKeys.AdminListImportedApiKeys:output_type -> talos.v2alpha1.ListImportedApiKeysResponse
+	47,  // 115: talos.v2alpha1.ApiKeys.AdminDeleteImportedApiKey:output_type -> google.protobuf.Empty
+	47,  // 116: talos.v2alpha1.ApiKeys.AdminRevokeImportedApiKey:output_type -> google.protobuf.Empty
+	42,  // 117: talos.v2alpha1.ApiKeys.RevokeApiKey:output_type -> talos.v2alpha1.SelfRevokeApiKeyResponse
+	34,  // 118: talos.v2alpha1.ApiKeys.AdminDeriveToken:output_type -> talos.v2alpha1.DeriveTokenResponse
+	36,  // 119: talos.v2alpha1.ApiKeys.GetJwks:output_type -> talos.v2alpha1.GetJWKSResponse
+	38,  // 120: talos.v2alpha1.ApiKeys.AdminVerifyApiKey:output_type -> talos.v2alpha1.VerifyApiKeyResponse
+	40,  // 121: talos.v2alpha1.ApiKeys.AdminBatchVerifyApiKeys:output_type -> talos.v2alpha1.BatchVerifyApiKeysResponse
+	104, // [104:122] is the sub-list for method output_type
+	86,  // [86:104] is the sub-list for method input_type
+	86,  // [86:86] is the sub-list for extension type_name
+	86,  // [86:86] is the sub-list for extension extendee
+	0,   // [0:86] is the sub-list for field type_name
 }
 
 func init() { file_api_talos_v2alpha1_talos_proto_init() }
@@ -4314,7 +4084,7 @@ func file_api_talos_v2alpha1_talos_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_talos_v2alpha1_talos_proto_rawDesc), len(file_api_talos_v2alpha1_talos_proto_rawDesc)),
 			NumEnums:      7,
-			NumMessages:   39,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

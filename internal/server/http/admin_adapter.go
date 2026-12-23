@@ -47,14 +47,6 @@ func (a *adminAdapter) AdminListIssuedApiKeys(ctx context.Context, req *talosv2a
 	return a.svc.ListIssuedAPIKeys(ctx, req)
 }
 
-func (a *adminAdapter) AdminListOrganizationApiKeys(ctx context.Context, req *talosv2alpha1.ListOrganizationApiKeysRequest) (*talosv2alpha1.ListOrganizationApiKeysResponse, error) {
-	return a.svc.ListOrganizationAPIKeys(ctx, req)
-}
-
-func (a *adminAdapter) AdminRevokeOrganizationApiKey(ctx context.Context, req *talosv2alpha1.RevokeOrganizationApiKeyRequest) (*emptypb.Empty, error) {
-	return a.svc.RevokeOrganizationAPIKey(ctx, req)
-}
-
 func (a *adminAdapter) AdminDeriveToken(ctx context.Context, req *talosv2alpha1.DeriveTokenRequest) (*talosv2alpha1.DeriveTokenResponse, error) {
 	return a.svc.DeriveToken(ctx, req)
 }
@@ -144,14 +136,6 @@ func (a *adminOnlyAdapter) AdminRevokeImportedApiKey(ctx context.Context, req *t
 
 func (a *adminOnlyAdapter) AdminListIssuedApiKeys(ctx context.Context, req *talosv2alpha1.ListIssuedApiKeysRequest) (*talosv2alpha1.ListIssuedApiKeysResponse, error) {
 	return a.svc.ListIssuedAPIKeys(ctx, req)
-}
-
-func (a *adminOnlyAdapter) AdminListOrganizationApiKeys(ctx context.Context, req *talosv2alpha1.ListOrganizationApiKeysRequest) (*talosv2alpha1.ListOrganizationApiKeysResponse, error) {
-	return a.svc.ListOrganizationAPIKeys(ctx, req)
-}
-
-func (a *adminOnlyAdapter) AdminRevokeOrganizationApiKey(ctx context.Context, req *talosv2alpha1.RevokeOrganizationApiKeyRequest) (*emptypb.Empty, error) {
-	return a.svc.RevokeOrganizationAPIKey(ctx, req)
 }
 
 func (a *adminOnlyAdapter) AdminDeriveToken(ctx context.Context, req *talosv2alpha1.DeriveTokenRequest) (*talosv2alpha1.DeriveTokenResponse, error) {

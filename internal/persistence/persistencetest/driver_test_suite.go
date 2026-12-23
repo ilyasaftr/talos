@@ -66,7 +66,7 @@ func RunDriverTestSuite(t *testing.T, driver persistence.Persister, nid uuid.UUI
 	t.Run("InitializeNetworkIdempotency", suite.TestInitializeNetworkIdempotency)
 	t.Run("BatchUpdateLastUsed", suite.TestBatchUpdateLastUsed)
 	t.Run("CountActiveAPIKeysUpTo", suite.TestCountActiveAPIKeysUpTo)
-	t.Run("SecretHashAndOrganizationListing", suite.TestSecretHashAndOrganizationListing)
+	t.Run("SecretHashLookup", suite.TestSecretHashLookup)
 }
 
 // ctx returns the test context for test operations with NID already set
@@ -2514,10 +2514,8 @@ func (s *DriverTestSuite) TestCountActiveAPIKeysUpTo(t *testing.T) {
 
 // reviewed - @aeneasr - 2026-03-26
 
-// TestSecretHashAndOrganizationListing covers lookup by token secret
-// hash and the organization inventory listing (account tokens owned by
-// the org plus member user tokens whose policies bind to it).
-func (s *DriverTestSuite) TestSecretHashAndOrganizationListing(t *testing.T) {
+// TestSecretHashLookup covers lookup by token secret hash.
+func (s *DriverTestSuite) TestSecretHashLookup(t *testing.T) {
 	keyID := uuid.Must(uuid.NewV4()).String()
 	secretHash := crypto.HashAPIKeySecret("klawu_uat_test-secret")
 	_, err := s.createAPIKey(persistencetypes.CreateIssuedAPIKeyParams{
@@ -2541,20 +2539,4 @@ func (s *DriverTestSuite) TestSecretHashAndOrganizationListing(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, batch, 1)
 	assert.Equal(t, keyID, batch[0].KeyID)
-
-	orgKeys, err := s.driver.ListIssuedAPIKeysByOrganization(s.ctx(), "org-a", int32(talosv2alpha1.KeyStatus_KEY_STATUS_UNSPECIFIED), "", 50)
-	require.NoError(t, err)
-	found := false
-	for _, k := range orgKeys {
-		if k.KeyID == keyID {
-			found = true
-		}
-	}
-	assert.True(t, found, "member user token must appear in org inventory")
-
-	otherKeys, err := s.driver.ListIssuedAPIKeysByOrganization(s.ctx(), "org-other", int32(talosv2alpha1.KeyStatus_KEY_STATUS_UNSPECIFIED), "", 50)
-	require.NoError(t, err)
-	for _, k := range otherKeys {
-		assert.NotEqual(t, keyID, k.KeyID)
-	}
 }

@@ -129,41 +129,6 @@ service ApiKeys {
     };
   }
 
-  // List Organization API Keys
-  //
-  // Inventory for organization admins: every issued key bound to the
-  // organization, including member user tokens whose policies name the
-  // organization and account tokens owned by the organization. Callers
-  // (core/portal) authorize the organization admin before calling; Talos
-  // only scopes the result to the organization.
-  rpc AdminListOrganizationApiKeys(ListOrganizationApiKeysRequest) returns (ListOrganizationApiKeysResponse) {
-    option (google.api.http) = {
-      get: "/v2alpha1/admin/organizations/{organization_id}/issuedApiKeys"
-    };
-    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
-      operation_id: "adminListOrganizationApiKeys"
-    };
-  }
-
-  // Revoke Organization API Key
-  //
-  // Revokes a key only if it is bound to the organization (same binding as
-  // AdminListOrganizationApiKeys). A key bound to another organization is
-  // reported as not found, so this surface cannot revoke across tenants.
-  rpc AdminRevokeOrganizationApiKey(RevokeOrganizationApiKeyRequest) returns (google.protobuf.Empty) {
-    option (google.api.http) = {
-      post: "/v2alpha1/admin/organizations/{organization_id}/issuedApiKeys/{key_id}:revoke"
-      body: "*"
-    };
-    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
-      operation_id: "adminRevokeOrganizationApiKey"
-      responses: {
-        key: "204"
-        value: { description: "API key revoked successfully." }
-      }
-    };
-  }
-
   // Update Issued API Key
   //
   // Updates metadata, scopes, or rate limits of an issued key without rotating
@@ -1322,29 +1287,6 @@ message BatchVerifyApiKeysRequest {
 
 message BatchVerifyApiKeysResponse {
   repeated VerifyApiKeyResponse results = 1;
-}
-
-message ListOrganizationApiKeysRequest {
-  string organization_id = 1 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
-  int32 page_size = 2 [(buf.validate.field).int32 = {gte: 0, lte: 1000}];
-  string page_token = 3;
-  // Optional status filter, same syntax as ListIssuedApiKeysRequest
-  // (for example status=KEY_STATUS_ACTIVE).
-  string filter = 4;
-}
-
-message ListOrganizationApiKeysResponse {
-  repeated IssuedApiKey issued_api_keys = 1;
-  string next_page_token = 2;
-}
-
-message RevokeOrganizationApiKeyRequest {
-  string organization_id = 1 [(buf.validate.field).string = {min_len: 1, max_len: 255}];
-  string key_id = 2 [(buf.validate.field).string.min_len = 1];
-  RevocationReason reason = 3;
-  string description = 4;
-  // Attribution for the audit event (the organization admin acting).
-  string creator_id = 5 [(buf.validate.field).string.max_len = 255];
 }
 
 // SelfRevokeApiKeyRequest allows an API key holder to revoke their own key

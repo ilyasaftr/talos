@@ -14,10 +14,8 @@ Method | HTTP request | Description
 [**AdminIssueApiKey**](ApiKeysAPI.md#AdminIssueApiKey) | **Post** /v2alpha1/admin/issuedApiKeys | Issue API Key
 [**AdminListImportedApiKeys**](ApiKeysAPI.md#AdminListImportedApiKeys) | **Get** /v2alpha1/admin/importedApiKeys | List Imported API Keys
 [**AdminListIssuedApiKeys**](ApiKeysAPI.md#AdminListIssuedApiKeys) | **Get** /v2alpha1/admin/issuedApiKeys | List Issued API Keys
-[**AdminListOrganizationApiKeys**](ApiKeysAPI.md#AdminListOrganizationApiKeys) | **Get** /v2alpha1/admin/organizations/{organization_id}/issuedApiKeys | List Organization API Keys
 [**AdminRevokeImportedApiKey**](ApiKeysAPI.md#AdminRevokeImportedApiKey) | **Post** /v2alpha1/admin/importedApiKeys/{key_id}:revoke | Revoke Imported API Key
 [**AdminRevokeIssuedApiKey**](ApiKeysAPI.md#AdminRevokeIssuedApiKey) | **Post** /v2alpha1/admin/issuedApiKeys/{key_id}:revoke | Revoke Issued API Key
-[**AdminRevokeOrganizationApiKey**](ApiKeysAPI.md#AdminRevokeOrganizationApiKey) | **Post** /v2alpha1/admin/organizations/{organization_id}/issuedApiKeys/{key_id}:revoke | Revoke Organization API Key
 [**AdminRotateIssuedApiKey**](ApiKeysAPI.md#AdminRotateIssuedApiKey) | **Post** /v2alpha1/admin/issuedApiKeys/{key_id}:rotate | Rotate Issued API Key
 [**AdminUpdateImportedApiKey**](ApiKeysAPI.md#AdminUpdateImportedApiKey) | **Patch** /v2alpha1/admin/importedApiKeys/{imported_api_key.key_id} | Update Imported API Key
 [**AdminUpdateIssuedApiKey**](ApiKeysAPI.md#AdminUpdateIssuedApiKey) | **Patch** /v2alpha1/admin/issuedApiKeys/{issued_api_key.key_id} | Update Issued API Key
@@ -711,82 +709,6 @@ No authorization required
 [[Back to README]](../README.md)
 
 
-## AdminListOrganizationApiKeys
-
-> ListOrganizationApiKeysResponse AdminListOrganizationApiKeys(ctx, organizationId).PageSize(pageSize).PageToken(pageToken).Filter(filter).Execute()
-
-List Organization API Keys
-
-
-
-### Example
-
-```go
-package main
-
-import (
-	"context"
-	"fmt"
-	"os"
-	openapiclient "github.com/GIT_USER_ID/GIT_REPO_ID"
-)
-
-func main() {
-	organizationId := "organizationId_example" // string | 
-	pageSize := int32(56) // int32 |  (optional)
-	pageToken := "pageToken_example" // string |  (optional)
-	filter := "filter_example" // string | Optional status filter, same syntax as ListIssuedApiKeysRequest (for example status=KEY_STATUS_ACTIVE). (optional)
-
-	configuration := openapiclient.NewConfiguration()
-	apiClient := openapiclient.NewAPIClient(configuration)
-	resp, r, err := apiClient.ApiKeysAPI.AdminListOrganizationApiKeys(context.Background(), organizationId).PageSize(pageSize).PageToken(pageToken).Filter(filter).Execute()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error when calling `ApiKeysAPI.AdminListOrganizationApiKeys``: %v\n", err)
-		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
-	}
-	// response from `AdminListOrganizationApiKeys`: ListOrganizationApiKeysResponse
-	fmt.Fprintf(os.Stdout, "Response from `ApiKeysAPI.AdminListOrganizationApiKeys`: %v\n", resp)
-}
-```
-
-### Path Parameters
-
-
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
-**ctx** | **context.Context** | context for authentication, logging, cancellation, deadlines, tracing, etc.
-**organizationId** | **string** |  | 
-
-### Other Parameters
-
-Other parameters are passed through a pointer to a apiAdminListOrganizationApiKeysRequest struct via the builder pattern
-
-
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
-
- **pageSize** | **int32** |  | 
- **pageToken** | **string** |  | 
- **filter** | **string** | Optional status filter, same syntax as ListIssuedApiKeysRequest (for example status&#x3D;KEY_STATUS_ACTIVE). | 
-
-### Return type
-
-[**ListOrganizationApiKeysResponse**](ListOrganizationApiKeysResponse.md)
-
-### Authorization
-
-No authorization required
-
-### HTTP request headers
-
-- **Content-Type**: Not defined
-- **Accept**: application/json
-
-[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints)
-[[Back to Model list]](../README.md#documentation-for-models)
-[[Back to README]](../README.md)
-
-
 ## AdminRevokeImportedApiKey
 
 > map[string]interface{} AdminRevokeImportedApiKey(ctx, keyId).AdminRevokeImportedApiKeyBody(adminRevokeImportedApiKeyBody).Execute()
@@ -912,81 +834,6 @@ Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
 
  **adminRevokeIssuedApiKeyBody** | [**AdminRevokeIssuedApiKeyBody**](AdminRevokeIssuedApiKeyBody.md) |  | 
-
-### Return type
-
-**map[string]interface{}**
-
-### Authorization
-
-No authorization required
-
-### HTTP request headers
-
-- **Content-Type**: application/json
-- **Accept**: application/json
-
-[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints)
-[[Back to Model list]](../README.md#documentation-for-models)
-[[Back to README]](../README.md)
-
-
-## AdminRevokeOrganizationApiKey
-
-> map[string]interface{} AdminRevokeOrganizationApiKey(ctx, organizationId, keyId).AdminRevokeOrganizationApiKeyBody(adminRevokeOrganizationApiKeyBody).Execute()
-
-Revoke Organization API Key
-
-
-
-### Example
-
-```go
-package main
-
-import (
-	"context"
-	"fmt"
-	"os"
-	openapiclient "github.com/GIT_USER_ID/GIT_REPO_ID"
-)
-
-func main() {
-	organizationId := "organizationId_example" // string | 
-	keyId := "keyId_example" // string | 
-	adminRevokeOrganizationApiKeyBody := *openapiclient.NewAdminRevokeOrganizationApiKeyBody() // AdminRevokeOrganizationApiKeyBody | 
-
-	configuration := openapiclient.NewConfiguration()
-	apiClient := openapiclient.NewAPIClient(configuration)
-	resp, r, err := apiClient.ApiKeysAPI.AdminRevokeOrganizationApiKey(context.Background(), organizationId, keyId).AdminRevokeOrganizationApiKeyBody(adminRevokeOrganizationApiKeyBody).Execute()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error when calling `ApiKeysAPI.AdminRevokeOrganizationApiKey``: %v\n", err)
-		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
-	}
-	// response from `AdminRevokeOrganizationApiKey`: map[string]interface{}
-	fmt.Fprintf(os.Stdout, "Response from `ApiKeysAPI.AdminRevokeOrganizationApiKey`: %v\n", resp)
-}
-```
-
-### Path Parameters
-
-
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
-**ctx** | **context.Context** | context for authentication, logging, cancellation, deadlines, tracing, etc.
-**organizationId** | **string** |  | 
-**keyId** | **string** |  | 
-
-### Other Parameters
-
-Other parameters are passed through a pointer to a apiAdminRevokeOrganizationApiKeyRequest struct via the builder pattern
-
-
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
-
-
- **adminRevokeOrganizationApiKeyBody** | [**AdminRevokeOrganizationApiKeyBody**](AdminRevokeOrganizationApiKeyBody.md) |  | 
 
 ### Return type
 

@@ -772,109 +772,6 @@
         ]
       }
     },
-    "/v2alpha1/admin/organizations/{organization_id}/issuedApiKeys": {
-      "get": {
-        "summary": "List Organization API Keys",
-        "description": "Inventory for organization admins: every issued key bound to the\norganization, including member user tokens whose policies name the\norganization and account tokens owned by the organization. Callers\n(core/portal) authorize the organization admin before calling; Talos\nonly scopes the result to the organization.",
-        "operationId": "adminListOrganizationApiKeys",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/ListOrganizationApiKeysResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/Status"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "organization_id",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "page_size",
-            "in": "query",
-            "required": false,
-            "type": "integer",
-            "format": "int32"
-          },
-          {
-            "name": "page_token",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "filter",
-            "description": "Optional status filter, same syntax as ListIssuedApiKeysRequest\n(for example status=KEY_STATUS_ACTIVE).",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "tags": [
-          "ApiKeys"
-        ]
-      }
-    },
-    "/v2alpha1/admin/organizations/{organization_id}/issuedApiKeys/{key_id}:revoke": {
-      "post": {
-        "summary": "Revoke Organization API Key",
-        "description": "Revokes a key only if it is bound to the organization (same binding as\nAdminListOrganizationApiKeys). A key bound to another organization is\nreported as not found, so this surface cannot revoke across tenants.",
-        "operationId": "adminRevokeOrganizationApiKey",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "type": "object",
-              "properties": {}
-            }
-          },
-          "204": {
-            "description": "API key revoked successfully.",
-            "schema": {}
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/Status"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "organization_id",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "key_id",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/AdminRevokeOrganizationApiKeyBody"
-            }
-          }
-        ],
-        "tags": [
-          "ApiKeys"
-        ]
-      }
-    },
     "/v2alpha1/apiKeys:selfRevoke": {
       "post": {
         "summary": "Revoke API Key (self-service)",
@@ -961,21 +858,6 @@
         }
       },
       "description": "RevokeIssuedApiKeyRequest revokes an issued API key by its key_id."
-    },
-    "AdminRevokeOrganizationApiKeyBody": {
-      "type": "object",
-      "properties": {
-        "reason": {
-          "$ref": "#/definitions/RevocationReason"
-        },
-        "description": {
-          "type": "string"
-        },
-        "creator_id": {
-          "type": "string",
-          "description": "Attribution for the audit event (the organization admin acting)."
-        }
-      }
     },
     "AdminRotateIssuedApiKeyBody": {
       "type": "object",
@@ -1666,21 +1548,6 @@
       "title": "ListImportedApiKeysResponse returns paginated list of imported keys"
     },
     "ListIssuedApiKeysResponse": {
-      "type": "object",
-      "properties": {
-        "issued_api_keys": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/IssuedApiKey"
-          }
-        },
-        "next_page_token": {
-          "type": "string"
-        }
-      }
-    },
-    "ListOrganizationApiKeysResponse": {
       "type": "object",
       "properties": {
         "issued_api_keys": {

@@ -289,58 +289,6 @@ func TestPerm_UpdateExpireTimeAndExpiringSoon(t *testing.T) {
 	assert.WithinDuration(t, exp, updated.ExpireTime.AsTime(), time.Second)
 }
 
-func TestPerm_OrganizationInventoryAndRevoke(t *testing.T) {
-	t.Parallel()
-	svc, public, _, ctx := newPermTestAdmin(t, nil)
-
-	member, err := svc.IssueApiKey(ctx, &talosv2alpha1.IssueApiKeyRequest{
-		Name: "member", ActorId: "user:u1", CreatorId: "u1",
-		Policies: []*talosv2alpha1.TokenPolicy{
-			{Permissions: []string{"com.klawu.billing.read"}, OrganizationIds: []string{"org-a"}},
-		},
-	})
-	require.NoError(t, err)
-	account, err := svc.IssueApiKey(ctx, &talosv2alpha1.IssueApiKeyRequest{
-		Name: "account", ActorId: "org:org-a",
-		Policies: []*talosv2alpha1.TokenPolicy{
-			{Permissions: []string{"com.klawu.billing.read"}, OrganizationIds: []string{"org-a"}},
-		},
-	})
-	require.NoError(t, err)
-	other, err := svc.IssueApiKey(ctx, &talosv2alpha1.IssueApiKeyRequest{
-		Name: "other", ActorId: "user:u2",
-		Policies: []*talosv2alpha1.TokenPolicy{
-			{Permissions: []string{"com.klawu.billing.read"}, OrganizationIds: []string{"org-b"}},
-		},
-	})
-	require.NoError(t, err)
-
-	list, err := svc.ListOrganizationAPIKeys(ctx, &talosv2alpha1.ListOrganizationApiKeysRequest{OrganizationId: "org-a"})
-	require.NoError(t, err)
-	ids := make([]string, 0, len(list.IssuedApiKeys))
-	for _, k := range list.IssuedApiKeys {
-		ids = append(ids, k.KeyId)
-	}
-	assert.Contains(t, ids, member.IssuedApiKey.KeyId)
-	assert.Contains(t, ids, account.IssuedApiKey.KeyId)
-	assert.NotContains(t, ids, other.IssuedApiKey.KeyId)
-
-	// Cross-org revoke is not found.
-	_, err = svc.RevokeOrganizationAPIKey(ctx, &talosv2alpha1.RevokeOrganizationApiKeyRequest{
-		OrganizationId: "org-b", KeyId: member.IssuedApiKey.KeyId,
-	})
-	require.Error(t, err)
-
-	// Org admin revokes the member token.
-	_, err = svc.RevokeOrganizationAPIKey(ctx, &talosv2alpha1.RevokeOrganizationApiKeyRequest{
-		OrganizationId: "org-a", KeyId: member.IssuedApiKey.KeyId, CreatorId: "admin-1",
-	})
-	require.NoError(t, err)
-	resp, err := public.VerifyAPIKey(ctx, &talosv2alpha1.VerifyApiKeyRequest{Credential: member.Secret})
-	require.NoError(t, err)
-	assert.False(t, resp.IsValid)
-}
-
 func TestPerm_SelfRevokeNoOracle(t *testing.T) {
 	t.Parallel()
 	svc, public, _, ctx := newPermTestAdmin(t, nil)
