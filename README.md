@@ -139,6 +139,8 @@ Upstream OSS Talos targets **SQLite**. This fork (`ilyasaftr/talos`, branch **`k
 - **PostgreSQL** persister (Apache 2.0, no OEL)
 - **Verification cache:** `cache.type: memory|redis` (plus `noop`)
 - **Verify rate-limit enforcement:** `rate_limit.enabled` + `backend: memory|redis` (GCRA)
+- **Admin mTLS peer authentication:** `serve.http.tls.*` (allowed peers get full admin access,
+  verify-only peers may only verify/batch-verify; metrics/health stays plaintext)
 
 Multi-tenancy and edge verification nodes remain commercial/OEL. Route-level API rate limits (e.g.
 list endpoints) should still live in your gateway or app — Talos RL applies on **Verify** only.

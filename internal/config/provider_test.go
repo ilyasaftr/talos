@@ -492,4 +492,29 @@ credentials:
 	}
 }
 
+// TestProvider_TLSEnvMapping verifies the SERVE_HTTP_TLS_* environment
+// variables map onto serve.http.tls.* and that the peer lists parse as
+// comma-separated values. Not parallel: t.Setenv forbids it.
+func TestProvider_TLSEnvMapping(t *testing.T) {
+	t.Setenv("SERVE_HTTP_TLS_CERT_FILE", "/etc/internal-pki/talos.crt")
+	t.Setenv("SERVE_HTTP_TLS_KEY_FILE", "/etc/internal-pki/talos.key")
+	t.Setenv("SERVE_HTTP_TLS_CLIENT_CA_FILE", "/etc/internal-pki/ca-bundle.crt")
+	t.Setenv("SERVE_HTTP_TLS_ALLOWED_PEERS", "core-backend, marketplace-control")
+	t.Setenv("SERVE_HTTP_TLS_VERIFY_ONLY_PEERS", "marketplace-data")
+
+	provider, err := createTestProvider(t)
+	require.NoError(t, err)
+	ctx := t.Context()
+
+	assert.Equal(t, "/etc/internal-pki/talos.crt", provider.String(ctx, KeyServeHTTPTLSCertFile))
+	assert.Equal(t, "/etc/internal-pki/talos.key", provider.String(ctx, KeyServeHTTPTLSKeyFile))
+	assert.Equal(t, "/etc/internal-pki/ca-bundle.crt", provider.String(ctx, KeyServeHTTPTLSClientCAFile))
+	// configx splits the comma-separated value; the space after the comma is
+	// preserved here and trimmed by peer-name normalization at startup.
+	assert.Equal(t, []string{"core-backend", " marketplace-control"},
+		provider.Strings(ctx, KeyServeHTTPTLSAllowedPeers))
+	assert.Equal(t, []string{"marketplace-data"},
+		provider.Strings(ctx, KeyServeHTTPTLSVerifyOnlyPeers))
+}
+
 // reviewed - @aeneasr - 2026-03-25

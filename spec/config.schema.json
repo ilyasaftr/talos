@@ -166,6 +166,60 @@
               "type": "boolean",
               "default": false,
               "x-immutable": true
+            },
+            "tls": {
+              "title": "mTLS peer authentication",
+              "description": "Mutual TLS for the HTTP listener. When cert_file, key_file, and client_ca_file are all set, the listener requires a client certificate issued by a CA in the client_ca_file bundle and authorizes the peer identity (first non-localhost DNS SAN of the verified certificate, CN fallback) against allowed_peers and verify_only_peers. Partial configuration fails startup. When unset, the listener is plaintext and unauthenticated and Talos logs a startup warning. The metrics/health listener (serve.metrics) always stays plaintext. Immutable: requires server restart to change.",
+              "type": "object",
+              "x-immutable": true,
+              "properties": {
+                "cert_file": {
+                  "title": "Server certificate file",
+                  "description": "Path to the PEM file with the HTTP server certificate (leaf plus any intermediates). Environment: SERVE_HTTP_TLS_CERT_FILE. Immutable: requires server restart to change.",
+                  "type": "string",
+                  "default": "",
+                  "x-immutable": true
+                },
+                "key_file": {
+                  "title": "Server private key file",
+                  "description": "Path to the PEM file with the HTTP server private key. Environment: SERVE_HTTP_TLS_KEY_FILE. Immutable: requires server restart to change.",
+                  "type": "string",
+                  "default": "",
+                  "x-immutable": true
+                },
+                "client_ca_file": {
+                  "title": "Client CA bundle file",
+                  "description": "Path to a PEM bundle of client CAs trusted to issue peer certificates. The bundle may contain more than one CA so peers issued by any of them can connect. Environment: SERVE_HTTP_TLS_CLIENT_CA_FILE. Immutable: requires server restart to change.",
+                  "type": "string",
+                  "default": "",
+                  "x-immutable": true
+                },
+                "allowed_peers": {
+                  "title": "Allowed peers (full access)",
+                  "description": "Peer identities with full access to the HTTP listener. A peer identity is the first non-localhost DNS SAN of the verified client certificate (CN fallback), matched case-insensitively. Environment: SERVE_HTTP_TLS_ALLOWED_PEERS (comma-separated). Immutable: requires server restart to change.",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "uniqueItems": true,
+                  "default": [],
+                  "x-immutable": true
+                },
+                "verify_only_peers": {
+                  "title": "Verify-only peers",
+                  "description": "Peer identities that may only call POST /v2alpha1/admin/apiKeys:verify and POST /v2alpha1/admin/apiKeys:batchVerify; every other request is rejected with 403. Environment: SERVE_HTTP_TLS_VERIFY_ONLY_PEERS (comma-separated). Immutable: requires server restart to change.",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "uniqueItems": true,
+                  "default": [],
+                  "x-immutable": true
+                }
+              },
+              "additionalProperties": false
             }
           },
           "additionalProperties": false

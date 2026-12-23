@@ -219,7 +219,7 @@ func newGetJWKSCmd() *cobra.Command {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Second)
 			defer cancel()
 
-			resp, httpResp, err := newSDKClient(serverAddr).ApiKeysAPI.
+			resp, httpResp, err := newSDKClient(ctx, serverAddr).ApiKeysAPI.
 				GetJwks(ctx).
 				Execute()
 			if httpResp != nil {

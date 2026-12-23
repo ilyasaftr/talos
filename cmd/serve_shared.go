@@ -2,9 +2,12 @@ package cmd
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -63,6 +66,24 @@ func initializeServerDependencies(ctx context.Context, provider talosconfig.Prov
 		for _, cleanup := range slices.Backward(cleanups) {
 			cleanup()
 		}
+	}
+
+	// Validate the mTLS configuration before any other subsystem starts so a
+	// partial serve.http.tls configuration fails startup closed instead of
+	// silently serving plaintext. The loaded config is rebuilt when the HTTP
+	// server is created; loading twice is trivial next to process startup.
+	tlsSettings, tlsConfig, err := loadServerTLSConfig(ctx, provider)
+	if err != nil {
+		return nil, cleanup, err
+	}
+	if tlsConfig == nil {
+		log.Warn("serve.http.tls is not configured: the HTTP listener is PLAINTEXT and peer authentication is DISABLED. Any admin endpoints served by this process are unauthenticated and rely entirely on the network boundary. Configure serve.http.tls.cert_file, serve.http.tls.key_file, serve.http.tls.client_ca_file, and the peer allowlists for mTLS peer authentication.")
+	} else {
+		log.Info(
+			"mTLS peer authentication enabled on the HTTP listener",
+			slog.Any("allowed_peers", tlsSettings.allowedPeers),
+			slog.Any("verify_only_peers", tlsSettings.verifyOnlyPeers),
+		)
 	}
 
 	// Set up tracing - we use a global trace provider instead of injecting it.
@@ -233,9 +254,138 @@ func initDatabaseFromProvider(ctx context.Context, provider talosconfig.Provider
 	return driver, nil
 }
 
-// createHTTPServerWithMiddleware creates an HTTP server with gateway and middleware
+// serverTLSSettings is the validated serve.http.tls configuration with
+// normalized, deduplicated peer lists.
+type serverTLSSettings struct {
+	certFile        string
+	keyFile         string
+	clientCAFile    string
+	allowedPeers    []string
+	verifyOnlyPeers []string
+}
+
+// loadServerTLSConfig builds the HTTP listener's mTLS configuration from
+// serve.http.tls.*.
+//
+//   - Nothing configured: returns (nil, nil, nil); the listener stays
+//     plaintext (upstream behavior) and startup logs a loud warning.
+//   - Partially configured (some but not all of cert_file, key_file,
+//     client_ca_file; peer lists without the files; or files without any
+//     peer): returns an error so startup fails closed. A peer allowlist is
+//     mandatory — a valid client certificate alone never grants access.
+//   - Fully configured: TLS 1.3 minimum, X25519MLKEM768 preferred with
+//     X25519 fallback for peers that do not offer the hybrid group, and
+//     RequireAndVerifyClientCert against the client_ca_file bundle. The
+//     bundle may hold several CAs (for example a classical and a
+//     post-quantum CA); peers issued by any of them can connect and are then
+//     authorized by SAN in PeerAuthMiddleware.
+func loadServerTLSConfig(ctx context.Context, provider talosconfig.ProviderInterface) (*serverTLSSettings, *tls.Config, error) {
+	settings := &serverTLSSettings{
+		certFile:     strings.TrimSpace(provider.String(ctx, talosconfig.KeyServeHTTPTLSCertFile)),
+		keyFile:      strings.TrimSpace(provider.String(ctx, talosconfig.KeyServeHTTPTLSKeyFile)),
+		clientCAFile: strings.TrimSpace(provider.String(ctx, talosconfig.KeyServeHTTPTLSClientCAFile)),
+	}
+
+	allowed, err := normalizePeerList(provider.Strings(ctx, talosconfig.KeyServeHTTPTLSAllowedPeers), talosconfig.KeyServeHTTPTLSAllowedPeers)
+	if err != nil {
+		return nil, nil, err
+	}
+	verifyOnly, err := normalizePeerList(provider.Strings(ctx, talosconfig.KeyServeHTTPTLSVerifyOnlyPeers), talosconfig.KeyServeHTTPTLSVerifyOnlyPeers)
+	if err != nil {
+		return nil, nil, err
+	}
+	settings.allowedPeers = allowed
+	settings.verifyOnlyPeers = verifyOnly
+
+	if settings.certFile == "" && settings.keyFile == "" && settings.clientCAFile == "" &&
+		len(allowed) == 0 && len(verifyOnly) == 0 {
+		return nil, nil, nil
+	}
+
+	var missing []string
+	if settings.certFile == "" {
+		missing = append(missing, talosconfig.KeyServeHTTPTLSCertFile.String())
+	}
+	if settings.keyFile == "" {
+		missing = append(missing, talosconfig.KeyServeHTTPTLSKeyFile.String())
+	}
+	if settings.clientCAFile == "" {
+		missing = append(missing, talosconfig.KeyServeHTTPTLSClientCAFile.String())
+	}
+	if len(missing) > 0 {
+		return nil, nil, errors.Errorf(
+			"partial serve.http.tls configuration: %s must be set together with the rest of serve.http.tls (refusing to serve plaintext)",
+			strings.Join(missing, ", "),
+		)
+	}
+	if len(allowed) == 0 && len(verifyOnly) == 0 {
+		return nil, nil, errors.Errorf(
+			"serve.http.tls is configured but neither %s nor %s lists any peer: a peer allowlist is mandatory (refusing to start)",
+			talosconfig.KeyServeHTTPTLSAllowedPeers, talosconfig.KeyServeHTTPTLSVerifyOnlyPeers,
+		)
+	}
+	for _, peer := range allowed {
+		if slices.Contains(verifyOnly, peer) {
+			return nil, nil, errors.Errorf(
+				"peer %q is listed in both %s and %s: list each peer in exactly one of them",
+				peer, talosconfig.KeyServeHTTPTLSAllowedPeers, talosconfig.KeyServeHTTPTLSVerifyOnlyPeers,
+			)
+		}
+	}
+
+	cert, err := tls.LoadX509KeyPair(settings.certFile, settings.keyFile)
+	if err != nil {
+		return nil, nil, errors.Wrapf(err, "load server certificate from %s and key from %s",
+			talosconfig.KeyServeHTTPTLSCertFile, talosconfig.KeyServeHTTPTLSKeyFile)
+	}
+
+	caPEM, err := os.ReadFile(settings.clientCAFile)
+	if err != nil {
+		return nil, nil, errors.Wrapf(err, "read client CA bundle from %s", talosconfig.KeyServeHTTPTLSClientCAFile)
+	}
+	clientCAs := x509.NewCertPool()
+	if !clientCAs.AppendCertsFromPEM(caPEM) {
+		return nil, nil, errors.Errorf("no certificates parsed from client CA bundle %s (%s)",
+			settings.clientCAFile, talosconfig.KeyServeHTTPTLSClientCAFile)
+	}
+
+	return settings, &tls.Config{
+		MinVersion:       tls.VersionTLS13,
+		CurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.X25519},
+		Certificates:     []tls.Certificate{cert},
+		ClientAuth:       tls.RequireAndVerifyClientCert,
+		ClientCAs:        clientCAs,
+	}, nil
+}
+
+// normalizePeerList normalizes and deduplicates a configured peer list,
+// rejecting entries that normalize to empty so a malformed list fails startup
+// instead of silently shrinking the allowlist.
+func normalizePeerList(names []string, key talosconfig.Key) ([]string, error) {
+	normalized := make([]string, 0, len(names))
+	for _, name := range names {
+		peer := httpserver.NormalizePeerName(name)
+		if peer == "" {
+			return nil, errors.Errorf("%s contains an empty peer name", key)
+		}
+		if !slices.Contains(normalized, peer) {
+			normalized = append(normalized, peer)
+		}
+	}
+	return normalized, nil
+}
+
+// createHTTPServerWithMiddleware creates an HTTP server with gateway and middleware.
+// When serve.http.tls is configured the server carries the mTLS configuration
+// and runServersWithErrGroup serves it with ListenAndServeTLS; otherwise
+// TLSConfig is nil and the listener is plaintext.
 func createHTTPServerWithMiddleware(ctx context.Context, addr string, deps *boot.ServerDependencies) (*http.Server, error) {
 	handler, err := boot.HTTPHandlerFromDependencies(ctx, deps, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	_, tlsConfig, err := loadServerTLSConfig(ctx, deps.Provider)
 	if err != nil {
 		return nil, err
 	}
@@ -243,6 +393,7 @@ func createHTTPServerWithMiddleware(ctx context.Context, addr string, deps *boot
 	return &http.Server{
 		Addr:              addr,
 		Handler:           handler,
+		TLSConfig:         tlsConfig,
 		ReadTimeout:       15 * time.Second,
 		ReadHeaderTimeout: 5 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -251,7 +402,11 @@ func createHTTPServerWithMiddleware(ctx context.Context, addr string, deps *boot
 }
 
 // createMetricsHTTPServer creates the metrics HTTP server, which serves Prometheus
-// metrics from gatherer alongside the health endpoints. OpenMetrics is enabled so
+// metrics from gatherer alongside the health endpoints. This listener always
+// stays plaintext, even when serve.http.tls enables mTLS on the HTTP
+// listener: container healthchecks and Prometheus scrapers hold no client
+// certificate, and the metrics/health surface is kept off public interfaces
+// by the deployment's port bindings instead. OpenMetrics is enabled so
 // scrapers that negotiate it (Accept: application/openmetrics-text) receive that
 // exposition format, the only one that carries trace exemplars; all other scrapers
 // keep receiving the classic text format.
@@ -282,16 +437,25 @@ func runServersWithErrGroup(
 ) error {
 	g, ctx := errgroup.WithContext(ctx)
 
-	// Start HTTP server
+	// Start HTTP server. With serve.http.tls configured, TLSConfig carries
+	// the server certificate and client CA bundle, so ListenAndServeTLS
+	// needs no certificate files of its own.
 	g.Go(func() error {
-		deps.Log.Info("HTTP server started", slog.String("addr", httpServer.Addr))
+		if httpServer.TLSConfig != nil {
+			deps.Log.Info("HTTP server started (mTLS)", slog.String("addr", httpServer.Addr))
+			if err := httpServer.ListenAndServeTLS("", ""); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				return errors.Wrap(err, "HTTP server error")
+			}
+			return nil
+		}
+		deps.Log.Info("HTTP server started (plaintext)", slog.String("addr", httpServer.Addr))
 		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			return errors.Wrap(err, "HTTP server error")
 		}
 		return nil
 	})
 
-	// Start metrics server
+	// Start metrics server (always plaintext; see createMetricsHTTPServer)
 	g.Go(func() error {
 		deps.Log.Info("Metrics server started", slog.String("addr", metricsServer.Addr))
 		if err := metricsServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

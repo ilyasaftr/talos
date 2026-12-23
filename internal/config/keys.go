@@ -18,6 +18,27 @@ var (
 	KeyServeHTTPHost = Key{s: "serve.http.host"}
 	// KeyServeHTTPPort is the HTTP server listen port.
 	KeyServeHTTPPort = Key{s: "serve.http.port"}
+
+	// KeyServeHTTPTLSCertFile is the PEM file with the HTTP server certificate
+	// (leaf plus any intermediates). Setting it together with the key and
+	// client CA files enables mTLS on the HTTP listener. Immutable.
+	KeyServeHTTPTLSCertFile = Key{s: "serve.http.tls.cert_file"}
+	// KeyServeHTTPTLSKeyFile is the PEM file with the HTTP server private key.
+	// Immutable.
+	KeyServeHTTPTLSKeyFile = Key{s: "serve.http.tls.key_file"}
+	// KeyServeHTTPTLSClientCAFile is the PEM bundle of client CAs trusted to
+	// issue peer certificates. It may contain more than one CA (for example a
+	// classical and a post-quantum CA) so peers issued by either can connect.
+	// Immutable.
+	KeyServeHTTPTLSClientCAFile = Key{s: "serve.http.tls.client_ca_file"}
+	// KeyServeHTTPTLSAllowedPeers lists peer identities (first non-localhost
+	// DNS SAN of the verified client certificate, CN fallback) with full
+	// access to the HTTP listener. Immutable.
+	KeyServeHTTPTLSAllowedPeers = Key{s: "serve.http.tls.allowed_peers"}
+	// KeyServeHTTPTLSVerifyOnlyPeers lists peer identities that may only call
+	// the verify and batch-verify endpoints. Immutable.
+	KeyServeHTTPTLSVerifyOnlyPeers = Key{s: "serve.http.tls.verify_only_peers"}
+
 	// KeyServeMetricsHost is the metrics server listen host.
 	KeyServeMetricsHost = Key{s: "serve.metrics.host"}
 	// KeyServeMetricsPort is the metrics server listen port.

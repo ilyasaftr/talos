@@ -176,7 +176,7 @@ func TestRunServersWithErrGroup(t *testing.T) {
 // tests. It mirrors the buildDeps helper in internal/boot/handler_test.go but
 // lives here so that serve_shared_test.go (package cmd) can call it directly.
 // It uses an isolated Prometheus registry so tests are safe to run in parallel.
-func newTestDeps(t *testing.T, mode boot.ServerMode) *boot.ServerDependencies {
+func newTestDeps(t *testing.T, mode boot.ServerMode, providerOpts ...configx.OptionModifier) *boot.ServerDependencies {
 	t.Helper()
 	ctx := t.Context()
 
@@ -185,7 +185,7 @@ func newTestDeps(t *testing.T, mode boot.ServerMode) *boot.ServerDependencies {
 
 	writer := herodot.NewJSONWriter(nil)
 
-	provider := testutil.NewTestProviderWithSigningKeys(t)
+	provider := testutil.NewTestProviderWithSigningKeys(t, providerOpts...)
 
 	log := logger.NewLogger("warn", "json")
 

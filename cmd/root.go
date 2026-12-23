@@ -26,6 +26,11 @@ It provides both admin and public APIs for comprehensive key management.`,
 		Version:       fmt.Sprintf("%s (commit: %s, built: %s)", version.Version, version.Commit, version.BuildTime),
 		SilenceErrors: true,
 		SilenceUsage:  true,
+		// Build the operator mTLS HTTP client for client commands from the
+		// --tls-* flags. No-op for serve/migrate/local commands.
+		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			return prepareClientTLS(cmd)
+		},
 	}
 
 	// Enable usage templating for Example fields (only once to avoid data race)
@@ -36,6 +41,9 @@ It provides both admin and public APIs for comprehensive key management.`,
 	// Setup persistent flags
 	rootCmd.PersistentFlags().String("config", "", "config file (default is $HOME/.talos.yaml or ./config.yaml)")
 	rootCmd.PersistentFlags().StringP("endpoint", "e", "http://localhost:4420", "HTTP server base URL including scheme, e.g. http://host:port (for client commands)")
+	rootCmd.PersistentFlags().String("tls-cert", "", "client certificate PEM file for mTLS to the server (for client commands; env TALOS_TLS_CERT_FILE)")
+	rootCmd.PersistentFlags().String("tls-key", "", "client private key PEM file for mTLS to the server (for client commands; env TALOS_TLS_KEY_FILE)")
+	rootCmd.PersistentFlags().String("tls-ca", "", "CA bundle PEM file to verify the server certificate (for client commands; env TALOS_TLS_CA_FILE)")
 
 	// Add all subcommands
 	rootCmd.AddCommand(newKeysCmd())

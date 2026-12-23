@@ -108,7 +108,7 @@ func newGetIssuedAPIKeyCmd() *cobra.Command {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Second)
 			defer cancel()
 
-			resp, httpResp, err := newSDKClient(serverAddr).ApiKeysAPI.
+			resp, httpResp, err := newSDKClient(ctx, serverAddr).ApiKeysAPI.
 				AdminGetIssuedApiKey(ctx, keyID).
 				Execute()
 			if httpResp != nil {
@@ -151,7 +151,7 @@ func newListIssuedAPIKeysCmd() *cobra.Command {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Second)
 			defer cancel()
 
-			req := newSDKClient(serverAddr).ApiKeysAPI.
+			req := newSDKClient(ctx, serverAddr).ApiKeysAPI.
 				AdminListIssuedApiKeys(ctx)
 
 			if f := buildListFilter(actorID, status); f != "" {
@@ -263,7 +263,7 @@ func newUpdateIssuedAPIKeyCmd() *cobra.Command {
 			if useMask {
 				body.SetUpdateMask(camelMaskPaths(updateMask))
 			}
-			req := newSDKClient(serverAddr).ApiKeysAPI.
+			req := newSDKClient(ctx, serverAddr).ApiKeysAPI.
 				AdminUpdateIssuedApiKey(ctx, keyID).
 				AdminUpdateIssuedApiKeyBody(body)
 
@@ -349,7 +349,7 @@ func newRotateIssuedAPIKeyCmd() *cobra.Command {
 			// The admin CLI asserts a ceiling equal to the old key's
 			// current permission-for-org pairs (rotation itself can
 			// never expand beyond them server-side).
-			sdk := newSDKClient(serverAddr)
+			sdk := newSDKClient(ctx, serverAddr)
 			oldKey, getResp, err := sdk.ApiKeysAPI.AdminGetIssuedApiKey(ctx, keyID).Execute()
 			if getResp != nil {
 				defer getResp.Body.Close()

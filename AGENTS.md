@@ -25,6 +25,7 @@ Apache 2.0 fork of [ory/talos](https://github.com/ory/talos). This branch adds a
 | Rate-limit **enforcement** on Verify    | ❌ no-op          | ✅ memory / redis GCRA |
 | Prometheus `/metrics` (metrics port)    | ❌ (commercial)   | ✅ OSS                 |
 | OpenTelemetry tracing (OTLP gRPC)       | ❌ (commercial)   | ✅ OSS                 |
+| Admin mTLS peer auth (`serve.http.tls`) | ❌                | ✅ OSS                 |
 | Multi-tenancy / edge nodes              | ❌                | ❌                     |
 
 Route-level API limits (e.g. list tickets) still belong in your gateway/app — Talos RL only runs on
