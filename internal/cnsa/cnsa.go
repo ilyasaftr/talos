@@ -45,16 +45,10 @@ func IsSigningKey(key any) bool {
 }
 
 // InternalTLSGroups is the only key-establishment group offered on
-// Klawu-controlled TLS (admin mTLS, CLI client): pure ML-KEM-1024.
+// Klawu-controlled TLS (admin mTLS, CLI client, Postgres and Redis
+// peers; pure MLKEM1024 handshake-proven on the live images):
+// pure ML-KEM-1024.
 func InternalTLSGroups() []tls.CurveID { return []tls.CurveID{tls.MLKEM1024} }
-
-// TransitionalTLSGroups is for internal peers whose TLS stack cannot
-// do pure ML-KEM-1024 yet (for example Redis/OpenSSL): pure ML-KEM-1024
-// first, SecP384r1MLKEM1024 transitional hybrid second. Nothing weaker
-// is offered.
-func TransitionalTLSGroups() []tls.CurveID {
-	return []tls.CurveID{tls.MLKEM1024, tls.SecP384r1MLKEM1024}
-}
 
 var (
 	// ErrNoLeafCertificate is returned when a certificate has no leaf.

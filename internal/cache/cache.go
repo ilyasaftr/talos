@@ -81,9 +81,9 @@ type Config struct {
 }
 
 // RedisTLSConfig builds a *tls.Config initialized from the system cert pool
-// with TLS 1.3 as the minimum version and ML-KEM-1024 key establishment
-// (pure first, SecP384r1MLKEM1024 transitional for Redis/OpenSSL peers
-// without pure ML-KEM-1024). Callers must check cfg.RedisTLSEnabled
+// with TLS 1.3 as the minimum version and pure ML-KEM-1024 key
+// establishment only (Redis --tls-groups MLKEM1024 handshake-proven
+// on redis:8.12.2-alpine). Callers must check cfg.RedisTLSEnabled
 // before calling — this helper always builds a config and only errors when the
 // system cert pool cannot be loaded. Shared between cache and rate-limiter
 // Redis constructors so TLS behavior stays consistent.
@@ -95,7 +95,7 @@ func (cfg *Config) RedisTLSConfig() (*tls.Config, error) {
 	return &tls.Config{
 		RootCAs:          certPool,
 		MinVersion:       tls.VersionTLS13,
-		CurvePreferences: cnsa.TransitionalTLSGroups(),
+		CurvePreferences: cnsa.InternalTLSGroups(),
 	}, nil
 }
 
