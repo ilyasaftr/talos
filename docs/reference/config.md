@@ -78,24 +78,22 @@ Cache configuration.
 
 ## `credentials`
 
-Credential configuration for API keys and derived tokens (JWT, macaroon).
+Credential configuration for API keys and derived JWTs.
 
-| Key                                                  | Type     | Default     | Env Var                                              | Description                                                                                                                         |
-| ---------------------------------------------------- | -------- | ----------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `credentials.api_keys.allow_never_expire`            | boolean  | `true`      | `CREDENTIALS_API_KEYS_ALLOW_NEVER_EXPIRE`            | Admin ceiling for never-expire keys.                                                                                                |
-| `credentials.api_keys.default_ttl`                   | string   | `2160h`     | `CREDENTIALS_API_KEYS_DEFAULT_TTL`                   | Default API key TTL applied when a mint request omits ttl.                                                                          |
-| `credentials.api_keys.max_ttl`                       | string   | `8760h`     | `CREDENTIALS_API_KEYS_MAX_TTL`                       | Maximum finite API key TTL.                                                                                                         |
-| `credentials.api_keys.prefix.account`                | string   | `klawu_oat` | `CREDENTIALS_API_KEYS_PREFIX_ACCOUNT`                | Prefix for organization account tokens.                                                                                             |
-| `credentials.api_keys.prefix.current`                | string   | `klawu_pat` | `CREDENTIALS_API_KEYS_PREFIX_CURRENT`                | Prefix for generic issued tokens.                                                                                                   |
-| `credentials.api_keys.prefix.user`                   | string   | `klawu_uat` | `CREDENTIALS_API_KEYS_PREFIX_USER`                   | Prefix for user tokens.                                                                                                             |
-| `credentials.clock_skew`                             | string   | `5m`        | `CREDENTIALS_CLOCK_SKEW`                             | Maximum clock skew tolerance for timestamp and token validation.                                                                    |
-| `credentials.derived_tokens.default_ttl`             | string   | `1h`        | `CREDENTIALS_DERIVED_TOKENS_DEFAULT_TTL`             | Default derived token TTL applied to both JWT and macaroon tokens when no explicit TTL is provided in the request (duration string) |
-| `credentials.derived_tokens.jwt.signing_key_id`      | string   | ""          | `CREDENTIALS_DERIVED_TOKENS_JWT_SIGNING_KEY_ID`      | Optional JWK 'kid' hint used to select the active signing key.                                                                      |
-| `credentials.derived_tokens.jwt.signing_keys.urls`   | string[] | `[]`        | `CREDENTIALS_DERIVED_TOKENS_JWT_SIGNING_KEYS_URLS`   | List of JWKS resources.                                                                                                             |
-| `credentials.derived_tokens.macaroon.prefix.current` | string   | `mc`        | `CREDENTIALS_DERIVED_TOKENS_MACAROON_PREFIX_CURRENT` | Current prefix used for new macaroon token generation.                                                                              |
-| `credentials.derived_tokens.macaroon.prefix.retired` | string[] | `[]`        | `CREDENTIALS_DERIVED_TOKENS_MACAROON_PREFIX_RETIRED` | Retired prefixes accepted during macaroon verification for rotation purposes.                                                       |
-| `credentials.issuer`                                 | string   | —           | `CREDENTIALS_ISSUER`                                 | Token issuer (iss claim) for derived tokens. (min 1 chars)                                                                          |
-| `credentials.issuer_retired`                         | object[] | `[]`        | `CREDENTIALS_ISSUER_RETIRED`                         | Retired issuer URLs accepted during token verification.                                                                             |
+| Key                                                | Type     | Default     | Env Var                                            | Description                                                                                       |
+| -------------------------------------------------- | -------- | ----------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `credentials.api_keys.allow_never_expire`          | boolean  | `true`      | `CREDENTIALS_API_KEYS_ALLOW_NEVER_EXPIRE`          | Admin ceiling for never-expire keys.                                                              |
+| `credentials.api_keys.default_ttl`                 | string   | `2160h`     | `CREDENTIALS_API_KEYS_DEFAULT_TTL`                 | Default API key TTL applied when a mint request omits ttl.                                        |
+| `credentials.api_keys.max_ttl`                     | string   | `8760h`     | `CREDENTIALS_API_KEYS_MAX_TTL`                     | Maximum finite API key TTL.                                                                       |
+| `credentials.api_keys.prefix.account`              | string   | `klawu_oat` | `CREDENTIALS_API_KEYS_PREFIX_ACCOUNT`              | Prefix for organization account tokens.                                                           |
+| `credentials.api_keys.prefix.current`              | string   | `klawu_pat` | `CREDENTIALS_API_KEYS_PREFIX_CURRENT`              | Prefix for generic issued tokens.                                                                 |
+| `credentials.api_keys.prefix.user`                 | string   | `klawu_uat` | `CREDENTIALS_API_KEYS_PREFIX_USER`                 | Prefix for user tokens.                                                                           |
+| `credentials.clock_skew`                           | string   | `5m`        | `CREDENTIALS_CLOCK_SKEW`                           | Maximum clock skew tolerance for timestamp and token validation.                                  |
+| `credentials.derived_tokens.default_ttl`           | string   | `1h`        | `CREDENTIALS_DERIVED_TOKENS_DEFAULT_TTL`           | Default derived JWT TTL applied when no explicit TTL is provided in the request (duration string) |
+| `credentials.derived_tokens.jwt.signing_key_id`    | string   | ""          | `CREDENTIALS_DERIVED_TOKENS_JWT_SIGNING_KEY_ID`    | Optional JWK 'kid' hint used to select the active signing key.                                    |
+| `credentials.derived_tokens.jwt.signing_keys.urls` | string[] | `[]`        | `CREDENTIALS_DERIVED_TOKENS_JWT_SIGNING_KEYS_URLS` | List of JWKS resources.                                                                           |
+| `credentials.issuer`                               | string   | —           | `CREDENTIALS_ISSUER`                               | Token issuer (iss claim) for derived tokens. (min 1 chars)                                        |
+| `credentials.issuer_retired`                       | object[] | `[]`        | `CREDENTIALS_ISSUER_RETIRED`                       | Retired issuer URLs accepted during token verification.                                           |
 
 ## `db` (restart required)
 
@@ -158,7 +156,7 @@ Centralized secrets management.
 
 | Key                    | Type     | Default | Env Var                | Description                                                                          |
 | ---------------------- | -------- | ------- | ---------------------- | ------------------------------------------------------------------------------------ |
-| `secrets.hmac.current` | string   | —       | `SECRETS_HMAC_CURRENT` | Current HMAC secret for new key generation and checksum verification. (min 32 chars) |
+| `secrets.hmac.current` | string   | —       | `SECRETS_HMAC_CURRENT` | Current HMAC secret for new key generation and checksum verification. (min 64 chars) |
 | `secrets.hmac.retired` | object[] | `[]`    | `SECRETS_HMAC_RETIRED` | Retired HMAC secrets that remain valid for verification during rotation.             |
 
 ## `serve`

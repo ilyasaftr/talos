@@ -1,7 +1,7 @@
 package pagination
 
 import (
-	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/base64"
 	"strings"
 	"testing"
@@ -16,7 +16,10 @@ const testNID = "11111111-1111-1111-1111-111111111111"
 // testKey derives a deterministic [32]byte key from an arbitrary label so
 // tests stay readable without sprinkling raw byte arrays everywhere.
 func testKey(label string) [32]byte {
-	return sha256.Sum256([]byte(label))
+	sum := sha512.Sum512([]byte(label))
+	var key [32]byte
+	copy(key[:], sum[:32])
+	return key
 }
 
 func testCursorKey() [32]byte { return testKey("test-pagination-key") }
@@ -199,7 +202,7 @@ func TestTokensAreOpaque(t *testing.T) {
 	token2, err := EncodeCursor(testCursorKey(), id, testNID)
 	require.NoError(t, err)
 
-	// Tokens should be different due to random nonce in keysetpagination
+	// Tokens should be different due to random nonce
 	assert.NotEqual(t, token1, token2, "tokens with same data should be different due to random nonce")
 
 	// But both should decode to the same values
@@ -509,7 +512,7 @@ func FuzzCursorRoundTrip(f *testing.F) {
 
 	f.Fuzz(func(t *testing.T, id, nid string) {
 		// EncodeCursor rejects empty NID.
-		// Skip non-UTF-8 inputs: JSON marshaling (used by keysetpagination) replaces
+		// Skip non-UTF-8 inputs: JSON marshaling replaces
 		// invalid UTF-8 with U+FFFD, which breaks the round-trip equality check.
 		// Real cursor IDs are always valid UTF-8 (UUIDs, base62-encoded IDs).
 		if nid == "" || !utf8.ValidString(id) || !utf8.ValidString(nid) {

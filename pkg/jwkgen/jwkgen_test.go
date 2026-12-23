@@ -26,29 +26,29 @@ func TestGenerateSigningKeyJWKS_DefaultKidIsThumbprint(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal([]byte(raw), &parsed))
 	require.Len(t, parsed.Keys, 1)
-	assert.Equal(t, "ML-DSA-44", parsed.Keys[0]["alg"])
+	assert.Equal(t, "ML-DSA-87", parsed.Keys[0]["alg"])
 	assert.Equal(t, "AKP", parsed.Keys[0]["kty"])
 	assert.Equal(t, "sig", parsed.Keys[0]["use"])
 	assert.Equal(t, kid, parsed.Keys[0]["kid"])
 }
 
-func TestGenerateSigningKeyJWKS_DefaultKidIsRFC7638Thumbprint(t *testing.T) {
+func TestGenerateSigningKeyJWKS_DefaultKidIsSHA512Thumbprint(t *testing.T) {
 	t.Parallel()
 
 	raw, kid, err := jwkgen.GenerateSigningKeyJWKS("", "")
 	require.NoError(t, err)
 
-	// The kid must be the RFC 7638 thumbprint of the key, base64url-encoded
-	// without padding, so any standards-compliant consumer can recompute it.
+	// The kid must be the SHA-512 thumbprint of the key, base64url-encoded
+	// without padding (internal-only surface; not RFC 7638 SHA-256).
 	var set jose.JSONWebKeySet
 	require.NoError(t, json.Unmarshal([]byte(raw), &set))
 	require.Len(t, set.Keys, 1)
 
-	tp, err := set.Keys[0].Thumbprint(crypto.SHA256)
+	tp, err := set.Keys[0].Thumbprint(crypto.SHA512)
 	require.NoError(t, err)
 	want := base64.RawURLEncoding.EncodeToString(tp)
 
-	assert.Equal(t, want, kid, "kid must equal the RFC 7638 SHA-256 thumbprint")
+	assert.Equal(t, want, kid, "kid must equal the SHA-512 thumbprint")
 	assert.NotContains(t, kid, "=", "kid must use base64url without padding")
 	assert.False(t, strings.ContainsAny(kid, "+/"), "kid must use base64url alphabet, not standard base64")
 }
@@ -68,10 +68,10 @@ func TestGenerateSigningKeyJWKS_ExplicitKidIsPreserved(t *testing.T) {
 	assert.Equal(t, "my-custom-kid", parsed.Keys[0]["kid"])
 }
 
-func TestGenerateSigningKeyJWKS_ExplicitMLDSA44(t *testing.T) {
+func TestGenerateSigningKeyJWKS_ExplicitMLDSA87(t *testing.T) {
 	t.Parallel()
 
-	raw, kid, err := jwkgen.GenerateSigningKeyJWKS("ML-DSA-44", "")
+	raw, kid, err := jwkgen.GenerateSigningKeyJWKS("ML-DSA-87", "")
 	require.NoError(t, err)
 	assert.NotEmpty(t, kid)
 
@@ -80,7 +80,7 @@ func TestGenerateSigningKeyJWKS_ExplicitMLDSA44(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal([]byte(raw), &parsed))
 	require.Len(t, parsed.Keys, 1)
-	assert.Equal(t, "ML-DSA-44", parsed.Keys[0]["alg"])
+	assert.Equal(t, "ML-DSA-87", parsed.Keys[0]["alg"])
 	assert.Equal(t, "AKP", parsed.Keys[0]["kty"])
 	assert.Equal(t, kid, parsed.Keys[0]["kid"])
 }
@@ -88,7 +88,7 @@ func TestGenerateSigningKeyJWKS_ExplicitMLDSA44(t *testing.T) {
 func TestGenerateSigningKeyJWKS_UnsupportedAlgorithmErrors(t *testing.T) {
 	t.Parallel()
 
-	for _, alg := range []string{"ES256", "EdDSA", "RS256", "ML-DSA-65", "ML-DSA-87"} {
+	for _, alg := range []string{"ES256", "EdDSA", "RS256", "ML-DSA-44", "ML-DSA-65"} {
 		_, _, err := jwkgen.GenerateSigningKeyJWKS(alg, "")
 		require.Error(t, err, alg)
 	}
@@ -139,11 +139,11 @@ func TestGenerateHMACSecret_Entropy(t *testing.T) {
 
 	a := jwkgen.GenerateHMACSecret()
 	b := jwkgen.GenerateHMACSecret()
-	// 32 random bytes, base64url without padding: 43 characters.
-	assert.Len(t, a.Secret, 43)
+	// 64 random bytes, base64url without padding: 86 characters.
+	assert.Len(t, a.Secret, 86)
 	raw, err := base64.RawURLEncoding.DecodeString(a.Secret)
 	require.NoError(t, err)
-	assert.Len(t, raw, 32)
+	assert.Len(t, raw, 64)
 	assert.NotEqual(t, a.Secret, b.Secret)
 	assert.NotEqual(t, a.ID, b.ID)
 }

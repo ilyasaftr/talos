@@ -45,8 +45,8 @@ Select a profile with the `TEST_PROFILE` environment variable:
 
 The stress profile defines three independent stage lists. Each scenario uses one of them:
 
-- **Read stages** (`read_operations`, `macaroon_derivation`): 0 to 18 over 30s, 18 to 53 over 60s,
-  53 to 105 over 60s, hold 105 for 120s, 105 to 0 over 30s.
+- **Read stages** (`read_operations`, `jwt_derivation`): 0 to 18 over 30s, 18 to 53 over 60s, 53 to
+  105 over 60s, hold 105 for 120s, 105 to 0 over 30s.
 - **Write stages** (`key_lifecycle`, `import_lifecycle`, `self_revoke_lifecycle`,
   `batch_import_lifecycle`, `nid_isolation`): 0 to 7 over 30s, 7 to 22 over 60s, 22 to 45 over 60s,
   hold 45 for 120s, 45 to 0 over 30s.

@@ -2,8 +2,7 @@ package cmd
 
 import (
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
@@ -34,16 +33,16 @@ import (
 	"github.com/ory/talos/internal/testutil"
 )
 
-// testCA is a throwaway ECDSA CA for mTLS tests.
+// testCA is a throwaway ML-DSA-87 CA for mTLS tests.
 type testCA struct {
 	cert *x509.Certificate
-	key  *ecdsa.PrivateKey
+	key  *mldsa.PrivateKey
 	pem  []byte
 }
 
 func newTestCA(t *testing.T, commonName string) *testCA {
 	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, err := mldsa.GenerateKey(mldsa.MLDSA87())
 	require.NoError(t, err)
 	template := &x509.Certificate{
 		SerialNumber:          testSerial(t),
@@ -54,7 +53,7 @@ func newTestCA(t *testing.T, commonName string) *testCA {
 		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
 		BasicConstraintsValid: true,
 	}
-	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	der, err := x509.CreateCertificate(rand.Reader, template, template, key.PublicKey(), key)
 	require.NoError(t, err)
 	cert, err := x509.ParseCertificate(der)
 	require.NoError(t, err)
@@ -70,7 +69,7 @@ func newTestCA(t *testing.T, commonName string) *testCA {
 // returns the PEM cert/key and the parsed tls.Certificate.
 func (ca *testCA) issue(t *testing.T, dnsNames []string) (certPEM, keyPEM []byte, pair tls.Certificate) {
 	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, err := mldsa.GenerateKey(mldsa.MLDSA87())
 	require.NoError(t, err)
 	template := &x509.Certificate{
 		SerialNumber: testSerial(t),
@@ -85,12 +84,12 @@ func (ca *testCA) issue(t *testing.T, dnsNames []string) (certPEM, keyPEM []byte
 		},
 		BasicConstraintsValid: true,
 	}
-	der, err := x509.CreateCertificate(rand.Reader, template, ca.cert, &key.PublicKey, ca.key)
+	der, err := x509.CreateCertificate(rand.Reader, template, ca.cert, key.PublicKey(), ca.key)
 	require.NoError(t, err)
-	keyDER, err := x509.MarshalECPrivateKey(key)
+	keyDER, err := x509.MarshalPKCS8PrivateKey(key)
 	require.NoError(t, err)
 	certPEM = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
-	keyPEM = pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER})
+	keyPEM = pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER})
 	pair, err = tls.X509KeyPair(certPEM, keyPEM)
 	require.NoError(t, err)
 	return certPEM, keyPEM, pair
@@ -178,7 +177,7 @@ func TestLoadServerTLSConfig(t *testing.T) {
 		assert.Equal(t, []string{"core-backend"}, settings.allowedPeers, "peers are normalized and deduplicated")
 		assert.Equal(t, []string{"marketplace-data"}, settings.verifyOnlyPeers)
 		assert.Equal(t, uint16(tls.VersionTLS13), tlsConfig.MinVersion)
-		assert.Equal(t, []tls.CurveID{tls.X25519MLKEM768, tls.X25519}, tlsConfig.CurvePreferences)
+		assert.Equal(t, []tls.CurveID{tls.MLKEM1024}, tlsConfig.CurvePreferences)
 		assert.Equal(t, tls.RequireAndVerifyClientCert, tlsConfig.ClientAuth)
 		assert.NotNil(t, tlsConfig.ClientCAs)
 		assert.Len(t, tlsConfig.Certificates, 1)
@@ -363,9 +362,10 @@ func TestServeAdminMTLS(t *testing.T) {
 	require.True(t, rootCAs.AppendCertsFromPEM(files.serverCA.pem))
 	httpsClient := func(pair *tls.Certificate) *http.Client {
 		tlsConfig := &tls.Config{
-			MinVersion: tls.VersionTLS13,
-			RootCAs:    rootCAs,
-			ServerName: "localhost",
+			MinVersion:       tls.VersionTLS13,
+			CurvePreferences: []tls.CurveID{tls.MLKEM1024},
+			RootCAs:          rootCAs,
+			ServerName:       "localhost",
 		}
 		if pair != nil {
 			tlsConfig.Certificates = []tls.Certificate{*pair}

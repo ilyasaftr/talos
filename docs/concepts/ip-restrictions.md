@@ -66,8 +66,8 @@ The enforcement sequence is:
 5. Return the verification result.
 
 `TestVerifyAPIKey_IPRestriction_AllCredentialTypes` in `internal/verifier/verifier_test.go` covers
-this behavior. It exercises IP enforcement for issued, imported, derived JWT, and derived macaroon
-credentials, checking that an allowed IP passes and a denied IP is rejected for each.
+this behavior. It exercises IP enforcement for issued, imported, derived JWT credentials, checking
+that an allowed IP passes and a denied IP is rejected for each.
 
 ## Derived tokens
 

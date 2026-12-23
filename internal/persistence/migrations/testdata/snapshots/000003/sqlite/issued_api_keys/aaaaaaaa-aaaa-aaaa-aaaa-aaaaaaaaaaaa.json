@@ -1,0 +1,45 @@
+{
+  "nid": "<test-nid>",
+  "key_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  "name": "Active Key",
+  "token_prefix": "klawu_uat",
+  "version": 2,
+  "actor_id": "user:user-1",
+  "scopes": [
+    "com.klawu.billing.read",
+    "com.klawu.billing.write"
+  ],
+  "status": 1,
+  "metadata": {
+    "env": "prod"
+  },
+  "last_used_at": "2024-01-15T11:00:00Z",
+  "expires_at": null,
+  "created_at": "2024-01-15T10:00:00Z",
+  "updated_at": "2024-01-15T10:00:00Z",
+  "rate_limit_quota": 1000,
+  "rate_limit_window": 60,
+  "revocation_reason": 0,
+  "revocation_reason_text": null,
+  "allowed_cidrs": [
+    "10.0.0.0/8"
+  ],
+  "request_id": "req-aaaa-1111",
+  "visibility": 1,
+  "secret_hash": "v2:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "token_kind": 1,
+  "policies": [
+    {
+      "permissions": [
+        "com.klawu.billing.read",
+        "com.klawu.billing.write"
+      ],
+      "organization_ids": [
+        "org-a"
+      ]
+    }
+  ],
+  "creator_id": "user-1",
+  "creator_name": "User One",
+  "creator_email": "user1@example.com"
+}

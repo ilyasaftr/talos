@@ -9,7 +9,6 @@ package jwkgen
 
 import (
 	"crypto"
-	"crypto/mldsa"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
@@ -18,42 +17,45 @@ import (
 	"github.com/cockroachdb/errors"
 	"github.com/go-jose/go-jose/v4"
 	"github.com/gofrs/uuid"
+
+	"github.com/ory/talos/internal/cnsa"
 )
 
-// GenerateSigningKeyJWKS generates a new ML-DSA-44 signing key and
+// GenerateSigningKeyJWKS generates a new ML-DSA-87 signing key and
 // returns it as a JWKS JSON string containing the private key material
 // (AKP JWK per RFC 9964), along with the assigned key ID. The key
-// includes the "sig" usage, the "ML-DSA-44" algorithm, and the
+// includes the "sig" usage, the "ML-DSA-87" algorithm, and the
 // returned key ID.
 //
-// Derived JWTs are ML-DSA-44 only since the PQ Phase 1 pass, so alg
-// must be empty or "ML-DSA-44"; EdDSA/RS256 generation was removed.
+// Derived JWTs are ML-DSA-87 only, so alg must be empty or
+// "ML-DSA-87"; no other generation exists.
 //
-// If kid is empty, the key ID is derived from the key's RFC 7638 JWK
-// thumbprint (SHA-256, base64url without padding; for AKP keys the
-// thumbprint input is {"alg","kty","pub"} per RFC 9964), so any
-// standards-compliant consumer can recompute it. If kid is non-empty,
+// If kid is empty, the key ID is derived from the key's SHA-512 JWK
+// thumbprint (base64url without padding; for AKP keys the thumbprint
+// input is {"alg","kty","pub"} per RFC 9964). Talos is internal-only,
+// so the kid uses the CNSA hash rather than the RFC 7638 SHA-256
+// thumbprint. If kid is non-empty,
 // it is used verbatim with no format validation, matching talos's
 // lookup rules.
 func GenerateSigningKeyJWKS(alg, kid string) (jwks, assignedKid string, err error) {
-	if alg != "" && alg != string(jose.MLDSA44) {
-		return "", "", errors.Errorf("unsupported signing algorithm: %s (must be ML-DSA-44)", alg)
+	if alg != "" && alg != cnsa.SignatureAlgorithm {
+		return "", "", errors.Errorf("unsupported signing algorithm: %s (must be ML-DSA-87)", alg)
 	}
 
-	priv, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	priv, err := cnsa.GenerateSigningKey()
 	if err != nil {
-		return "", "", errors.Wrap(err, "generate ML-DSA-44 key pair")
+		return "", "", errors.Wrap(err, "generate ML-DSA-87 key pair")
 	}
 
 	key := jose.JSONWebKey{
 		Key:       priv,
-		Algorithm: string(jose.MLDSA44),
+		Algorithm: cnsa.SignatureAlgorithm,
 		Use:       "sig",
 	}
 
 	finalKid := kid
 	if finalKid == "" {
-		tp, err := key.Thumbprint(crypto.SHA256)
+		tp, err := key.Thumbprint(crypto.SHA512)
 		if err != nil {
 			return "", "", errors.Wrap(err, "compute thumbprint key ID")
 		}
@@ -100,12 +102,14 @@ type HMACSecret struct {
 }
 
 // GenerateHMACSecret generates a new HMAC secret with a UUID identifier
-// and 32 random bytes (256 bits), base64url-encoded without padding.
-// The previous 32-character alphanumeric secret carried only ~165 bits;
-// the HMAC secret seeds API-key checksums, macaroons, and pagination
-// keys, so it gets full 256-bit entropy (128 bits against Grover).
+// and 64 random bytes (512 bits), base64url-encoded without padding.
+// The secret keys the format-v2 issued-key checksum (HMAC-SHA-512) and
+// derives the pagination cursor key, so it carries the full CNSA
+// HMAC-SHA-512 key size (256 bits against Grover). This is a raw
+// shared secret for secrets.hmac.current, not an HMAC JWK: Talos has
+// no symmetric signing.
 func GenerateHMACSecret() HMACSecret {
-	raw := make([]byte, 32)
+	raw := make([]byte, 64)
 	if _, err := rand.Read(raw); err != nil {
 		// crypto/rand failure is unrecoverable; a weak secret must
 		// never be issued silently.

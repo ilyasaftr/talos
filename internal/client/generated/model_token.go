@@ -1,7 +1,7 @@
 /*
 Ory Talos API
 
-Ory Talos is a high-performance API key management service. It handles the full API key lifecycle: issuing keys, verifying them at low latency, deriving short-lived tokens (JWT and Macaroon), and revoking access.  ## Authentication  `Admin*`-prefixed RPCs require admin authentication: send a bearer token in the `Authorization` header. Talos does not bundle an identity provider for the admin surface, so deploy it behind your own authentication and authorization. The self-service `RevokeApiKey` RPC is the exception: it authenticates by proof of possession (the caller supplies the raw credential secret) and needs no admin token.  ## API surfaces  Talos is a single binary with three deployment modes: **admin** (the full lifecycle and verification surface), **self-service** (only proof-of-possession self-revocation for credential holders), and **all-in-one** (both surfaces in one process). Run the admin and self-service surfaces separately to keep the privileged API off the public network.  ## Requests and responses  The API speaks JSON over HTTP. All paths are versioned under `/v2alpha1/`. Errors use the standard `google.rpc.Status` shape with a numeric `code`, a human-readable `message`, and a `details` array for machine-readable context.  ## Versioning and stability  This is `v2alpha1`. While the API is in alpha, request and response shapes may change without notice. Pin to a specific build and review the release notes before upgrading.
+Ory Talos is a high-performance API key management service. It handles the full API key lifecycle: issuing keys, verifying them at low latency, deriving short-lived JWTs, and revoking access.  ## Authentication  `Admin*`-prefixed RPCs require admin authentication: send a bearer token in the `Authorization` header. Talos does not bundle an identity provider for the admin surface, so deploy it behind your own authentication and authorization. The self-service `RevokeApiKey` RPC is the exception: it authenticates by proof of possession (the caller supplies the raw credential secret) and needs no admin token.  ## API surfaces  Talos is a single binary with three deployment modes: **admin** (the full lifecycle and verification surface), **self-service** (only proof-of-possession self-revocation for credential holders), and **all-in-one** (both surfaces in one process). Run the admin and self-service surfaces separately to keep the privileged API off the public network.  ## Requests and responses  The API speaks JSON over HTTP. All paths are versioned under `/v2alpha1/`. Errors use the standard `google.rpc.Status` shape with a numeric `code`, a human-readable `message`, and a `details` array for machine-readable context.  ## Versioning and stability  This is `v2alpha1`. While the API is in alpha, request and response shapes may change without notice. Pin to a specific build and review the release notes before upgrading.
 
 API version: v2alpha1
 */
@@ -18,13 +18,13 @@ import (
 // checks if the Token type satisfies the MappedNullable interface at compile time
 var _ MappedNullable = &Token{}
 
-// Token struct for Token
+// Token Token represents a short-lived derived ML-DSA-87 JWT.
 type Token struct {
-	// claims is the decoded token payload. For JWT, this contains the standard claims (iss, sub, aud, exp, iat, jti) plus custom claims. For macaroons, this lists the caveats. The shape is backend-dependent and should be treated as opaque diagnostic data.
+	// claims is the decoded JWT payload: the standard claims (iss, sub, aud, exp, iat, jti) plus custom claims.
 	Claims     map[string]interface{} `json:"claims,omitempty"`
 	ExpireTime *time.Time             `json:"expire_time,omitempty"`
 	Scopes     []string               `json:"scopes,omitempty"`
-	// The encoded token string. JWT tokens are signed JWS in compact serialization (header.payload.signature). Macaroons are base64-encoded binary blobs.
+	// The encoded token string: a signed JWS in compact serialization (header.payload.signature).
 	Token                *string `json:"token,omitempty"`
 	AdditionalProperties map[string]interface{}
 }

@@ -1,10 +1,10 @@
 # Default tenant configuration
 secrets:
   hmac:
-    current: "docker-compose-default-tenant-hmac-secret-32"
+    current: "docker-compose-default-tenant-hmac-secret-32-padding-to-the-64-character-minimum-0123456789"
     retired: []
 
-# Signing keys for token derivation (JWT and macaroon)
+# Signing keys for token derivation (JWT)
 credentials:
   derived_tokens:
     jwt:

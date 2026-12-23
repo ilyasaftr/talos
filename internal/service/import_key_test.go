@@ -97,18 +97,18 @@ func TestImportAPIKey(t *testing.T) {
 			errContains: "format conflicts with derived token pattern",
 		},
 		{
-			name:   "error - conflict with derived macaroon pattern",
+			name:   "error - conflict with retired v1 pattern",
 			rawKey: "mc_v1_AgETaHR0cHM6Ly9leGFtcGxlLmNvbQx4Y2FweWxvYWQ",
 			params: func(_ string) *talosv2alpha1.ImportApiKeyRequest {
 				return &talosv2alpha1.ImportApiKeyRequest{
 					RawKey:  "mc_v1_AgETaHR0cHM6Ly9leGFtcGxlLmNvbQx4Y2FweWxvYWQ",
-					Name:    "Macaroon-like Import",
+					Name:    "V1-like Import",
 					ActorId: "test",
 					Ttl:     durationpb.New(time.Hour * 24),
 				}
 			},
 			wantErr:     true,
-			errContains: "format conflicts with derived token pattern",
+			errContains: "format conflicts with issued api key pattern",
 		},
 		{
 			name:   "error - duplicate key",

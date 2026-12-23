@@ -4,10 +4,10 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**Claims** | Pointer to **map[string]interface{}** | claims is the decoded token payload. For JWT, this contains the standard claims (iss, sub, aud, exp, iat, jti) plus custom claims. For macaroons, this lists the caveats. The shape is backend-dependent and should be treated as opaque diagnostic data. | [optional] 
+**Claims** | Pointer to **map[string]interface{}** | claims is the decoded JWT payload: the standard claims (iss, sub, aud, exp, iat, jti) plus custom claims. | [optional] 
 **ExpireTime** | Pointer to **time.Time** |  | [optional] 
 **Scopes** | Pointer to **[]string** |  | [optional] 
-**Token** | Pointer to **string** | The encoded token string. JWT tokens are signed JWS in compact serialization (header.payload.signature). Macaroons are base64-encoded binary blobs. | [optional] 
+**Token** | Pointer to **string** | The encoded token string: a signed JWS in compact serialization (header.payload.signature). | [optional] 
 
 ## Methods
 

@@ -11,9 +11,9 @@ import (
 func TestRouteCredential(t *testing.T) {
 	t.Parallel()
 
-	userKey, _, _, err := GenerateAPIKey(t.Context(), "klawu_uat")
+	userKey, _, _, err := GenerateAPIKey(t.Context(), "klawu_uat", testHMACSecret)
 	require.NoError(t, err)
-	accountKey, _, _, err := GenerateAPIKey(t.Context(), "klawu_oat")
+	accountKey, _, _, err := GenerateAPIKey(t.Context(), "klawu_oat", testHMACSecret)
 	require.NoError(t, err)
 
 	// Checksum-invalid variant of a real token.
@@ -35,20 +35,20 @@ func TestRouteCredential(t *testing.T) {
 		{"malformed klawu token", "klawu_uat_short", CredentialTypeInvalid},
 		{"klawu prefix garbage", "klawu_whatever", CredentialTypeInvalid},
 		{"jwt", "eyJhbGciOiJFZERTQSJ9.eyJzdWIiOiIxIn0.signaturepart", CredentialTypeDerivedJWT},
-		{"macaroon", "mc_v1_AgETaHR0cHM6Ly9leGFtcGxlLmNvbQ", CredentialTypeDerivedMacaroon},
+		{"former macaroon shape", "mc_v1_AgETaHR0cHM6Ly9leGFtcGxlLmNvbQ", CredentialTypeInvalid},
 		{"imported", "sk_live_external_credential_123", CredentialTypeImported},
 		{"empty", "", CredentialTypeImported},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			route := RouteCredential(tt.credential, []string{"mc"})
+			route := RouteCredential(tt.credential)
 			assert.Equal(t, tt.want, route.Type)
 		})
 	}
 
-	// A macaroon-shaped token with an unknown prefix is not derived;
-	// the v1 shape routes to invalid, never to imported.
-	route := RouteCredential("unknown_v1_"+strings.Repeat("a", 30)+"_"+strings.Repeat("b", 12), []string{"mc"})
+	// A v1-shaped token is never derived or imported; it routes to
+	// invalid.
+	route := RouteCredential("unknown_v1_" + strings.Repeat("a", 30) + "_" + strings.Repeat("b", 12))
 	assert.Equal(t, CredentialTypeInvalid, route.Type)
 }

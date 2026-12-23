@@ -89,7 +89,7 @@
             "$ref": "#/components/schemas/PermissionCeiling"
           },
           "issued_api_key": {
-            "description": "IssuedApiKey represents an API key issued (generated) by Talos.\nRoot keys are opaque checksummed tokens (klawu_uat_/klawu_oat_/klawu_pat_)\nstored only as a SHA-256 hash. The pre-2026 v1 format is rejected.\nDerived tokens (JWT/Macaroon) are created via DeriveToken and are stateless (not stored).",
+            "description": "IssuedApiKey represents an API key issued (generated) by Talos.\nRoot keys are opaque checksummed tokens (klawu_uat_/klawu_oat_/klawu_pat_)\nstored only as a format-v2 HMAC-SHA-512 checksum. The pre-2026 v1\nformat is rejected. Derived JWTs are created via DeriveToken and are\nstateless (not stored).",
             "properties": {
               "actor_id": {
                 "type": "string"
@@ -291,7 +291,7 @@
             "type": "string"
           },
           "custom_claims": {
-            "description": "custom_claims is a JSON object whose entries are merged into the JWT\npayload (or macaroon caveats) at signing time. Reserved JWT claims\n(iss, sub, aud, exp, nbf, iat, jti) are rejected. Total serialized\nsize is capped at 4KB.",
+            "description": "custom_claims is a JSON object whose entries are merged into the JWT\npayload at signing time. Reserved JWT claims\n(iss, sub, aud, exp, nbf, iat, jti) are rejected. Total serialized\nsize is capped at 4KB.",
             "type": "object"
           },
           "scopes": {
@@ -319,10 +319,10 @@
       "GetJWKSResponse": {
         "properties": {
           "jwks": {
-            "description": "jwks is a JSON Web Key Set (RFC 7517). Always contains a single top-level\nfield \"keys\" whose value is an array of JWK objects. Each JWK has at\nminimum a \"kty\" (key type), \"kid\" (key ID), \"alg\" (\"ML-DSA-44\"), and\nthe AKP public key material in \"pub\" (RFC 9964).",
+            "description": "jwks is a JSON Web Key Set (RFC 7517). Always contains a single top-level\nfield \"keys\" whose value is an array of JWK objects. Each JWK has at\nminimum a \"kty\" (key type), \"kid\" (key ID), \"alg\" (\"ML-DSA-87\"), and\nthe AKP public key material in \"pub\" (RFC 9964).",
             "properties": {
               "keys": {
-                "description": "Array of JWK objects. Each key is an ML-DSA-44 AKP JWK (RFC 9964) with `kty`, `kid`, `alg`, `use`, and public key material in `pub`.",
+                "description": "Array of JWK objects. Each key is an ML-DSA-87 AKP JWK (RFC 9964) with `kty`, `kid`, `alg`, `use`, and public key material in `pub`.",
                 "items": {
                   "properties": {
                     "alg": {
@@ -359,7 +359,7 @@
         "type": "object"
       },
       "IPRestriction": {
-        "description": "IPRestriction defines IP-based access controls for an API key.\nWhen allowed_cidrs is non-empty, only requests from IPs matching at least one\nCIDR range are permitted. Empty allowed_cidrs means no IP restriction (all IPs allowed).\nIP restrictions apply to root API key and imported key verification only;\nderived tokens (JWT/macaroon) are stateless and not subject to IP checks.",
+        "description": "IPRestriction defines IP-based access controls for an API key.\nWhen allowed_cidrs is non-empty, only requests from IPs matching at least one\nCIDR range are permitted. Empty allowed_cidrs means no IP restriction (all IPs allowed).\nIP restrictions apply to root API key and imported key verification only;\nderived JWTs are stateless and not subject to IP checks.",
         "properties": {
           "allowed_cidrs": {
             "description": "allowed_cidrs is a list of CIDR ranges that are allowed to use this key.\nSupports both IPv4 (e.g., \"10.0.0.0/8\") and IPv6 (e.g., \"2001:db8::/32\").\nIf empty, all IPs are allowed (no restriction).",
@@ -606,7 +606,7 @@
         "type": "object"
       },
       "IssuedApiKey": {
-        "description": "IssuedApiKey represents an API key issued (generated) by Talos.\nRoot keys are opaque checksummed tokens (klawu_uat_/klawu_oat_/klawu_pat_)\nstored only as a SHA-256 hash. The pre-2026 v1 format is rejected.\nDerived tokens (JWT/Macaroon) are created via DeriveToken and are stateless (not stored).",
+        "description": "IssuedApiKey represents an API key issued (generated) by Talos.\nRoot keys are opaque checksummed tokens (klawu_uat_/klawu_oat_/klawu_pat_)\nstored only as a format-v2 HMAC-SHA-512 checksum. The pre-2026 v1\nformat is rejected. Derived JWTs are created via DeriveToken and are\nstateless (not stored).",
         "properties": {
           "actor_id": {
             "type": "string"
@@ -849,9 +849,10 @@
         "type": "object"
       },
       "Token": {
+        "description": "Token represents a short-lived derived ML-DSA-87 JWT.",
         "properties": {
           "claims": {
-            "description": "claims is the decoded token payload. For JWT, this contains the\nstandard claims (iss, sub, aud, exp, iat, jti) plus custom claims.\nFor macaroons, this lists the caveats. The shape is backend-dependent\nand should be treated as opaque diagnostic data.",
+            "description": "claims is the decoded JWT payload: the standard claims (iss, sub,\naud, exp, iat, jti) plus custom claims.",
             "type": "object"
           },
           "expire_time": {
@@ -865,20 +866,18 @@
             "type": "array"
           },
           "token": {
-            "description": "The encoded token string. JWT tokens are signed JWS in compact\nserialization (header.payload.signature). Macaroons are base64-encoded\nbinary blobs.",
+            "description": "The encoded token string: a signed JWS in compact serialization\n(header.payload.signature).",
             "type": "string"
           }
         },
-        "title": "Token represents a short-lived derived token (JWT or Macaroon)",
         "type": "object"
       },
       "TokenAlgorithm": {
         "default": "TOKEN_ALGORITHM_UNSPECIFIED",
-        "description": "- TOKEN_ALGORITHM_JWT: JWT with ML-DSA-44 (self-contained, signed)\n - TOKEN_ALGORITHM_MACAROON: Macaroon with HMAC (self-contained, caveat-based)",
+        "description": "- TOKEN_ALGORITHM_JWT: JWT with ML-DSA-87 (self-contained, signed)",
         "enum": [
           "TOKEN_ALGORITHM_UNSPECIFIED",
-          "TOKEN_ALGORITHM_JWT",
-          "TOKEN_ALGORITHM_MACAROON"
+          "TOKEN_ALGORITHM_JWT"
         ],
         "title": "TokenAlgorithm specifies the cryptographic algorithm used for derived tokens\nNote: API keys (root tokens) are always opaque; this enum is only for DeriveToken",
         "type": "string"
@@ -944,7 +943,7 @@
             "type": "string"
           },
           "credential": {
-            "title": "API key or derived token (klawu_uat_/klawu_oat_/klawu_pat_ issued token, imported key, JWT, or macaroon)",
+            "title": "API key or derived token (klawu_uat_/klawu_oat_/klawu_pat_ issued token, imported key, or JWT)",
             "type": "string"
           }
         },
@@ -986,7 +985,7 @@
             "type": "boolean"
           },
           "issuer": {
-            "description": "The configured token issuer for this project. For derived tokens (JWT/macaroon),\nthis matches the iss claim embedded in the verified token.",
+            "description": "The configured token issuer for this project. For derived JWTs,\nthis matches the iss claim embedded in the verified token.",
             "type": "string"
           },
           "key_id": {
@@ -1041,7 +1040,7 @@
     }
   },
   "info": {
-    "description": "Ory Talos is a high-performance API key management service. It handles the full API key lifecycle: issuing keys, verifying them at low latency, deriving short-lived tokens (JWT and Macaroon), and revoking access.\n\n## Authentication\n\n`Admin*`-prefixed RPCs require admin authentication: send a bearer token in the `Authorization` header. Talos does not bundle an identity provider for the admin surface, so deploy it behind your own authentication and authorization. The self-service `RevokeApiKey` RPC is the exception: it authenticates by proof of possession (the caller supplies the raw credential secret) and needs no admin token.\n\n## API surfaces\n\nTalos is a single binary with three deployment modes: **admin** (the full lifecycle and verification surface), **self-service** (only proof-of-possession self-revocation for credential holders), and **all-in-one** (both surfaces in one process). Run the admin and self-service surfaces separately to keep the privileged API off the public network.\n\n## Requests and responses\n\nThe API speaks JSON over HTTP. All paths are versioned under `/v2alpha1/`. Errors use the standard `google.rpc.Status` shape with a numeric `code`, a human-readable `message`, and a `details` array for machine-readable context.\n\n## Versioning and stability\n\nThis is `v2alpha1`. While the API is in alpha, request and response shapes may change without notice. Pin to a specific build and review the release notes before upgrading.",
+    "description": "Ory Talos is a high-performance API key management service. It handles the full API key lifecycle: issuing keys, verifying them at low latency, deriving short-lived JWTs, and revoking access.\n\n## Authentication\n\n`Admin*`-prefixed RPCs require admin authentication: send a bearer token in the `Authorization` header. Talos does not bundle an identity provider for the admin surface, so deploy it behind your own authentication and authorization. The self-service `RevokeApiKey` RPC is the exception: it authenticates by proof of possession (the caller supplies the raw credential secret) and needs no admin token.\n\n## API surfaces\n\nTalos is a single binary with three deployment modes: **admin** (the full lifecycle and verification surface), **self-service** (only proof-of-possession self-revocation for credential holders), and **all-in-one** (both surfaces in one process). Run the admin and self-service surfaces separately to keep the privileged API off the public network.\n\n## Requests and responses\n\nThe API speaks JSON over HTTP. All paths are versioned under `/v2alpha1/`. Errors use the standard `google.rpc.Status` shape with a numeric `code`, a human-readable `message`, and a `details` array for machine-readable context.\n\n## Versioning and stability\n\nThis is `v2alpha1`. While the API is in alpha, request and response shapes may change without notice. Pin to a specific build and review the release notes before upgrading.",
     "title": "Ory Talos API",
     "version": "v2alpha1"
   },
@@ -1110,7 +1109,7 @@
     },
     "/v2alpha1/admin/apiKeys:derive": {
       "post": {
-        "description": "Mints a short-lived JWT or Macaroon token from an API key. Works with both\nissued and imported keys. The derived token inherits the permissions of the\nparent API key.\n\n```http\nPOST /v2alpha1/admin/apiKeys:derive\n{\n  \"credential\": \"eyJhbGciOiJFZERTQSI...\",\n  \"ttl\": \"1h\"\n}\n```",
+        "description": "Mints a short-lived ML-DSA-87 JWT from an API key. Works with both\nissued and imported keys. The derived token inherits the permissions of the\nparent API key.\n\n```http\nPOST /v2alpha1/admin/apiKeys:derive\n{\n  \"credential\": \"eyJhbGciOiJFZERTQSI...\",\n  \"ttl\": \"1h\"\n}\n```",
         "operationId": "adminDeriveToken",
         "requestBody": {
           "content": {
@@ -1153,7 +1152,7 @@
     },
     "/v2alpha1/admin/apiKeys:verify": {
       "post": {
-        "description": "Verifies a single API key or derived token. Validates the credential's\nsignature, expiration, and revocation status. Works with any credential\ntype (issued keys, imported keys, JWT, macaroon). The verification result\nincludes decoded claims and metadata — admin access only.\n\nCache Control (HTTP Headers):\n  - Cache-Control: no-cache  - Bypasses cache read, forces fresh DB lookup\n  - Cache-Control: no-store  - Bypasses cache read AND write (never cached)\n  - Pragma: no-cache         - Same as Cache-Control: no-cache (HTTP/1.0)\n\n```http\nPOST /v2alpha1/admin/apiKeys:verify\n{\n  \"credential\": \"klawu_uat_...\"\n}\n```",
+        "description": "Verifies a single API key or derived token. Validates the credential's\nsignature, expiration, and revocation status. Works with any credential\ntype (issued keys, imported keys, JWT). The verification result\nincludes decoded claims and metadata — admin access only.\n\nCache Control (HTTP Headers):\n  - Cache-Control: no-cache  - Bypasses cache read, forces fresh DB lookup\n  - Cache-Control: no-store  - Bypasses cache read AND write (never cached)\n  - Pragma: no-cache         - Same as Cache-Control: no-cache (HTTP/1.0)\n\n```http\nPOST /v2alpha1/admin/apiKeys:verify\n{\n  \"credential\": \"klawu_uat_...\"\n}\n```",
         "operationId": "adminVerifyApiKey",
         "parameters": [
           {
@@ -1271,7 +1270,7 @@
         ]
       },
       "post": {
-        "description": "Imports an external API key into the system. Allows importing keys from\nlegacy systems or external providers. The raw key is hashed and stored\nsecurely (HMAC). Imported keys support token derivation (JWT/Macaroon)\nlike issued keys.\n\n```http\nPOST /v2alpha1/admin/importedApiKeys\n{\n  \"raw_key\": \"imported-key-EXAMPLE-not-a-real-secret\",\n  \"name\": \"Example imported key\",\n  \"actor_id\": \"user_123\"\n}\n```",
+        "description": "Imports an external API key into the system. Allows importing keys from\nlegacy systems or external providers. The raw key is hashed and stored\nsecurely (HMAC). Imported keys support token derivation (JWT)\nlike issued keys.\n\n```http\nPOST /v2alpha1/admin/importedApiKeys\n{\n  \"raw_key\": \"imported-key-EXAMPLE-not-a-real-secret\",\n  \"name\": \"Example imported key\",\n  \"actor_id\": \"user_123\"\n}\n```",
         "operationId": "adminImportApiKey",
         "requestBody": {
           "content": {
@@ -1484,7 +1483,7 @@
         "operationId": "adminDeleteImportedApiKey",
         "parameters": [
           {
-            "description": "SHA512/256 hash of the imported key (REQUIRED)",
+            "description": "SHA-512 hash of the imported key (REQUIRED)",
             "in": "path",
             "name": "key_id",
             "required": true,
@@ -1533,7 +1532,7 @@
         "operationId": "adminGetImportedApiKey",
         "parameters": [
           {
-            "description": "SHA512/256 hash of the imported key (REQUIRED)",
+            "description": "SHA-512 hash of the imported key (REQUIRED)",
             "in": "path",
             "name": "key_id",
             "required": true,
@@ -2005,7 +2004,7 @@
     },
     "/v2alpha1/apiKeys:selfRevoke": {
       "post": {
-        "description": "Proof-of-possession variant of revocation. The `Self*` prefix on the\nrequest/response messages disambiguates from the admin variants\n(`AdminRevokeIssuedApiKey` / `AdminRevokeImportedApiKey`).\n\nAllows an API key holder to revoke their own key. The caller must provide\nthe full API key secret as proof of possession. Supports issued API keys\nand imported keys. JWT and macaroon tokens cannot be self-revoked (they\nare stateless).\n\nThe PRIVILEGE_WITHDRAWN reason is not allowed for self-revocation\n(admin-only).\n\n```http\nPOST /v2alpha1/apiKeys:selfRevoke\n{\n  \"credential\": \"klawu_uat_...\",\n  \"reason\": \"REVOCATION_REASON_KEY_COMPROMISE\"\n}\n```",
+        "description": "Proof-of-possession variant of revocation. The `Self*` prefix on the\nrequest/response messages disambiguates from the admin variants\n(`AdminRevokeIssuedApiKey` / `AdminRevokeImportedApiKey`).\n\nAllows an API key holder to revoke their own key. The caller must provide\nthe full API key secret as proof of possession. Supports issued API keys\nand imported keys. Derived JWTs cannot be self-revoked (they\nare stateless).\n\nThe PRIVILEGE_WITHDRAWN reason is not allowed for self-revocation\n(admin-only).\n\n```http\nPOST /v2alpha1/apiKeys:selfRevoke\n{\n  \"credential\": \"klawu_uat_...\",\n  \"reason\": \"REVOCATION_REASON_KEY_COMPROMISE\"\n}\n```",
         "operationId": "revokeApiKey",
         "requestBody": {
           "content": {

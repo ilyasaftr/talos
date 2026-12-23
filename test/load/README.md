@@ -57,7 +57,7 @@ Tests are split into concurrent read and write scenarios that run simultaneously
 - **Get key** — fetch key details by ID
 - **List keys** — paginated key listing
 - **JWKS** — fetch `derivedKeys/jwks.json`
-- **Derive token** — JWT and macaroon derivation
+- **Derive token** — JWT derivation
 
 ### Write scenarios (~30% of VUs)
 

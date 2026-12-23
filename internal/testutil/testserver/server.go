@@ -79,19 +79,18 @@ func createMockProviderForTestServer(t *testing.T, extraOpts ...configx.OptionMo
 	keyURL := testutil.TestSigningKeyJWKSURL(t)
 
 	opts := append([]configx.OptionModifier{configx.WithValues(map[string]any{
-		config.KeySecretsHMACCurrent.String():                            "test-hmac-secret-for-api-key-checksum-validation-32chars",
-		config.KeyCredentialsAPIKeysDefaultTTL.String():                  "24h",
-		config.KeyCredentialsAPIKeysMaxTTL.String():                      "8760h", // 365*24*time.Hour
-		config.KeyCacheEnabled.String():                                  true,
-		config.KeyCacheTTL.String():                                      "5m",
-		config.KeyCredentialsAPIKeysPrefixCurrent.String():               "klawu_pat",
-		config.KeyCredentialsAPIKeysPrefixUser.String():                  "klawu_uat",
-		config.KeyCredentialsAPIKeysPrefixAccount.String():               "klawu_oat",
-		config.KeyCredentialsDerivedTokensDefaultTTL.String():            "1h",
-		config.KeyCredentialsDerivedTokensMacaroonPrefixCurrent.String(): "mc",
-		config.KeyCacheMemoryMaxSize.String():                            100 * 1024 * 1024,
-		config.KeyCacheMemoryNumCounters.String():                        10000,
-		config.KeyCredentialsDerivedTokensJWTSigningKeysURLs.String():    []string{keyURL},
+		config.KeySecretsHMACCurrent.String():                         "test-hmac-secret-for-api-key-checksum-validation-32chars-padding-to-the-64-character-minimum-0123456789",
+		config.KeyCredentialsAPIKeysDefaultTTL.String():               "24h",
+		config.KeyCredentialsAPIKeysMaxTTL.String():                   "8760h", // 365*24*time.Hour
+		config.KeyCacheEnabled.String():                               true,
+		config.KeyCacheTTL.String():                                   "5m",
+		config.KeyCredentialsAPIKeysPrefixCurrent.String():            "klawu_pat",
+		config.KeyCredentialsAPIKeysPrefixUser.String():               "klawu_uat",
+		config.KeyCredentialsAPIKeysPrefixAccount.String():            "klawu_oat",
+		config.KeyCredentialsDerivedTokensDefaultTTL.String():         "1h",
+		config.KeyCacheMemoryMaxSize.String():                         100 * 1024 * 1024,
+		config.KeyCacheMemoryNumCounters.String():                     10000,
+		config.KeyCredentialsDerivedTokensJWTSigningKeysURLs.String(): []string{keyURL},
 	})}, extraOpts...)
 	return testutil.NewTestProvider(t, opts...)
 }

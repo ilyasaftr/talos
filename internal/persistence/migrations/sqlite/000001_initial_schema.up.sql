@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS issued_api_keys
 CREATE TABLE IF NOT EXISTS imported_api_keys
 (
     nid               VARCHAR(36)  NOT NULL,
-    key_id            VARCHAR(64)  NOT NULL, -- SHA512/256 hash of the raw key
+    key_id            VARCHAR(128)  NOT NULL, -- SHA-512 hash of the raw key
     name              VARCHAR(255) NOT NULL,
     actor_id          VARCHAR(255),
     scopes            JSON         NOT NULL,

@@ -145,7 +145,7 @@ INSERT INTO imported_api_keys (
 ) RETURNING nid, key_id, name, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, token_kind, policies, creator_id, creator_name, creator_email;
 
 -- name: GetImportedAPIKeyByHash :one
--- Lookup imported key by nid and key_id (SHA512/256 hash)
+-- Lookup imported key by nid and key_id (SHA-512 hash)
 SELECT nid, key_id, name, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, token_kind, policies, creator_id, creator_name, creator_email
 FROM imported_api_keys
 WHERE nid = sqlc.arg(nid) AND key_id = sqlc.arg(key_id)
@@ -214,7 +214,7 @@ WHERE nid = sqlc.arg(nid) AND request_id = sqlc.arg(request_id)
 LIMIT 1;
 
 -- name: GetIssuedAPIKeyBySecretHash :one
--- Verification hot path: lookup by SHA-256 hash of the full token.
+-- Verification hot path: lookup by format-v2 HMAC-SHA-512 stored checksum.
 SELECT nid, key_id, name, token_prefix, version, actor_id, scopes, status, metadata, last_used_at, expires_at, created_at, updated_at, rate_limit_quota, rate_limit_window, revocation_reason, revocation_reason_text, allowed_cidrs, request_id, visibility, secret_hash, token_kind, policies, creator_id, creator_name, creator_email
 FROM issued_api_keys
 WHERE nid = sqlc.arg(nid) AND secret_hash = sqlc.arg(secret_hash)

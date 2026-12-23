@@ -23,9 +23,9 @@ func TestHMACSecretsForVerification(t *testing.T) {
 		provider := testutil.NewTestProvider(t, configx.WithValues(map[string]any{
 			"secrets": map[string]any{
 				"hmac": map[string]any{
-					"current": "hmac-secret-32chars-minimum-12345678901234",
+					"current": "hmac-secret-32chars-minimum-12345678901234-padding-to-the-64-character-minimum-0123456789",
 					"retired": []map[string]any{
-						{"value": "old-hmac-secret-32chars-1234567890123456"},
+						{"value": "old-hmac-secret-32chars-1234567890123456-padding-to-the-64-character-minimum-0123456789"},
 					},
 				},
 			},
@@ -35,8 +35,8 @@ func TestHMACSecretsForVerification(t *testing.T) {
 		secrets, err := crypto.HMACSecretsForVerification(ctx, provider)
 		require.NoError(t, err)
 		assert.Equal(t, []string{
-			"hmac-secret-32chars-minimum-12345678901234",
-			"old-hmac-secret-32chars-1234567890123456",
+			"hmac-secret-32chars-minimum-12345678901234-padding-to-the-64-character-minimum-0123456789",
+			"old-hmac-secret-32chars-1234567890123456-padding-to-the-64-character-minimum-0123456789",
 		}, secrets)
 	})
 
@@ -51,8 +51,8 @@ func TestHMACSecretsForVerification(t *testing.T) {
 		provider := testutil.NewTestProvider(t, configx.WithValues(map[string]any{
 			"secrets": map[string]any{
 				"hmac": map[string]any{
-					"current": "hmac-secret-32chars-minimum-12345678901234",
-					"retired": []any{"old-hmac-secret-32chars-1234567890123456"},
+					"current": "hmac-secret-32chars-minimum-12345678901234-padding-to-the-64-character-minimum-0123456789",
+					"retired": []any{"old-hmac-secret-32chars-1234567890123456-padding-to-the-64-character-minimum-0123456789"},
 				},
 			},
 		}))
@@ -61,8 +61,8 @@ func TestHMACSecretsForVerification(t *testing.T) {
 		secrets, err := crypto.HMACSecretsForVerification(ctx, provider)
 		require.NoError(t, err)
 		assert.Equal(t, []string{
-			"hmac-secret-32chars-minimum-12345678901234",
-			"old-hmac-secret-32chars-1234567890123456",
+			"hmac-secret-32chars-minimum-12345678901234-padding-to-the-64-character-minimum-0123456789",
+			"old-hmac-secret-32chars-1234567890123456-padding-to-the-64-character-minimum-0123456789",
 		}, secrets)
 	})
 
@@ -72,7 +72,7 @@ func TestHMACSecretsForVerification(t *testing.T) {
 		provider := testutil.NewTestProvider(t, configx.WithValues(map[string]any{
 			"secrets": map[string]any{
 				"hmac": map[string]any{
-					"current": "hmac-secret-32chars-minimum-12345678901234",
+					"current": "hmac-secret-32chars-minimum-12345678901234-padding-to-the-64-character-minimum-0123456789",
 					"retired": []map[string]any{},
 				},
 			},
@@ -82,7 +82,7 @@ func TestHMACSecretsForVerification(t *testing.T) {
 		secrets, err := crypto.HMACSecretsForVerification(ctx, provider)
 		require.NoError(t, err)
 		assert.Equal(t, []string{
-			"hmac-secret-32chars-minimum-12345678901234",
+			"hmac-secret-32chars-minimum-12345678901234-padding-to-the-64-character-minimum-0123456789",
 		}, secrets)
 	})
 
@@ -92,10 +92,10 @@ func TestHMACSecretsForVerification(t *testing.T) {
 		provider := testutil.NewTestProvider(t, configx.WithValues(map[string]any{
 			"secrets": map[string]any{
 				"hmac": map[string]any{
-					"current": "hmac-secret-32chars-minimum-12345678901234",
+					"current": "hmac-secret-32chars-minimum-12345678901234-padding-to-the-64-character-minimum-0123456789",
 					"retired": []map[string]any{
 						{
-							"value":      "old-hmac-secret-32chars-1234567890123456",
+							"value":      "old-hmac-secret-32chars-1234567890123456-padding-to-the-64-character-minimum-0123456789",
 							"expires_at": time.Now().UTC().Add(time.Hour).Format(time.RFC3339),
 						},
 					},
@@ -107,8 +107,8 @@ func TestHMACSecretsForVerification(t *testing.T) {
 		secrets, err := crypto.HMACSecretsForVerification(ctx, provider)
 		require.NoError(t, err)
 		assert.Equal(t, []string{
-			"hmac-secret-32chars-minimum-12345678901234",
-			"old-hmac-secret-32chars-1234567890123456",
+			"hmac-secret-32chars-minimum-12345678901234-padding-to-the-64-character-minimum-0123456789",
+			"old-hmac-secret-32chars-1234567890123456-padding-to-the-64-character-minimum-0123456789",
 		}, secrets)
 	})
 
@@ -118,13 +118,13 @@ func TestHMACSecretsForVerification(t *testing.T) {
 		provider := testutil.NewTestProvider(t, configx.WithValues(map[string]any{
 			"secrets": map[string]any{
 				"hmac": map[string]any{
-					"current": "hmac-secret-32chars-minimum-12345678901234",
+					"current": "hmac-secret-32chars-minimum-12345678901234-padding-to-the-64-character-minimum-0123456789",
 					"retired": []map[string]any{
 						{
-							"value":      "expired-hmac-secret-32chars-123456789012",
+							"value":      "expired-hmac-secret-32chars-123456789012-padding-to-the-64-character-minimum-0123456789",
 							"expires_at": time.Now().UTC().Add(-time.Hour).Format(time.RFC3339),
 						},
-						{"value": "kept-hmac-secret-32chars-12345678901234567"},
+						{"value": "kept-hmac-secret-32chars-12345678901234567-padding-to-the-64-character-minimum-0123456789"},
 					},
 				},
 			},
@@ -134,8 +134,8 @@ func TestHMACSecretsForVerification(t *testing.T) {
 		secrets, err := crypto.HMACSecretsForVerification(ctx, provider)
 		require.NoError(t, err)
 		assert.Equal(t, []string{
-			"hmac-secret-32chars-minimum-12345678901234",
-			"kept-hmac-secret-32chars-12345678901234567",
+			"hmac-secret-32chars-minimum-12345678901234-padding-to-the-64-character-minimum-0123456789",
+			"kept-hmac-secret-32chars-12345678901234567-padding-to-the-64-character-minimum-0123456789",
 		}, secrets)
 	})
 
@@ -155,7 +155,7 @@ func TestHMACSecretForSigning(t *testing.T) {
 		provider := testutil.NewTestProvider(t, configx.WithValues(map[string]any{
 			"secrets": map[string]any{
 				"hmac": map[string]any{
-					"current": "hmac-secret-32chars-minimum-12345678901234",
+					"current": "hmac-secret-32chars-minimum-12345678901234-padding-to-the-64-character-minimum-0123456789",
 				},
 			},
 		}))
@@ -163,7 +163,7 @@ func TestHMACSecretForSigning(t *testing.T) {
 
 		secret, err := crypto.HMACSecretForSigning(ctx, provider)
 		require.NoError(t, err)
-		assert.Equal(t, "hmac-secret-32chars-minimum-12345678901234", secret)
+		assert.Equal(t, "hmac-secret-32chars-minimum-12345678901234-padding-to-the-64-character-minimum-0123456789", secret)
 	})
 
 	// Note: the "HMAC not configured" path is unreachable in production because

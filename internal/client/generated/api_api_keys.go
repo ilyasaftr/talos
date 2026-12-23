@@ -1,7 +1,7 @@
 /*
 Ory Talos API
 
-Ory Talos is a high-performance API key management service. It handles the full API key lifecycle: issuing keys, verifying them at low latency, deriving short-lived tokens (JWT and Macaroon), and revoking access.  ## Authentication  `Admin*`-prefixed RPCs require admin authentication: send a bearer token in the `Authorization` header. Talos does not bundle an identity provider for the admin surface, so deploy it behind your own authentication and authorization. The self-service `RevokeApiKey` RPC is the exception: it authenticates by proof of possession (the caller supplies the raw credential secret) and needs no admin token.  ## API surfaces  Talos is a single binary with three deployment modes: **admin** (the full lifecycle and verification surface), **self-service** (only proof-of-possession self-revocation for credential holders), and **all-in-one** (both surfaces in one process). Run the admin and self-service surfaces separately to keep the privileged API off the public network.  ## Requests and responses  The API speaks JSON over HTTP. All paths are versioned under `/v2alpha1/`. Errors use the standard `google.rpc.Status` shape with a numeric `code`, a human-readable `message`, and a `details` array for machine-readable context.  ## Versioning and stability  This is `v2alpha1`. While the API is in alpha, request and response shapes may change without notice. Pin to a specific build and review the release notes before upgrading.
+Ory Talos is a high-performance API key management service. It handles the full API key lifecycle: issuing keys, verifying them at low latency, deriving short-lived JWTs, and revoking access.  ## Authentication  `Admin*`-prefixed RPCs require admin authentication: send a bearer token in the `Authorization` header. Talos does not bundle an identity provider for the admin surface, so deploy it behind your own authentication and authorization. The self-service `RevokeApiKey` RPC is the exception: it authenticates by proof of possession (the caller supplies the raw credential secret) and needs no admin token.  ## API surfaces  Talos is a single binary with three deployment modes: **admin** (the full lifecycle and verification surface), **self-service** (only proof-of-possession self-revocation for credential holders), and **all-in-one** (both surfaces in one process). Run the admin and self-service surfaces separately to keep the privileged API off the public network.  ## Requests and responses  The API speaks JSON over HTTP. All paths are versioned under `/v2alpha1/`. Errors use the standard `google.rpc.Status` shape with a numeric `code`, a human-readable `message`, and a `details` array for machine-readable context.  ## Versioning and stability  This is `v2alpha1`. While the API is in alpha, request and response shapes may change without notice. Pin to a specific build and review the release notes before upgrading.
 
 API version: v2alpha1
 */
@@ -91,7 +91,7 @@ type ApiKeysAPI interface {
 		```
 
 			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@param keyId SHA512/256 hash of the imported key (REQUIRED)
+			@param keyId SHA-512 hash of the imported key (REQUIRED)
 			@return ApiKeysAPIAdminDeleteImportedApiKeyRequest
 	*/
 	AdminDeleteImportedApiKey(ctx context.Context, keyId string) ApiKeysAPIAdminDeleteImportedApiKeyRequest
@@ -103,7 +103,7 @@ type ApiKeysAPI interface {
 	/*
 			AdminDeriveToken Derive Token
 
-			Mints a short-lived JWT or Macaroon token from an API key. Works with both
+			Mints a short-lived ML-DSA-87 JWT from an API key. Works with both
 		issued and imported keys. The derived token inherits the permissions of the
 		parent API key.
 
@@ -135,7 +135,7 @@ type ApiKeysAPI interface {
 		```
 
 			@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-			@param keyId SHA512/256 hash of the imported key (REQUIRED)
+			@param keyId SHA-512 hash of the imported key (REQUIRED)
 			@return ApiKeysAPIAdminGetImportedApiKeyRequest
 	*/
 	AdminGetImportedApiKey(ctx context.Context, keyId string) ApiKeysAPIAdminGetImportedApiKeyRequest
@@ -169,7 +169,7 @@ type ApiKeysAPI interface {
 
 			Imports an external API key into the system. Allows importing keys from
 		legacy systems or external providers. The raw key is hashed and stored
-		securely (HMAC). Imported keys support token derivation (JWT/Macaroon)
+		securely (HMAC). Imported keys support token derivation (JWT)
 		like issued keys.
 
 		```http
@@ -399,7 +399,7 @@ type ApiKeysAPI interface {
 
 			Verifies a single API key or derived token. Validates the credential's
 		signature, expiration, and revocation status. Works with any credential
-		type (issued keys, imported keys, JWT, macaroon). The verification result
+		type (issued keys, imported keys, JWT). The verification result
 		includes decoded claims and metadata — admin access only.
 
 		Cache Control (HTTP Headers):
@@ -453,7 +453,7 @@ type ApiKeysAPI interface {
 
 		Allows an API key holder to revoke their own key. The caller must provide
 		the full API key secret as proof of possession. Supports issued API keys
-		and imported keys. JWT and macaroon tokens cannot be self-revoked (they
+		and imported keys. Derived JWTs cannot be self-revoked (they
 		are stateless).
 
 		The PRIVILEGE_WITHDRAWN reason is not allowed for self-revocation
@@ -795,7 +795,7 @@ DELETE /v2alpha1/admin/importedApiKeys/{key_id}
 ```
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-	@param keyId SHA512/256 hash of the imported key (REQUIRED)
+	@param keyId SHA-512 hash of the imported key (REQUIRED)
 	@return ApiKeysAPIAdminDeleteImportedApiKeyRequest
 */
 func (a *ApiKeysAPIService) AdminDeleteImportedApiKey(ctx context.Context, keyId string) ApiKeysAPIAdminDeleteImportedApiKeyRequest {
@@ -909,7 +909,7 @@ func (r ApiKeysAPIAdminDeriveTokenRequest) Execute() (*DeriveTokenResponse, *htt
 /*
 AdminDeriveToken Derive Token
 
-Mints a short-lived JWT or Macaroon token from an API key. Works with both
+Mints a short-lived ML-DSA-87 JWT from an API key. Works with both
 issued and imported keys. The derived token inherits the permissions of the
 parent API key.
 
@@ -1043,7 +1043,7 @@ GET /v2alpha1/admin/importedApiKeys/{key_id}
 ```
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-	@param keyId SHA512/256 hash of the imported key (REQUIRED)
+	@param keyId SHA-512 hash of the imported key (REQUIRED)
 	@return ApiKeysAPIAdminGetImportedApiKeyRequest
 */
 func (a *ApiKeysAPIService) AdminGetImportedApiKey(ctx context.Context, keyId string) ApiKeysAPIAdminGetImportedApiKeyRequest {
@@ -1277,7 +1277,7 @@ AdminImportApiKey Import API Key
 
 Imports an external API key into the system. Allows importing keys from
 legacy systems or external providers. The raw key is hashed and stored
-securely (HMAC). Imported keys support token derivation (JWT/Macaroon)
+securely (HMAC). Imported keys support token derivation (JWT)
 like issued keys.
 
 ```http
@@ -2561,7 +2561,7 @@ AdminVerifyApiKey Verify API Key
 
 Verifies a single API key or derived token. Validates the credential's
 signature, expiration, and revocation status. Works with any credential
-type (issued keys, imported keys, JWT, macaroon). The verification result
+type (issued keys, imported keys, JWT). The verification result
 includes decoded claims and metadata — admin access only.
 
 Cache Control (HTTP Headers):
@@ -2823,7 +2823,7 @@ request/response messages disambiguates from the admin variants
 
 Allows an API key holder to revoke their own key. The caller must provide
 the full API key secret as proof of possession. Supports issued API keys
-and imported keys. JWT and macaroon tokens cannot be self-revoked (they
+and imported keys. Derived JWTs cannot be self-revoked (they
 are stateless).
 
 The PRIVILEGE_WITHDRAWN reason is not allowed for self-revocation

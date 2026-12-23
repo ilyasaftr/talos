@@ -1,4 +1,4 @@
-// Package token provides JWT and macaroon token signing and verification.
+// Package token provides derived JWT signing and verification.
 package token
 
 import (
@@ -12,22 +12,22 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/ory/talos/internal/cnsa"
 	"github.com/ory/talos/internal/tracing"
 
 	"github.com/ory/x/otelx"
 )
 
-// Derived JWTs are ML-DSA-44 only (FIPS 204, JOSE alg "ML-DSA-44", AKP
+// Derived JWTs are ML-DSA-87 only (FIPS 204, JOSE alg "ML-DSA-87", AKP
 // JWK per RFC 9964). The previous Ed25519/RSA signing via lestrrat jwx
 // v3 was removed in the PQ Phase 1 pass: both are Shor-broken, and dev
 // phase has no compatibility window for old derived tokens (they are
 // short-lived and re-derive from the root key). go-jose v4 provides the
 // AKP JWK and JWS implementation over crypto/mldsa.
 
-// verifyJWTWithKeySet verifies an ML-DSA-44 JWT against a JWK key set
+// verifyJWTWithKeySet verifies an ML-DSA-87 JWT against a JWK key set
 // and returns claims. clockSkew is applied as leeway to the nbf ("not
-// before") and iat claims only, matching the macaroon verification
-// path: minor clock drift between the issuing node and the verifying
+// before") and iat claims only: minor clock drift between the issuing node and the verifying
 // node must not cause spurious "not yet valid" rejections on a
 // multi-node deployment. exp is checked strictly — the skew is
 // deliberately not extended to expiry, because doing so would keep
@@ -37,8 +37,8 @@ func verifyJWTWithKeySet(ctx context.Context, tokenString string, keySet jose.JS
 	defer otelx.End(span, &err)
 
 	// The allowlist is exactly one algorithm: an EdDSA/RS256/HS256 (or
-	// ML-DSA-65/87) header is rejected before any key is consulted.
-	parsed, err := jose.ParseSignedCompact(tokenString, []jose.SignatureAlgorithm{jose.MLDSA44})
+	// ML-DSA-87/65) header is rejected before any key is consulted.
+	parsed, err := jose.ParseSignedCompact(tokenString, []jose.SignatureAlgorithm{cnsa.JOSEAlgorithm})
 	if err != nil {
 		return nil, errors.Wrap(err, "parse JWT token")
 	}
@@ -57,8 +57,8 @@ func verifyJWTWithKeySet(ctx context.Context, tokenString string, keySet jose.JS
 	var payload []byte
 	var verifyErr error
 	for _, key := range candidates {
-		// Only ML-DSA-44 keys may verify, whatever the JWK claims.
-		if !isMLDSA44Key(key.Key) {
+		// Only ML-DSA-87 keys may verify, whatever the JWK claims.
+		if !cnsa.IsSigningKey(key.Key) {
 			continue
 		}
 		payload, verifyErr = parsed.Verify(key.Public().Key)
@@ -70,7 +70,7 @@ func verifyJWTWithKeySet(ctx context.Context, tokenString string, keySet jose.JS
 		if verifyErr != nil {
 			return nil, errors.Wrap(verifyErr, "verify JWT signature")
 		}
-		return nil, errors.New("no ML-DSA-44 signing key available")
+		return nil, errors.New("no ML-DSA-87 signing key available")
 	}
 
 	claims = &Claims{}
@@ -115,35 +115,23 @@ func VerifyJWTWithKeySetAndIssuer(ctx context.Context, tokenString string, keySe
 	return claims, nil
 }
 
-// isMLDSA44Key reports whether key is an ML-DSA-44 public or private key.
-func isMLDSA44Key(key any) bool {
-	switch k := key.(type) {
-	case *mldsa.PublicKey:
-		return k != nil && k.Parameters() == mldsa.MLDSA44()
-	case *mldsa.PrivateKey:
-		return k != nil && k.PublicKey().Parameters() == mldsa.MLDSA44()
-	default:
-		return false
-	}
-}
+// JWTAlgorithmMLDSA87 is the only derived-JWT signing algorithm.
+const JWTAlgorithmMLDSA87 = cnsa.SignatureAlgorithm
 
-// JWTAlgorithmMLDSA44 is the only derived-JWT signing algorithm.
-const JWTAlgorithmMLDSA44 = "ML-DSA-44"
-
-// JWTSigner signs derived JWTs with an ML-DSA-44 private key.
+// JWTSigner signs derived JWTs with an ML-DSA-87 private key.
 type JWTSigner struct {
 	privateKey *mldsa.PrivateKey
 	kid        string
 }
 
-// NewJWTSigner creates a JWT signer. privateKey must be an ML-DSA-44
-// *mldsa.PrivateKey; anything else (Ed25519, RSA, ML-DSA-65/87) is
+// NewJWTSigner creates a JWT signer. privateKey must be an ML-DSA-87
+// *mldsa.PrivateKey; anything else (Ed25519, RSA, ML-DSA-44/65) is
 // rejected so a stale signing-keys config fails loudly at derive time
 // instead of minting a classical token.
 func NewJWTSigner(privateKey any, kid string) (*JWTSigner, error) {
 	priv, ok := privateKey.(*mldsa.PrivateKey)
-	if !ok || !isMLDSA44Key(priv) {
-		return nil, errors.Errorf("unsupported private key type %T (want ML-DSA-44 *mldsa.PrivateKey)", privateKey)
+	if !ok || !cnsa.IsSigningKey(priv) {
+		return nil, errors.Errorf("unsupported private key type %T (want ML-DSA-87 *mldsa.PrivateKey)", privateKey)
 	}
 	return &JWTSigner{privateKey: priv, kid: kid}, nil
 }
@@ -157,7 +145,7 @@ func (s *JWTSigner) Algorithm() Algorithm {
 func (s *JWTSigner) Sign(ctx context.Context, claims *Claims) (tokenString string, err error) {
 	_, span := tracing.StartWithoutNID(
 		ctx, "jwt.Sign",
-		attribute.String("algorithm", JWTAlgorithmMLDSA44),
+		attribute.String("algorithm", JWTAlgorithmMLDSA87),
 		attribute.String("token_type", string(claims.tokenType)),
 	)
 	defer otelx.End(span, &err)
@@ -169,18 +157,18 @@ func (s *JWTSigner) Sign(ctx context.Context, claims *Claims) (tokenString strin
 
 	signer, err := jose.NewSigner(
 		jose.SigningKey{
-			Algorithm: jose.MLDSA44,
+			Algorithm: cnsa.JOSEAlgorithm,
 			Key: jose.JSONWebKey{
 				Key:       s.privateKey,
 				KeyID:     s.kid,
-				Algorithm: JWTAlgorithmMLDSA44,
+				Algorithm: JWTAlgorithmMLDSA87,
 				Use:       "sig",
 			},
 		},
 		(&jose.SignerOptions{}).WithType("JWT"),
 	)
 	if err != nil {
-		return "", errors.Wrap(err, "create ML-DSA-44 signer")
+		return "", errors.Wrap(err, "create ML-DSA-87 signer")
 	}
 
 	signed, err := signer.Sign(payload)

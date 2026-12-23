@@ -20,7 +20,7 @@ func TestConfigRequiresIssuer(t *testing.T) {
 	configYAML := `
 secrets:
   hmac:
-    current: "test-hmac-secret-minimum-32-characters-long"
+    current: "test-hmac-secret-minimum-32-characters-long-padding-to-the-64-character-minimum-0123456789"
     retired: []
 `
 
@@ -46,7 +46,7 @@ func TestConfigWithIssuer(t *testing.T) {
 	configYAML := `
 secrets:
   hmac:
-    current: "test-hmac-secret-minimum-32-characters-long"
+    current: "test-hmac-secret-minimum-32-characters-long-padding-to-the-64-character-minimum-0123456789"
     retired: []
 credentials:
   issuer: "https://test.talos.local"

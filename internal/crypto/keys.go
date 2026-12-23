@@ -3,8 +3,9 @@ package crypto
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/hex"
 	"hash/crc32"
 	"regexp"
@@ -42,9 +43,10 @@ const (
 // (IEEE) over "prefix_body", base62-encoded to a fixed 6 characters,
 // so secret scanners can validate candidates offline and reject
 // false positives without calling Talos. The checksum is not a
-// security control: the full token is stored only as a SHA-256 hash
-// and verification looks the hash up, so knowing a key_id (which is
-// public in inventory APIs) does not let anyone construct a token.
+// security control: the full token is stored only as a format-v2
+// HMAC-SHA-512 checksum (see HashAPIKeySecret) and verification looks
+// that checksum up, so knowing a key_id (which is public in inventory
+// APIs) does not let anyone construct a token.
 const (
 	// TokenBodyLength is the number of base62 body characters.
 	TokenBodyLength = 40
@@ -85,9 +87,14 @@ type KeyComponents struct {
 	TokenPrefix string
 	Body        string
 	Checksum    string
-	// SecretHash is the SHA-256 hex digest of the full token; it is
-	// the only token material persisted and the verification lookup key.
+	// SecretHash is the format-v2 HMAC-SHA-512 checksum under the
+	// first (current) HMAC secret; it is the only token material
+	// persisted and the verification lookup key.
 	SecretHash string
+	// SecretHashes holds the format-v2 checksum under every supplied
+	// HMAC secret, current first then retired, so verification can
+	// look up keys issued before a secret rotation.
+	SecretHashes []string
 }
 
 // ComputeTokenChecksum returns the 6-character base62 CRC-32 checksum
@@ -103,9 +110,35 @@ func ComputeTokenChecksum(prefix, body string) string {
 	return string(out)
 }
 
-// HashAPIKeySecret returns the SHA-256 hex digest stored for a token.
-func HashAPIKeySecret(fullKey string) string {
-	sum := sha256.Sum256([]byte(fullKey))
+// issuedKeyChecksumDomain domain-separates the issued-key checksum key
+// derived from the shared HMAC secret.
+const issuedKeyChecksumDomain = "talos/issued-key/v2/checksum-key"
+
+// HashAPIKeySecret returns the format-v2 issued-key checksum stored for
+// a token: "v2:" followed by the full hex HMAC-SHA-512 tag over the
+// token, keyed by a 64-byte HKDF-SHA-512 derivation of the shared HMAC
+// secret. The secret never reaches the database, so a database breach
+// alone cannot verify candidate tokens offline. The v2 prefix makes
+// the stored format self-describing; pre-v2 stored hashes never match
+// and those keys must be reissued (dev phase, no compat shim).
+func HashAPIKeySecret(fullKey, hmacSecret string) (string, error) {
+	if err := validateHMACSecret(hmacSecret); err != nil {
+		return "", err
+	}
+	key, err := deriveKey(hmacSecret, issuedKeyChecksumDomain, 64)
+	if err != nil {
+		return "", err
+	}
+	mac := hmac.New(sha512.New, key)
+	mac.Write([]byte(fullKey))
+	return "v2:" + hex.EncodeToString(mac.Sum(nil)), nil
+}
+
+// CredentialFingerprint returns the SHA-512 hex digest of a credential.
+// It is for non-secret lookup keys (rate-limit buckets) where the raw
+// credential must not be retained; it is never stored as token material.
+func CredentialFingerprint(credential string) string {
+	sum := sha512.Sum512([]byte(credential))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -133,8 +166,8 @@ func randomBase62(n int) (string, error) {
 
 // GenerateAPIKey generates a new issued token for the given prefix.
 // It returns the full token (shown once), its public key ID, and the
-// secret hash to persist.
-func GenerateAPIKey(ctx context.Context, prefix string) (fullKey, keyID, secretHash string, err error) {
+// format-v2 checksum to persist, keyed by hmacSecret.
+func GenerateAPIKey(ctx context.Context, prefix, hmacSecret string) (fullKey, keyID, secretHash string, err error) {
 	_, span := tracing.StartWithoutNID(ctx, "crypto.GenerateAPIKey", attribute.String("prefix", prefix))
 	defer otelx.End(span, &err)
 
@@ -147,14 +180,18 @@ func GenerateAPIKey(ctx context.Context, prefix string) (fullKey, keyID, secretH
 	}
 	fullKey = prefix + "_" + body + ComputeTokenChecksum(prefix, body)
 	keyID = GenerateKeyID()
-	secretHash = HashAPIKeySecret(fullKey)
+	secretHash, err = HashAPIKeySecret(fullKey, hmacSecret)
+	if err != nil {
+		return "", "", "", err
+	}
 	span.SetAttributes(attribute.String("key_id", keyID), attribute.Int("key_length", len(fullKey)))
 	return fullKey, keyID, secretHash, nil
 }
 
-// ParseAPIKey parses and checksum-validates an issued token. A token
-// with a bad checksum is rejected here, before any database lookup.
-func ParseAPIKey(key string) (*KeyComponents, error) {
+// parseIssuedTokenShape parses and scanner-checksum-validates an issued
+// token without computing its stored checksum. Routing uses it to
+// classify credentials before any secret is consulted.
+func parseIssuedTokenShape(key string) (*KeyComponents, error) {
 	matches := apiKeyRegex.FindStringSubmatch(key)
 	if matches == nil {
 		return nil, errors.New("invalid API key format: expected <prefix>_<40 base62 chars><6 base62 checksum chars>")
@@ -164,10 +201,31 @@ func ParseAPIKey(key string) (*KeyComponents, error) {
 	if ComputeTokenChecksum(prefix, body) != checksum {
 		return nil, errors.New("invalid API key checksum")
 	}
-	return &KeyComponents{
-		TokenPrefix: prefix,
-		Body:        body,
-		Checksum:    checksum,
-		SecretHash:  HashAPIKeySecret(key),
-	}, nil
+	return &KeyComponents{TokenPrefix: prefix, Body: body, Checksum: checksum}, nil
+}
+
+// ParseAPIKey parses and checksum-validates an issued token and computes
+// its format-v2 stored checksum under each supplied HMAC secret
+// (current first, then retired). A token with a bad scanner checksum is
+// rejected here, before any database lookup. At least one secret is
+// required: without one there is no stored checksum to look up, and
+// failing closed beats falling back to an unkeyed hash.
+func ParseAPIKey(key string, hmacSecrets []string) (*KeyComponents, error) {
+	components, err := parseIssuedTokenShape(key)
+	if err != nil {
+		return nil, err
+	}
+	if len(hmacSecrets) == 0 {
+		return nil, errors.New("no HMAC secret configured for issued-key checksum")
+	}
+	components.SecretHashes = make([]string, len(hmacSecrets))
+	for i, secret := range hmacSecrets {
+		hash, err := HashAPIKeySecret(key, secret)
+		if err != nil {
+			return nil, err
+		}
+		components.SecretHashes[i] = hash
+	}
+	components.SecretHash = components.SecretHashes[0]
+	return components, nil
 }

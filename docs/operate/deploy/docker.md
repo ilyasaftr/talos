@@ -19,7 +19,7 @@ tested.
 docker run -d \
   -p 4420:4420 \
   -p 4422:4422 \
-  -e SECRETS_HMAC_CURRENT="my-secret-must-be-at-least-32-characters-long" \
+  -e SECRETS_HMAC_CURRENT="my-hmac-secret-must-be-at-least-64-bytes-long-for-the-checksum-key" \
   -e CREDENTIALS_ISSUER="http://localhost:4420" \
   -e DB_DSN="sqlite:///var/lib/talos/talos.db" \
   -v talos-data:/var/lib/talos \

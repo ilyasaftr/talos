@@ -2,10 +2,10 @@
 title: Architecture
 ---
 
-Ory Talos is an API credential service. It issues and verifies API keys, derives short-lived JWT and
-macaroon tokens from those keys, and lets credential holders revoke their own keys with proof of
-possession. This page covers the editions, the deployment shapes, and the design choices that matter
-when you adopt or operate Talos.
+Ory Talos is an API credential service. It issues and verifies API keys, derives short-lived JWTs
+from those keys, and lets credential holders revoke their own keys with proof of possession. This
+page covers the editions, the deployment shapes, and the design choices that matter when you adopt
+or operate Talos.
 
 ## What Talos does
 
@@ -68,9 +68,9 @@ but never activate it: no tenant routing is created.
 
 ## Design principles
 
-- **Stateless verification for derived tokens.** JWT and macaroon verification reads neither the
-  database nor the cache. Talos checks signatures against the configured JWKS or shared secret. This
-  lets the edge proxy and admin process scale independently of the database.
+- **Stateless verification for derived tokens.** JWT verification reads neither the database nor the
+  cache. Talos checks ML-DSA-87 signatures against the configured JWKS. This lets the edge proxy and
+  admin process scale independently of the database.
 - **Single source of truth for tenancy.** Talos derives the network ID from the request context:
   from the hostname in commercial deployments, always `uuid.Nil` in OSS. It never reads the network
   ID from request bodies or persisted records. See the [security model](./security-model.md) for the

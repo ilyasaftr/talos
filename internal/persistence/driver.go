@@ -27,7 +27,7 @@ type Persister interface {
 	GetIssuedAPIKey(ctx context.Context, keyID string) (db.IssuedApiKey, error)
 
 	// GetIssuedAPIKeyBySecretHash retrieves an issued key by the
-	// SHA-256 hash of its full token (verification hot path).
+	// format-v2 HMAC-SHA-512 stored checksum (verification hot path).
 	GetIssuedAPIKeyBySecretHash(ctx context.Context, secretHash string) (db.IssuedApiKey, error)
 
 	// GetIssuedAPIKeysBatchBySecretHash retrieves issued keys by token
@@ -129,7 +129,7 @@ type Persister interface {
 	DeleteImportedAPIKey(ctx context.Context, keyID string) error
 
 	// NOTE: Signing key operations removed - keys are now loaded from configuration
-	// See internal/crypto/keyservice.go for config-based ML-DSA-44 key loading via ory/x/fetcher and go-jose.
+	// See internal/crypto/keyservice.go for config-based ML-DSA-87 key loading via ory/x/fetcher and go-jose.
 
 	// Initialization and lifecycle
 

@@ -35,7 +35,7 @@ log:
 
 secrets:
   hmac:
-    current: "doctest-hmac-secret-for-api-key-checksum-validation-32chars"
+    current: "doctest-hmac-secret-for-api-key-checksum-validation-32chars-padding-to-the-64-character-minimum-0123456789"
 
 tracing:
   enabled: false

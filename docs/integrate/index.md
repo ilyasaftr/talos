@@ -22,16 +22,16 @@ that presents the same admin credentials.
 
 ## Common workflows
 
-| Task                                    | Endpoint                                                                    | Guide                                      |
-| --------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------ |
-| Issue a key and verify it               | `POST /v2alpha1/admin/issuedApiKeys`, `POST /v2alpha1/admin/apiKeys:verify` | [Issue and verify](./issue-and-verify.mdx) |
-| Import keys from another system         | `POST /v2alpha1/admin/importedApiKeys`                                      | [Import keys](./import-keys.mdx)           |
-| Mint short-lived JWT or macaroon tokens | `POST /v2alpha1/admin/apiKeys:derive`                                       | [Derive tokens](./derive-tokens.mdx)       |
-| Verify many credentials at once         | `POST /v2alpha1/admin/apiKeys:batchVerify`                                  | [Batch operations](./batch-operations.mdx) |
-| Update, rotate, or revoke a key         | `PATCH`, `:rotate`, `:revoke`                                               | [Key lifecycle](./key-lifecycle.mdx)       |
-| Enforce per-key rate limits             | `rate_limit_policy` on issue/update                                         | [Rate limiting](./rate-limiting.mdx)       |
-| Let key holders revoke their own key    | `POST /v2alpha1/apiKeys:selfRevoke`                                         | [Self-revocation](./self-revocation.mdx)   |
-| Handle errors and retries               | All endpoints                                                               | [Error handling](./error-handling.mdx)     |
+| Task                                 | Endpoint                                                                    | Guide                                      |
+| ------------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------ |
+| Issue a key and verify it            | `POST /v2alpha1/admin/issuedApiKeys`, `POST /v2alpha1/admin/apiKeys:verify` | [Issue and verify](./issue-and-verify.mdx) |
+| Import keys from another system      | `POST /v2alpha1/admin/importedApiKeys`                                      | [Import keys](./import-keys.mdx)           |
+| Mint short-lived JWT tokens          | `POST /v2alpha1/admin/apiKeys:derive`                                       | [Derive tokens](./derive-tokens.mdx)       |
+| Verify many credentials at once      | `POST /v2alpha1/admin/apiKeys:batchVerify`                                  | [Batch operations](./batch-operations.mdx) |
+| Update, rotate, or revoke a key      | `PATCH`, `:rotate`, `:revoke`                                               | [Key lifecycle](./key-lifecycle.mdx)       |
+| Enforce per-key rate limits          | `rate_limit_policy` on issue/update                                         | [Rate limiting](./rate-limiting.mdx)       |
+| Let key holders revoke their own key | `POST /v2alpha1/apiKeys:selfRevoke`                                         | [Self-revocation](./self-revocation.mdx)   |
+| Handle errors and retries            | All endpoints                                                               | [Error handling](./error-handling.mdx)     |
 
 ## Authentication
 

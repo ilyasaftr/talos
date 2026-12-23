@@ -4,7 +4,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**Keys** | [**[]GetJWKSResponseJwksKeysInner**](GetJWKSResponseJwksKeysInner.md) | Array of JWK objects. Each key is an ML-DSA-44 AKP JWK (RFC 9964) with &#x60;kty&#x60;, &#x60;kid&#x60;, &#x60;alg&#x60;, &#x60;use&#x60;, and public key material in &#x60;pub&#x60;. | 
+**Keys** | [**[]GetJWKSResponseJwksKeysInner**](GetJWKSResponseJwksKeysInner.md) | Array of JWK objects. Each key is an ML-DSA-87 AKP JWK (RFC 9964) with &#x60;kty&#x60;, &#x60;kid&#x60;, &#x60;alg&#x60;, &#x60;use&#x60;, and public key material in &#x60;pub&#x60;. | 
 
 ## Methods
 

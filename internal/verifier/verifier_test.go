@@ -108,19 +108,28 @@ func configureProviderForAPIKeys(ctx context.Context, t *testing.T, provider *co
 	require.NoError(t, provider.Set(ctx, config.KeySecretsHMACCurrent, hmacSecret))
 }
 
+// secretHash computes the format-v2 stored checksum for tests.
+func secretHash(fullKey, hmacSecret string) string {
+	hash, err := crypto.HashAPIKeySecret(fullKey, hmacSecret)
+	if err != nil {
+		panic(err)
+	}
+	return hash
+}
+
 // mustGenerateAndCreateAPIKey generates an API key, creates it in the DB, and returns the full key and key ID.
-func mustGenerateAndCreateAPIKey(ctx context.Context, t *testing.T, driver *sqlite.Driver, _, name, actorID string, scopes []string) (fullKey, keyID string) {
+func mustGenerateAndCreateAPIKey(ctx context.Context, t *testing.T, driver *sqlite.Driver, hmacSecret, name, actorID string, scopes []string) (fullKey, keyID string) {
 	t.Helper()
 
 	const prefix = "talos"
-	fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, prefix)
+	fullKey, keyID, secretHash, err := crypto.GenerateAPIKey(ctx, prefix, hmacSecret)
 	require.NoError(t, err)
 
 	_, err = driver.CreateIssuedAPIKey(ctx, persistencetypes.CreateIssuedAPIKeyParams{
 		KeyID:       keyID,
 		Name:        name,
 		TokenPrefix: prefix,
-		SecretHash:  crypto.HashAPIKeySecret(fullKey),
+		SecretHash:  secretHash,
 		ActorID:     actorID,
 		Scopes:      scopesToJSON(scopes),
 		Metadata:    json.RawMessage(`{}`),
@@ -200,11 +209,10 @@ func (c *testCache) buildKey(ctx context.Context, key string) string {
 func newVerifierTestProvider(t *testing.T, secret string) *config.Provider {
 	t.Helper()
 	return testutil.NewTestProvider(t, configx.WithValues(map[string]any{
-		config.KeySecretsHMACCurrent.String():                            secret,
-		config.KeyCredentialsAPIKeysPrefixCurrent.String():               "talos",
-		config.KeyCredentialsIssuer.String():                             "talos-service",
-		config.KeyCredentialsDerivedTokensMacaroonPrefixCurrent.String(): "mc",
-		config.KeyCacheTTL.String():                                      "5m",
+		config.KeySecretsHMACCurrent.String():              secret,
+		config.KeyCredentialsAPIKeysPrefixCurrent.String(): "talos",
+		config.KeyCredentialsIssuer.String():               "talos-service",
+		config.KeyCacheTTL.String():                        "5m",
 	}))
 }
 
@@ -217,18 +225,17 @@ func newDeterministicMLDSAKeyService(t *testing.T) (*crypto.KeyService, *mldsa.P
 		17, 18, 19, 20, 21, 22, 23, 24,
 		25, 26, 27, 28, 29, 30, 31, 32,
 	}
-	privateKey, err := mldsa.NewPrivateKey(mldsa.MLDSA44(), seed[:])
+	privateKey, err := mldsa.NewPrivateKey(mldsa.MLDSA87(), seed[:])
 	require.NoError(t, err)
 	keyID := "test-signing-key-1"
 
 	jwksURL := testutil.TestSigningKeyJWKSURLWithKey(t, privateKey, keyID)
 	provider := testutil.NewTestProvider(t, configx.WithValues(map[string]any{
-		config.KeySecretsHMACCurrent.String():                            "test-secret-123-must-be-32chars!",
-		config.KeyCredentialsAPIKeysPrefixCurrent.String():               "talos",
-		config.KeyCredentialsIssuer.String():                             "talos-service",
-		config.KeyCredentialsDerivedTokensMacaroonPrefixCurrent.String(): "mc",
-		config.KeyCacheTTL.String():                                      "5m",
-		config.KeyCredentialsDerivedTokensJWTSigningKeysURLs.String():    []string{jwksURL},
+		config.KeySecretsHMACCurrent.String():                         testutil.TestHMACSecret,
+		config.KeyCredentialsAPIKeysPrefixCurrent.String():            "talos",
+		config.KeyCredentialsIssuer.String():                          "talos-service",
+		config.KeyCacheTTL.String():                                   "5m",
+		config.KeyCredentialsDerivedTokensJWTSigningKeysURLs.String(): []string{jwksURL},
 	}))
 
 	keyService, err := crypto.NewKeyService(t.Context(), provider, httpx.NewResilientClient(), crypto.NoopKeyServiceMetrics())
@@ -300,26 +307,6 @@ func TestValidateKeyStatusAndExpiration(t *testing.T) {
 	}
 }
 
-// TestGetHMACSecret tests HMAC secret retrieval
-func TestGetHMACSecret(t *testing.T) {
-	t.Parallel()
-
-	ctx := t.Context()
-
-	t.Run("returns hmac secrets when configured", func(t *testing.T) {
-		t.Parallel()
-
-		provider := newVerifierTestProvider(t, "test-secret-123-must-be-32chars!")
-		verifier := &Verifier{
-			provider: provider,
-		}
-
-		secrets, err := verifier.getHMACSecrets(ctx)
-		require.NoError(t, err)
-		assert.Equal(t, [][]byte{[]byte("test-secret-123-must-be-32chars!")}, secrets)
-	})
-}
-
 // TestGetCacheTTL tests cache TTL calculation logic
 func TestGetCacheTTL(t *testing.T) {
 	t.Parallel()
@@ -330,7 +317,7 @@ func TestGetCacheTTL(t *testing.T) {
 		t.Parallel()
 
 		verifier := &Verifier{
-			provider: newVerifierTestProvider(t, "test-secret-for-test-must-32chars!!"),
+			provider: newVerifierTestProvider(t, "test-secret-for-test-must-32chars!!-padding-to-the-64-character-minimum-0123456789"),
 		}
 
 		ttl, cacheable := verifier.getCacheTTL(ctx, nil)
@@ -342,7 +329,7 @@ func TestGetCacheTTL(t *testing.T) {
 		t.Parallel()
 
 		verifier := &Verifier{
-			provider: newVerifierTestProvider(t, "test-secret-for-test-must-32chars!!"),
+			provider: newVerifierTestProvider(t, "test-secret-for-test-must-32chars!!-padding-to-the-64-character-minimum-0123456789"),
 		}
 
 		expired := time.Now().Add(-1 * time.Hour)
@@ -355,7 +342,7 @@ func TestGetCacheTTL(t *testing.T) {
 		t.Parallel()
 
 		verifier := &Verifier{
-			provider: newVerifierTestProvider(t, "test-secret-for-test-must-32chars!!"),
+			provider: newVerifierTestProvider(t, "test-secret-for-test-must-32chars!!-padding-to-the-64-character-minimum-0123456789"),
 		}
 
 		expiresSoon := time.Now().Add(500 * time.Millisecond)
@@ -368,7 +355,7 @@ func TestGetCacheTTL(t *testing.T) {
 		t.Parallel()
 
 		verifier := &Verifier{
-			provider: newVerifierTestProvider(t, "test-secret-for-test-must-32chars!!"),
+			provider: newVerifierTestProvider(t, "test-secret-for-test-must-32chars!!-padding-to-the-64-character-minimum-0123456789"),
 		}
 
 		expiresIn2Min := time.Now().Add(2 * time.Minute)
@@ -383,7 +370,7 @@ func TestGetCacheTTL(t *testing.T) {
 		t.Parallel()
 
 		verifier := &Verifier{
-			provider: newVerifierTestProvider(t, "test-secret-for-test-must-32chars!!"),
+			provider: newVerifierTestProvider(t, "test-secret-for-test-must-32chars!!-padding-to-the-64-character-minimum-0123456789"),
 		}
 
 		expiresIn1Hour := time.Now().Add(1 * time.Hour)
@@ -440,7 +427,7 @@ func TestNewVerifierFromProvider(t *testing.T) {
 
 		emitter := testutil.NewMockEmitter()
 
-		testProvider := newVerifierTestProvider(t, "test-hmac-secret-for-testing-32c")
+		testProvider := newVerifierTestProvider(t, "test-hmac-secret-for-testing-32c-padding-to-the-64-character-minimum-0123456789")
 
 		tracker := lastused.New(ctx, driver, lastused.Config{
 			QueueSize: 100, FlushSize: 100, FlushInterval: time.Hour, NumWorkers: 1,
@@ -470,7 +457,7 @@ func TestVerifyAPIKey_ValidKey(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	const hmacSecret = "test-hmac-secret-for-api-key-checksum-validation-32chars"
+	const hmacSecret = "test-hmac-secret-for-api-key-checksum-validation-32chars-padding-to-the-64-character-minimum-0123456789"
 	env := newTestVerifier(ctx, t)
 	configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
 
@@ -560,7 +547,7 @@ func TestVerifyAPIKey_CacheDisabled(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	const hmacSecret = "test-hmac-secret-for-disabled-test-32chars"
+	const hmacSecret = "test-hmac-secret-for-disabled-test-32chars-padding-to-the-64-character-minimum-0123456789"
 	testCacheInst := newTestCache()
 	env := newTestVerifierWithCache(ctx, t, testCacheInst)
 	configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
@@ -582,7 +569,7 @@ func TestVerifyAPIKey_CacheDisabled(t *testing.T) {
 	// come from the DB.
 	tampered := *result1
 	tampered.Name = "from-cache"
-	require.NoError(t, testCacheInst.Set(ctx, crypto.HashAPIKeySecret(fullKey), tampered, 5*time.Minute))
+	require.NoError(t, testCacheInst.Set(ctx, secretHash(fullKey, hmacSecret), tampered, 5*time.Minute))
 
 	result2, status2, err := env.verifier.VerifyAPIKey(ctx, fullKey)
 	require.NoError(t, err)
@@ -615,7 +602,7 @@ func TestVerifyAPIKey_CacheStatusEnabled(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	const hmacSecret = "test-hmac-secret-for-status-test-32chars1"
+	const hmacSecret = "test-hmac-secret-for-status-test-32chars1-padding-to-the-64-character-minimum-0123456789"
 	env := newTestVerifierWithCache(ctx, t, newTestCache())
 	configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
 
@@ -637,7 +624,7 @@ func TestVerifyAPIKey_CacheKeyCollisionPrevention(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	const hmacSecret = "test-hmac-secret-for-collision-test-32chars"
+	const hmacSecret = "test-hmac-secret-for-collision-test-32chars-padding-to-the-64-character-minimum-0123456789"
 	env := newTestVerifierWithCache(ctx, t, newTestCache())
 	configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
 
@@ -675,7 +662,7 @@ func TestVerifyAPIKey_CacheInvalidationRevoked(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	const hmacSecret = "test-hmac-secret-for-revoked-test-32chars"
+	const hmacSecret = "test-hmac-secret-for-revoked-test-32chars-padding-to-the-64-character-minimum-0123456789"
 	testCacheInst := newTestCache()
 	env := newTestVerifierWithCache(ctx, t, testCacheInst)
 	configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
@@ -702,7 +689,7 @@ func TestVerifyAPIKey_CacheInvalidationRevoked(t *testing.T) {
 	require.NoError(t, err)
 
 	// Manually invalidate cache to simulate cache expiry
-	err = testCacheInst.Delete(ctx, crypto.HashAPIKeySecret(fullKey))
+	err = testCacheInst.Delete(ctx, secretHash(fullKey, hmacSecret))
 	require.NoError(t, err)
 
 	// Third verification - cache miss, DB lookup returns revoked key
@@ -720,7 +707,7 @@ func TestVerifyAPIKey_CacheHitRequiresValidChecksum(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	const hmacSecret = "test-hmac-secret-for-checksum-gate-32char"
+	const hmacSecret = "test-hmac-secret-for-checksum-gate-32char-padding-to-the-64-character-minimum-0123456789"
 	testCacheInst := newTestCache()
 	env := newTestVerifierWithCache(ctx, t, testCacheInst)
 	configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
@@ -731,7 +718,7 @@ func TestVerifyAPIKey_CacheHitRequiresValidChecksum(t *testing.T) {
 	_, _, err := env.verifier.VerifyAPIKey(ctx, fullKey)
 	require.NoError(t, err)
 
-	_, found, err := testCacheInst.Get(ctx, crypto.HashAPIKeySecret(fullKey))
+	_, found, err := testCacheInst.Get(ctx, secretHash(fullKey, hmacSecret))
 	require.NoError(t, err)
 	require.True(t, found, "real key must be cached under its key_id")
 
@@ -760,7 +747,7 @@ func TestVerifyAPIKey_LookupUsesChecksumVerifiedKeyID(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	const hmacSecret = "test-hmac-secret-for-lookup-uuid-32chars1"
+	const hmacSecret = "test-hmac-secret-for-lookup-uuid-32chars1-padding-to-the-64-character-minimum-0123456789"
 	testCacheInst := newTestCache()
 	env := newTestVerifierWithCache(ctx, t, testCacheInst)
 	configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
@@ -768,7 +755,7 @@ func TestVerifyAPIKey_LookupUsesChecksumVerifiedKeyID(t *testing.T) {
 	fullKey, keyID := mustGenerateAndCreateAPIKey(ctx, t, env.driver, hmacSecret, "lookup-uuid", "owner-1", []string{"read"})
 
 	// The secret hash is the authenticated lookup/cache key.
-	components, err := crypto.ParseAPIKey(fullKey)
+	components, err := crypto.ParseAPIKey(fullKey, []string{hmacSecret})
 	require.NoError(t, err)
 
 	result, _, err := env.verifier.VerifyAPIKey(ctx, fullKey)
@@ -794,14 +781,14 @@ func TestVerifyAPIKey_CacheInvalidationExpired(t *testing.T) {
 	ctx := t.Context()
 	const (
 		prefix     = "talos"
-		hmacSecret = "test-hmac-secret-for-expired-test-32chars"
+		hmacSecret = "test-hmac-secret-for-expired-test-32chars-padding-to-the-64-character-minimum-0123456789"
 	)
 	testCacheInst := newTestCache()
 	env := newTestVerifierWithCache(ctx, t, testCacheInst)
 	configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
 
 	// Generate and create a key with short expiration
-	fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, prefix)
+	fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, prefix, hmacSecret)
 	require.NoError(t, err)
 
 	expiresAt := time.Now().UTC().Add(10 * time.Second)
@@ -809,7 +796,7 @@ func TestVerifyAPIKey_CacheInvalidationExpired(t *testing.T) {
 		KeyID:       keyID,
 		Name:        "test-key",
 		TokenPrefix: prefix,
-		SecretHash:  crypto.HashAPIKeySecret(fullKey),
+		SecretHash:  secretHash(fullKey, hmacSecret),
 		ActorID:     "owner-1",
 		Scopes:      scopesToJSON([]string{"read"}),
 		Metadata:    json.RawMessage(`{}`),
@@ -914,7 +901,7 @@ func TestVerifyAPIKey_DynamicTTL(t *testing.T) {
 }
 
 // TestVerifyAPIKey_AllCredentialTypesUseCaching verifies that all credential types
-// (API keys, imported keys, JWT, macaroon) benefit from the unified caching.
+// (issued keys, imported keys, JWT) benefit from the unified caching.
 func TestVerifyAPIKey_AllCredentialTypesUseCaching(t *testing.T) {
 	t.Parallel()
 
@@ -926,12 +913,11 @@ func TestVerifyAPIKey_AllCredentialTypesUseCaching(t *testing.T) {
 	provider := testutil.NewTestProvider(t)
 	const (
 		prefix     = "talos"
-		hmacSecret = "test-hmac-secret-for-caching-test-32chars"
+		hmacSecret = "test-hmac-secret-for-caching-test-32chars-padding-to-the-64-character-minimum-0123456789"
 	)
 	configureProviderForAPIKeys(ctx, t, provider, hmacSecret)
 	require.NoError(t, provider.Set(ctx, config.KeyCacheEnabled, true))
 	require.NoError(t, provider.Set(ctx, config.KeyCredentialsIssuer, "talos-service"))
-	require.NoError(t, provider.Set(ctx, config.KeyCredentialsDerivedTokensMacaroonPrefixCurrent, "mc"))
 
 	keyService, privateKey, signingKeyID := newDeterministicMLDSAKeyService(t)
 	testCacheInst := newTestCache()
@@ -987,7 +973,7 @@ func TestVerifyAPIKey_AllCredentialTypesUseCaching(t *testing.T) {
 			KeyID:       parentKeyID,
 			Name:        "jwt-parent",
 			TokenPrefix: prefix,
-			SecretHash:  crypto.HashAPIKeySecret(parentKeyID),
+			SecretHash:  secretHash(parentKeyID, testutil.TestHMACSecret),
 			ActorID:     "owner-jwt",
 			Scopes:      scopesToJSON([]string{"read", "write"}),
 			Metadata:    json.RawMessage(`{}`),
@@ -1027,58 +1013,6 @@ func TestVerifyAPIKey_AllCredentialTypesUseCaching(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, parentKeyID, result2.KeyID)
 	})
-
-	t.Run("session macaroon uses caching", func(t *testing.T) {
-		// Do NOT use t.Parallel() - shares driver with other subtests
-
-		// Derived macaroons are verified statelessly (signature + caveats), but the parent
-		// key lookup can be cached. This test exercises the full verification path.
-
-		parentKeyID := "55555555-5555-5555-5555-555555555555"
-		_, err := driver.CreateIssuedAPIKey(ctx, persistencetypes.CreateIssuedAPIKeyParams{
-			KeyID:       parentKeyID,
-			Name:        "macaroon-parent",
-			TokenPrefix: prefix,
-			SecretHash:  crypto.HashAPIKeySecret(parentKeyID),
-			ActorID:     "owner-macaroon",
-			Scopes:      scopesToJSON([]string{"admin"}),
-			Metadata:    json.RawMessage(`{}`),
-		})
-		require.NoError(t, err)
-
-		// Create macaroon derived token
-		now := time.Now().UTC()
-		claims := token.NewClaims()
-		claims.SetTokenID("macaroon-session-token")
-		claims.SetSubject(parentKeyID)
-		claims.SetIssuer("talos-service")
-		claims.SetIssuedAt(now)
-		claims.SetExpiration(now.Add(time.Hour))
-		claims.SetNotBefore(now)
-		claims.SetTokenType(token.TokenTypeDerived)
-		claims.SetKeyID(parentKeyID)
-		claims.SetParentID(parentKeyID)
-		claims.SetActorID("owner-macaroon")
-		claims.SetNetworkID(contextx.NetworkIDFromContext(ctx).String())
-		claims.SetScopes([]string{"admin"})
-		claims.SetMetadata(map[string]any{})
-
-		signer, err := token.NewMacaroonSigner([]byte(hmacSecret), "talos-service", "mc")
-		require.NoError(t, err)
-
-		macaroonToken, err := signer.Sign(ctx, claims)
-		require.NoError(t, err)
-
-		// First call - cache miss
-		result1, _, err := verifier.VerifyAPIKey(ctx, macaroonToken)
-		require.NoError(t, err)
-		assert.Equal(t, parentKeyID, result1.KeyID)
-
-		// Second call - cache hit
-		result2, _, err := verifier.VerifyAPIKey(ctx, macaroonToken)
-		require.NoError(t, err)
-		assert.Equal(t, parentKeyID, result2.KeyID)
-	})
 }
 
 // TestAuthenticateIssuedKey tests the authenticateIssuedKey helper function
@@ -1090,7 +1024,7 @@ func TestAuthenticateIssuedKey(t *testing.T) {
 	t.Run("valid active key succeeds", func(t *testing.T) {
 		t.Parallel()
 
-		const hmacSecret = "test-hmac-secret-for-authenticate-test-32chars"
+		const hmacSecret = "test-hmac-secret-for-authenticate-test-32chars-padding-to-the-64-character-minimum-0123456789"
 		env := newTestVerifier(ctx, t)
 		configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
 
@@ -1118,29 +1052,29 @@ func TestAuthenticateIssuedKey(t *testing.T) {
 
 		const (
 			prefix     = "talos"
-			hmacSecret = "test-hmac-secret-for-checksum-test-32chars"
+			hmacSecret = "test-hmac-secret-for-checksum-test-32chars-padding-to-the-64-character-minimum-0123456789"
 		)
 		env := newTestVerifier(ctx, t)
 		configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
 
 		// Generate a key with one secret
-		fullKey, _, _, err := crypto.GenerateAPIKey(ctx, prefix)
+		fullKey, _, _, err := crypto.GenerateAPIKey(ctx, prefix, hmacSecret)
 		require.NoError(t, err)
 
 		// But verify with a different secret (checksum mismatch)
-		require.NoError(t, env.provider.Set(ctx, config.KeySecretsHMACCurrent, "different-secret-32chars-long-12"))
+		require.NoError(t, env.provider.Set(ctx, config.KeySecretsHMACCurrent, "different-hmac-secret-padding-to-the-64-character-minimum-0123456789"))
 
 		_, err = env.verifier.authenticateIssuedKey(ctx, fullKey)
 		require.Error(t, err)
-		// Issued tokens are hash-looked-up, not HMAC-signed: an unknown
-		// token is simply not found, whatever the HMAC config says.
+		// The stored checksum is keyed by the HMAC secret, so under a
+		// different secret the token is simply not found.
 		assert.True(t, errors.Is(err, errdef.ErrAPIKeyNotFound()))
 	})
 
 	t.Run("revoked key returns error", func(t *testing.T) {
 		t.Parallel()
 
-		const hmacSecret = "test-hmac-secret-for-revoked-test-32chars"
+		const hmacSecret = "test-hmac-secret-for-revoked-test-32chars-padding-to-the-64-character-minimum-0123456789"
 		env := newTestVerifier(ctx, t)
 		configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
 
@@ -1163,12 +1097,12 @@ func TestAuthenticateIssuedKey(t *testing.T) {
 
 		const (
 			prefix     = "talos"
-			hmacSecret = "test-hmac-secret-for-expired-test-32chars"
+			hmacSecret = "test-hmac-secret-for-expired-test-32chars-padding-to-the-64-character-minimum-0123456789"
 		)
 		env := newTestVerifier(ctx, t)
 		configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
 
-		fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, prefix)
+		fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, prefix, hmacSecret)
 		require.NoError(t, err)
 
 		expiresAt := time.Now().UTC().Add(-1 * time.Hour)
@@ -1176,7 +1110,7 @@ func TestAuthenticateIssuedKey(t *testing.T) {
 			KeyID:       keyID,
 			Name:        "expired-key",
 			TokenPrefix: prefix,
-			SecretHash:  crypto.HashAPIKeySecret(fullKey),
+			SecretHash:  secretHash(fullKey, hmacSecret),
 			ActorID:     "owner-1",
 			Scopes:      scopesToJSON([]string{"read"}),
 			Metadata:    json.RawMessage(`{}`),
@@ -1194,13 +1128,13 @@ func TestAuthenticateIssuedKey(t *testing.T) {
 
 		const (
 			prefix     = "talos"
-			hmacSecret = "test-hmac-secret-for-notfound-test-32chars"
+			hmacSecret = "test-hmac-secret-for-notfound-test-32chars-padding-to-the-64-character-minimum-0123456789"
 		)
 		env := newTestVerifier(ctx, t)
 		configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
 
 		// Generate a key but don't create it in DB
-		fullKey, _, _, err := crypto.GenerateAPIKey(ctx, prefix)
+		fullKey, _, _, err := crypto.GenerateAPIKey(ctx, prefix, hmacSecret)
 		require.NoError(t, err)
 
 		_, err = env.verifier.authenticateIssuedKey(ctx, fullKey)
@@ -1294,7 +1228,7 @@ func TestVerifier_PrefixMismatch(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	const hmacSecret = "test-hmac-secret-for-prefix-mismatch-32chars"
+	const hmacSecret = "test-hmac-secret-for-prefix-mismatch-32chars-padding-to-the-64-character-minimum-0123456789"
 
 	// Verifier is configured to allow only the "talos" prefix.
 	env := newTestVerifier(ctx, t)
@@ -1303,7 +1237,7 @@ func TestVerifier_PrefixMismatch(t *testing.T) {
 	// Generate a structurally valid key with a different prefix ("other").
 	// RouteCredential will classify it as CredentialTypeIssued (v1 format),
 	// so it reaches authenticateIssuedKey and the isAllowedPrefix check.
-	fullKey, _, _, err := crypto.GenerateAPIKey(ctx, "other")
+	fullKey, _, _, err := crypto.GenerateAPIKey(ctx, "other", hmacSecret)
 	require.NoError(t, err)
 
 	_, _, verifyErr := env.verifier.VerifyAPIKey(ctx, fullKey)
@@ -1330,14 +1264,14 @@ func TestSelfRevokeAPIKey_UnitTests(t *testing.T) {
 	t.Run("issued key with invalid checksum fails authentication", func(t *testing.T) {
 		t.Parallel()
 
-		const hmacSecret = "test-hmac-secret-for-revoke-test-32chars"
+		const hmacSecret = "test-hmac-secret-for-revoke-test-32chars-padding-to-the-64-character-minimum-0123456789"
 		env := newTestVerifier(ctx, t)
 		configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
 
 		fullKey, _ := mustGenerateAndCreateAPIKey(ctx, t, env.driver, hmacSecret, "test-key", "owner-1", []string{"read"})
 
 		// Change the HMAC secret to cause checksum failure
-		require.NoError(t, env.provider.Set(ctx, config.KeySecretsHMACCurrent, "different-secret-32chars-long-12"))
+		require.NoError(t, env.provider.Set(ctx, config.KeySecretsHMACCurrent, "different-hmac-secret-padding-to-the-64-character-minimum-0123456789"))
 
 		// No oracle: self-revocation succeeds identically whether or
 		// not the credential is recognized. The real key is revoked.
@@ -1365,7 +1299,7 @@ func TestSelfRevokeAPIKey_UnitTests(t *testing.T) {
 	t.Run("issued key cache invalidated on revocation", func(t *testing.T) {
 		t.Parallel()
 
-		const hmacSecret = "test-hmac-secret-for-cache-test-32chars"
+		const hmacSecret = "test-hmac-secret-for-cache-test-32chars-padding-to-the-64-character-minimum-0123456789"
 		testCacheInst := newTestCache()
 		env := newTestVerifierWithCache(ctx, t, testCacheInst)
 		configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
@@ -1378,7 +1312,7 @@ func TestSelfRevokeAPIKey_UnitTests(t *testing.T) {
 		assert.Equal(t, int32(talosv2alpha1.KeyStatus_KEY_STATUS_ACTIVE), result.Status)
 
 		// Verify it's in cache (keyed by secret hash)
-		cachedKey, found, err := testCacheInst.Get(ctx, crypto.HashAPIKeySecret(fullKey))
+		cachedKey, found, err := testCacheInst.Get(ctx, secretHash(fullKey, hmacSecret))
 		require.NoError(t, err)
 		assert.True(t, found)
 		assert.Equal(t, keyID, cachedKey.KeyID)
@@ -1388,7 +1322,7 @@ func TestSelfRevokeAPIKey_UnitTests(t *testing.T) {
 		require.NoError(t, err)
 
 		// Verify cache was invalidated
-		_, found, err = testCacheInst.Get(ctx, crypto.HashAPIKeySecret(fullKey))
+		_, found, err = testCacheInst.Get(ctx, secretHash(fullKey, hmacSecret))
 		require.NoError(t, err)
 		assert.False(t, found, "cache should be invalidated after revocation")
 	})
@@ -1407,7 +1341,7 @@ func TestValidateIPRestriction(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	provider := newVerifierTestProvider(t, "test-hmac-secret-for-ip-test-32ch!")
+	provider := newVerifierTestProvider(t, "test-hmac-secret-for-ip-test-32ch!-padding-to-the-64-character-minimum-0123456789")
 	v := &Verifier{provider: provider}
 
 	tests := []struct {
@@ -1481,7 +1415,7 @@ func TestValidateIPRestriction_NoRequestInfo(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	provider := newVerifierTestProvider(t, "test-hmac-secret-for-ip-test-32ch!")
+	provider := newVerifierTestProvider(t, "test-hmac-secret-for-ip-test-32ch!-padding-to-the-64-character-minimum-0123456789")
 	v := &Verifier{provider: provider}
 
 	key := &db.IssuedApiKey{
@@ -1508,7 +1442,7 @@ func TestVerifyAPIKey_IPRejected_RecordedAsFailure(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = driver.Close() })
 
-	const hmacSecret = "test-hmac-secret-for-ip-fail-metric-3"
+	const hmacSecret = "test-hmac-secret-for-ip-fail-metric-3-padding-to-the-64-character-minimum-0123456789"
 	provider := newVerifierTestProvider(t, hmacSecret)
 
 	tracker := lastused.New(ctx, driver, lastused.Config{
@@ -1519,13 +1453,13 @@ func TestVerifyAPIKey_IPRejected_RecordedAsFailure(t *testing.T) {
 	m := metrics.New(prometheus.NewRegistry())
 	v := NewFromProvider(driver, provider, newNoopCache(), testutil.NewMockEmitter(), keyService, m, tracker)
 
-	fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "talos")
+	fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "talos", hmacSecret)
 	require.NoError(t, err)
 	_, err = driver.CreateIssuedAPIKey(ctx, persistencetypes.CreateIssuedAPIKeyParams{
 		KeyID:        keyID,
 		Name:         "ip-fail-metric",
 		TokenPrefix:  "talos",
-		SecretHash:   crypto.HashAPIKeySecret(fullKey),
+		SecretHash:   secretHash(fullKey, hmacSecret),
 		ActorID:      "owner-ip",
 		Scopes:       scopesToJSON([]string{"read"}),
 		Metadata:     json.RawMessage(`{}`),
@@ -1566,13 +1500,13 @@ func TestVerifyAPIKey_AdversarialCredentialInputs(t *testing.T) {
 		{name: "carriage return injection", credential: "valid\r\nX-Injected: evil"},
 		{name: "whitespace only", credential: "   \t\n  "},
 		{name: "prefix only issued", credential: "talos_"},
-		{name: "prefix only macaroon", credential: "mc_v1_"},
+		{name: "prefix only v1 shape", credential: "mc_v1_"},
 		{name: "JWT garbage three parts", credential: "not.a.jwt"},
 		{name: "JWT garbage valid-looking", credential: "eyJhbGciOiJFZERTQSJ9.eyJzdWIiOiJ0ZXN0In0.fakesig"},
 		{name: "BOM prefix", credential: "\xef\xbb\xbfsome-key"},
 		{name: "RTL override", credential: "\u202eevil-key"},
 		{name: "only dots", credential: "..."},
-		{name: "extremely long macaroon prefix", credential: "mc_v1_" + string(make([]byte, 65536))},
+		{name: "extremely long v1 prefix", credential: "mc_v1_" + string(make([]byte, 65536))},
 	}
 
 	for _, tt := range tests {
@@ -1599,7 +1533,7 @@ func TestVerifyAPIKey_CrossTenantTokenReplay(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = driver.Close() })
 
-	provider := newVerifierTestProvider(t, "test-secret-123-must-be-32chars!")
+	provider := newVerifierTestProvider(t, testutil.TestHMACSecret)
 	require.NoError(t, provider.Set(ctx, config.KeyCredentialsDerivedTokensJWTSigningKeysURLs, []string{
 		testutil.TestSigningKeyJWKSURLWithKey(t, privateKey, signingKeyID),
 	}))
@@ -1613,14 +1547,14 @@ func TestVerifyAPIKey_CrossTenantTokenReplay(t *testing.T) {
 
 	// Create a parent key in the DB under the default NID (uuid.Nil).
 	const (
-		hmacSecret  = "test-secret-123-must-be-32chars!"
+		hmacSecret  = testutil.TestHMACSecret
 		parentKeyID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 	)
 	_, err = driver.CreateIssuedAPIKey(ctx, persistencetypes.CreateIssuedAPIKeyParams{
 		KeyID:       parentKeyID,
 		Name:        "cross-tenant-parent",
 		TokenPrefix: "talos",
-		SecretHash:  crypto.HashAPIKeySecret(parentKeyID),
+		SecretHash:  secretHash(parentKeyID, testutil.TestHMACSecret),
 		ActorID:     "owner-a",
 		Scopes:      scopesToJSON([]string{"read"}),
 		Metadata:    json.RawMessage(`{}`),
@@ -1669,7 +1603,7 @@ func TestVerifyAPIKey_SignatureManipulation(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = driver.Close() })
 
-	provider := newVerifierTestProvider(t, "test-secret-123-must-be-32chars!")
+	provider := newVerifierTestProvider(t, testutil.TestHMACSecret)
 	require.NoError(t, provider.Set(ctx, config.KeyCredentialsDerivedTokensJWTSigningKeysURLs, []string{
 		testutil.TestSigningKeyJWKSURLWithKey(t, privateKey, signingKeyID),
 	}))
@@ -1686,7 +1620,7 @@ func TestVerifyAPIKey_SignatureManipulation(t *testing.T) {
 		KeyID:       parentKeyID,
 		Name:        "sig-test-parent",
 		TokenPrefix: "talos",
-		SecretHash:  crypto.HashAPIKeySecret(parentKeyID),
+		SecretHash:  secretHash(parentKeyID, testutil.TestHMACSecret),
 		ActorID:     "owner-sig",
 		Scopes:      scopesToJSON([]string{"read"}),
 		Metadata:    json.RawMessage(`{}`),
@@ -1729,7 +1663,7 @@ func TestVerifyAPIKey_SignatureManipulation(t *testing.T) {
 }
 
 // TestVerifyAPIKey_IPRestriction_AllCredentialTypes verifies that IP restrictions are
-// enforced for all four credential types: issued, imported, JWT, and macaroon.
+// enforced for all credential types: issued, imported, and JWT.
 func TestVerifyAPIKey_IPRestriction_AllCredentialTypes(t *testing.T) {
 	t.Parallel()
 
@@ -1740,7 +1674,7 @@ func TestVerifyAPIKey_IPRestriction_AllCredentialTypes(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = driver.Close() })
 
-	const hmacSecret = "test-hmac-secret-for-ip-all-types-32c"
+	const hmacSecret = "test-hmac-secret-for-ip-all-types-32c-padding-to-the-64-character-minimum-0123456789"
 	provider := newVerifierTestProvider(t, hmacSecret)
 	require.NoError(t, provider.Set(ctx, config.KeyCredentialsDerivedTokensJWTSigningKeysURLs, []string{
 		testutil.TestSigningKeyJWKSURLWithKey(t, privateKey, signingKeyID),
@@ -1781,13 +1715,13 @@ func TestVerifyAPIKey_IPRestriction_AllCredentialTypes(t *testing.T) {
 	}
 
 	t.Run("issued key — allowed IP passes", func(t *testing.T) {
-		fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "talos")
+		fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "talos", hmacSecret)
 		require.NoError(t, err)
 		_, err = driver.CreateIssuedAPIKey(ctx, persistencetypes.CreateIssuedAPIKeyParams{
 			KeyID:        keyID,
 			Name:         "ip-issued-allow",
 			TokenPrefix:  "talos",
-			SecretHash:   crypto.HashAPIKeySecret(fullKey),
+			SecretHash:   secretHash(fullKey, hmacSecret),
 			ActorID:      "owner-ip",
 			Scopes:       scopesToJSON([]string{"read"}),
 			Metadata:     json.RawMessage(`{}`),
@@ -1802,13 +1736,13 @@ func TestVerifyAPIKey_IPRestriction_AllCredentialTypes(t *testing.T) {
 	})
 
 	t.Run("issued key — denied IP rejected", func(t *testing.T) {
-		fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "talos")
+		fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "talos", hmacSecret)
 		require.NoError(t, err)
 		_, err = driver.CreateIssuedAPIKey(ctx, persistencetypes.CreateIssuedAPIKeyParams{
 			KeyID:        keyID,
 			Name:         "ip-issued-deny",
 			TokenPrefix:  "talos",
-			SecretHash:   crypto.HashAPIKeySecret(fullKey),
+			SecretHash:   secretHash(fullKey, hmacSecret),
 			ActorID:      "owner-ip",
 			Scopes:       scopesToJSON([]string{"read"}),
 			Metadata:     json.RawMessage(`{}`),
@@ -1891,36 +1825,6 @@ func TestVerifyAPIKey_IPRestriction_AllCredentialTypes(t *testing.T) {
 		require.Error(t, err)
 		assert.True(t, errors.Is(err, errdef.ErrIPNotAllowed()), "got: %v", err)
 	})
-
-	t.Run("macaroon derived token — allowed IP passes", func(t *testing.T) {
-		macSigner, err := token.NewMacaroonSigner([]byte(hmacSecret), "talos-service", "mc")
-		require.NoError(t, err)
-
-		claims := buildDerivedClaims(contextx.NetworkIDFromContext(ctx).String())
-		claims.SetTokenID("mac-ip-allow")
-		macTok, err := macSigner.Sign(ctx, claims)
-		require.NoError(t, err)
-
-		reqCtx := ctxWithRemoteAddr(ctx, allowedAddr)
-		result, _, err := v.VerifyAPIKey(reqCtx, macTok)
-		require.NoError(t, err)
-		assert.Equal(t, parentKeyID, result.KeyID)
-	})
-
-	t.Run("macaroon derived token — denied IP rejected", func(t *testing.T) {
-		macSigner, err := token.NewMacaroonSigner([]byte(hmacSecret), "talos-service", "mc")
-		require.NoError(t, err)
-
-		claims := buildDerivedClaims(contextx.NetworkIDFromContext(ctx).String())
-		claims.SetTokenID("mac-ip-deny")
-		macTok, err := macSigner.Sign(ctx, claims)
-		require.NoError(t, err)
-
-		reqCtx := ctxWithRemoteAddr(ctx, deniedAddr)
-		_, _, err = v.VerifyAPIKey(reqCtx, macTok)
-		require.Error(t, err)
-		assert.True(t, errors.Is(err, errdef.ErrIPNotAllowed()), "got: %v", err)
-	})
 }
 
 // TestVerifyAPIKey_HMACRotation verifies that a key signed with a retired HMAC secret
@@ -1930,20 +1834,20 @@ func TestVerifyAPIKey_HMACRotation(t *testing.T) {
 
 	ctx := t.Context()
 	const (
-		oldSecret = "old-hmac-secret-must-be-32-chars!!"
-		newSecret = "new-hmac-secret-must-be-32-chars!!"
+		oldSecret = "old-hmac-secret-must-be-32-chars!!-padding-to-the-64-character-minimum-0123456789"
+		newSecret = "new-hmac-secret-must-be-32-chars!!-padding-to-the-64-character-minimum-0123456789"
 	)
 
 	env := newTestVerifier(ctx, t)
 
 	// Generate key with the OLD secret.
-	fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "talos")
+	fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "talos", oldSecret)
 	require.NoError(t, err)
 	_, err = env.driver.CreateIssuedAPIKey(ctx, persistencetypes.CreateIssuedAPIKeyParams{
 		KeyID:       keyID,
 		Name:        "rotation-test-key",
 		TokenPrefix: "talos",
-		SecretHash:  crypto.HashAPIKeySecret(fullKey),
+		SecretHash:  secretHash(fullKey, oldSecret),
 		ActorID:     "owner-rotation",
 		Scopes:      scopesToJSON([]string{"read"}),
 		Metadata:    json.RawMessage(`{}`),
@@ -1972,20 +1876,20 @@ func TestVerifyAPIKey_HMACRotation_LegacyBareString(t *testing.T) {
 
 	ctx := t.Context()
 	const (
-		oldSecret = "old-hmac-secret-must-be-32-chars!!"
-		newSecret = "new-hmac-secret-must-be-32-chars!!"
+		oldSecret = "old-hmac-secret-must-be-32-chars!!-padding-to-the-64-character-minimum-0123456789"
+		newSecret = "new-hmac-secret-must-be-32-chars!!-padding-to-the-64-character-minimum-0123456789"
 	)
 
 	env := newTestVerifier(ctx, t)
 
 	// Generate key with the OLD secret.
-	fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "talos")
+	fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "talos", oldSecret)
 	require.NoError(t, err)
 	_, err = env.driver.CreateIssuedAPIKey(ctx, persistencetypes.CreateIssuedAPIKeyParams{
 		KeyID:       keyID,
 		Name:        "rotation-legacy-barestring-key",
 		TokenPrefix: "talos",
-		SecretHash:  crypto.HashAPIKeySecret(fullKey),
+		SecretHash:  secretHash(fullKey, oldSecret),
 		ActorID:     "owner-rotation",
 		Scopes:      scopesToJSON([]string{"read"}),
 		Metadata:    json.RawMessage(`{}`),
@@ -2052,8 +1956,8 @@ func TestVerifyAPIKey_HMACRetiredExpiry(t *testing.T) {
 	t.Parallel()
 
 	const (
-		oldSecret = "old-hmac-secret-must-be-32-chars!!"
-		newSecret = "new-hmac-secret-must-be-32-chars!!"
+		oldSecret = "old-hmac-secret-must-be-32-chars!!-padding-to-the-64-character-minimum-0123456789"
+		newSecret = "new-hmac-secret-must-be-32-chars!!-padding-to-the-64-character-minimum-0123456789"
 	)
 
 	for _, tc := range []struct {
@@ -2062,9 +1966,9 @@ func TestVerifyAPIKey_HMACRetiredExpiry(t *testing.T) {
 		wantVerify bool
 	}{
 		{name: "future expiry retained", expiresAt: time.Now().UTC().Add(time.Hour).Format(time.RFC3339), wantVerify: true},
-		// Issued tokens are stored as hashes, not HMAC-signed, so HMAC
-		// secret rotation/expiry no longer affects their verification.
-		{name: "past expiry still verifies by hash", expiresAt: time.Now().UTC().Add(-time.Hour).Format(time.RFC3339), wantVerify: true},
+		// The stored checksum is keyed (HMAC-SHA-512 format v2), so an
+		// expired retired secret can no longer verify keys issued under it.
+		{name: "past expiry rejected", expiresAt: time.Now().UTC().Add(-time.Hour).Format(time.RFC3339), wantVerify: false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -2072,13 +1976,13 @@ func TestVerifyAPIKey_HMACRetiredExpiry(t *testing.T) {
 			ctx := t.Context()
 			env := newTestVerifier(ctx, t)
 
-			fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "talos")
+			fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "talos", oldSecret)
 			require.NoError(t, err)
 			_, err = env.driver.CreateIssuedAPIKey(ctx, persistencetypes.CreateIssuedAPIKeyParams{
 				KeyID:       keyID,
 				Name:        "rotation-expiry-test-key",
 				TokenPrefix: "talos",
-				SecretHash:  crypto.HashAPIKeySecret(fullKey),
+				SecretHash:  secretHash(fullKey, oldSecret),
 				ActorID:     "owner-rotation",
 				Scopes:      scopesToJSON([]string{"read"}),
 				Metadata:    json.RawMessage(`{}`),
@@ -2109,7 +2013,7 @@ func mustCreateDerivedParentKey(ctx context.Context, t *testing.T, driver *sqlit
 		KeyID:       keyID,
 		Name:        "retired-issuer-parent",
 		TokenPrefix: "talos",
-		SecretHash:  crypto.HashAPIKeySecret(keyID),
+		SecretHash:  secretHash(keyID, testutil.TestHMACSecret),
 		ActorID:     actorID,
 		Scopes:      scopesToJSON([]string{"read"}),
 		Metadata:    json.RawMessage(`{}`),
@@ -2143,7 +2047,7 @@ func newRetiredIssuerVerifierWithRetired(ctx context.Context, t *testing.T, reti
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = driver.Close() })
 
-	provider := newVerifierTestProvider(t, "test-secret-123-must-be-32chars!")
+	provider := newVerifierTestProvider(t, testutil.TestHMACSecret)
 	require.NoError(t, provider.Set(ctx, config.KeyCredentialsDerivedTokensJWTSigningKeysURLs, []string{
 		testutil.TestSigningKeyJWKSURLWithKey(t, privateKey, signingKeyID),
 	}))
@@ -2217,65 +2121,6 @@ func TestVerifyDerivedJWT_RetiredIssuerExpiry(t *testing.T) {
 	}
 }
 
-// TestVerifyDerivedMacaroon_RetiredIssuerExpiry mirrors the JWT case on the
-// macaroon derived-token path.
-func TestVerifyDerivedMacaroon_RetiredIssuerExpiry(t *testing.T) {
-	t.Parallel()
-
-	const (
-		retiredIssuer = "https://retired-issuer.example.com"
-		hmacSecret    = "test-secret-123-must-be-32chars!"
-		parentKeyID   = "b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2"
-	)
-
-	for _, tc := range []struct {
-		name       string
-		expiresAt  string
-		wantVerify bool
-	}{
-		{name: "future expiry retained", expiresAt: time.Now().UTC().Add(time.Hour).Format(time.RFC3339), wantVerify: true},
-		{name: "past expiry dropped", expiresAt: time.Now().UTC().Add(-time.Hour).Format(time.RFC3339), wantVerify: false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
-			ctx := t.Context()
-			v, driver, _, _ := newRetiredIssuerVerifier(ctx, t, retiredIssuer, tc.expiresAt)
-			mustCreateDerivedParentKey(ctx, t, driver, parentKeyID, "owner-retired-mac")
-
-			macSigner, err := token.NewMacaroonSigner([]byte(hmacSecret), retiredIssuer, "mc")
-			require.NoError(t, err)
-
-			now := time.Now().UTC()
-			claims := token.NewClaims()
-			claims.SetTokenID("mac-retired-issuer")
-			claims.SetSubject(parentKeyID)
-			claims.SetIssuer(retiredIssuer)
-			claims.SetIssuedAt(now)
-			claims.SetExpiration(now.Add(time.Hour))
-			claims.SetNotBefore(now)
-			claims.SetTokenType(token.TokenTypeDerived)
-			claims.SetKeyID(parentKeyID)
-			claims.SetParentID(parentKeyID)
-			claims.SetActorID("owner-retired-mac")
-			claims.SetNetworkID(contextx.NetworkIDFromContext(ctx).String())
-			claims.SetScopes([]string{"read"})
-			claims.SetMetadata(map[string]any{})
-
-			macTok, err := macSigner.Sign(ctx, claims)
-			require.NoError(t, err)
-
-			result, _, err := v.VerifyAPIKey(ctx, macTok)
-			if tc.wantVerify {
-				require.NoError(t, err, "macaroon under an unexpired retired issuer must verify")
-				assert.Equal(t, parentKeyID, result.KeyID)
-			} else {
-				require.Error(t, err, "macaroon under an expired retired issuer must not verify")
-			}
-		})
-	}
-}
-
 // issuerLookupErrProvider embeds a real provider but forces ActiveRetiredValues to
 // fail, simulating the whole-key config unmarshal failure that
 // FilterActiveRetiredValues surfaces (see config.TestFilterActiveRetiredValues_WholeKeyUnmarshalFails).
@@ -2304,7 +2149,7 @@ func TestVerifyDerivedJWT_IssuerLookupFailsClosed(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = driver.Close() })
 
-	base := newVerifierTestProvider(t, "test-secret-123-must-be-32chars!")
+	base := newVerifierTestProvider(t, testutil.TestHMACSecret)
 	require.NoError(t, base.Set(ctx, config.KeyCredentialsDerivedTokensJWTSigningKeysURLs, []string{
 		testutil.TestSigningKeyJWKSURLWithKey(t, privateKey, signingKeyID),
 	}))
@@ -2351,18 +2196,18 @@ func TestVerifyAPIKey_PrefixRotation(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	const hmacSecret = "test-hmac-secret-prefix-rotation-32c"
+	const hmacSecret = "test-hmac-secret-prefix-rotation-32c-padding-to-the-64-character-minimum-0123456789"
 
 	env := newTestVerifier(ctx, t)
 
 	// Generate key with the old prefix "legacy".
-	fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "legacy")
+	fullKey, keyID, _, err := crypto.GenerateAPIKey(ctx, "legacy", hmacSecret)
 	require.NoError(t, err)
 	_, err = env.driver.CreateIssuedAPIKey(ctx, persistencetypes.CreateIssuedAPIKeyParams{
 		KeyID:       keyID,
 		Name:        "prefix-rotation-key",
 		TokenPrefix: "legacy",
-		SecretHash:  crypto.HashAPIKeySecret(fullKey),
+		SecretHash:  secretHash(fullKey, hmacSecret),
 		ActorID:     "owner-prefix-rotation",
 		Scopes:      scopesToJSON([]string{"read"}),
 		Metadata:    json.RawMessage(`{}`),
@@ -2407,60 +2252,6 @@ func TestVerifyAPIKey_AdversarialEyJCredential(t *testing.T) {
 			require.Error(t, err, "adversarial eyJ credential must be rejected")
 		})
 	}
-}
-
-// TestVerifyAPIKey_MacaroonNIDMismatch verifies that a macaroon derived token minted for
-// one network (NID-A) is rejected when verified in the context of another network (NID-B).
-func TestVerifyAPIKey_MacaroonNIDMismatch(t *testing.T) {
-	t.Parallel()
-
-	ctx := t.Context()
-
-	keyService, privateKey, signingKeyID := newDeterministicMLDSAKeyService(t)
-
-	driver, err := testutil.InitDriver(t, "")
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = driver.Close() })
-
-	provider := newVerifierTestProvider(t, "test-secret-123-must-be-32chars!")
-	require.NoError(t, provider.Set(ctx, config.KeyCredentialsDerivedTokensJWTSigningKeysURLs, []string{
-		testutil.TestSigningKeyJWKSURLWithKey(t, privateKey, signingKeyID),
-	}))
-
-	tracker := lastused.New(ctx, driver, lastused.Config{
-		QueueSize: 100, FlushSize: 100, FlushInterval: time.Hour, NumWorkers: 1,
-	})
-	t.Cleanup(tracker.Close)
-
-	v := NewFromProvider(driver, provider, newNoopCache(), testutil.NewMockEmitter(), keyService, metrics.New(prometheus.NewRegistry()), tracker)
-
-	// Mint a macaroon token claiming a *different* NID than the context NID.
-	differentNID := "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"
-	now := time.Now().UTC()
-
-	macSigner, err := token.NewMacaroonSigner([]byte("test-secret-123-must-be-32chars!"), "talos-service", "mc")
-	require.NoError(t, err)
-
-	claims := token.NewClaims()
-	claims.SetTokenID("mac-cross-tenant")
-	claims.SetSubject("ffffffff-ffff-ffff-ffff-ffffffffffff")
-	claims.SetIssuer("talos-service")
-	claims.SetIssuedAt(now)
-	claims.SetExpiration(now.Add(time.Hour))
-	claims.SetNotBefore(now)
-	claims.SetTokenType(token.TokenTypeDerived)
-	claims.SetKeyID("ffffffff-ffff-ffff-ffff-ffffffffffff")
-	claims.SetActorID("owner-mac-cross")
-	claims.SetNetworkID(differentNID) // NID-B, but context will be NID-A (uuid.Nil)
-	claims.SetScopes([]string{"read"})
-	claims.SetMetadata(map[string]any{})
-
-	macTok, err := macSigner.Sign(ctx, claims)
-	require.NoError(t, err)
-
-	// Verify in context with NID-A (uuid.Nil) — must fail.
-	_, _, verifyErr := v.VerifyAPIKey(ctx, macTok)
-	require.Error(t, verifyErr, "cross-tenant macaroon replay must be rejected")
 }
 
 func TestFailureEventLimiter_AllowsUpToLimit(t *testing.T) {
@@ -2544,7 +2335,7 @@ func TestBatchVerifyAPIKeys_ChecksumFailureMidBatch(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	const hmacSecret = "test-hmac-batch-checksum-fail-32chars"
+	const hmacSecret = "test-hmac-batch-checksum-fail-32chars-padding-to-the-64-character-minimum-0123456789"
 
 	env := newTestVerifier(ctx, t)
 	configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
@@ -2554,7 +2345,7 @@ func TestBatchVerifyAPIKeys_ChecksumFailureMidBatch(t *testing.T) {
 	fullKey3, keyID3 := mustGenerateAndCreateAPIKey(ctx, t, env.driver, hmacSecret, "batch-key-3", "owner-3", []string{"write"})
 
 	// Generate a key with a different HMAC secret so its checksum won't validate.
-	badKey, _, _, err := crypto.GenerateAPIKey(ctx, "talos")
+	badKey, _, _, err := crypto.GenerateAPIKey(ctx, "talos", "different-hmac-secret-padding-to-the-64-character-minimum-0123456789")
 	require.NoError(t, err)
 
 	results, err := env.verifier.BatchVerifyAPIKeys(ctx, []string{fullKey1, badKey, fullKey3})
@@ -2585,7 +2376,7 @@ func TestBatchVerifyAPIKeys_PartialDBMiss(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	const hmacSecret = "test-hmac-batch-partial-miss-32chars!"
+	const hmacSecret = "test-hmac-batch-partial-miss-32chars!-padding-to-the-64-character-minimum-0123456789"
 
 	env := newTestVerifier(ctx, t)
 	configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
@@ -2594,7 +2385,7 @@ func TestBatchVerifyAPIKeys_PartialDBMiss(t *testing.T) {
 	fullKey1, keyID1 := mustGenerateAndCreateAPIKey(ctx, t, env.driver, hmacSecret, "exists-key", "owner-exists", []string{"read"})
 
 	// Generate a second key but do NOT create it in the DB.
-	missingKey, _, _, err := crypto.GenerateAPIKey(ctx, "talos")
+	missingKey, _, _, err := crypto.GenerateAPIKey(ctx, "talos", hmacSecret)
 	require.NoError(t, err)
 
 	results, err := env.verifier.BatchVerifyAPIKeys(ctx, []string{fullKey1, missingKey})
@@ -2619,7 +2410,7 @@ func TestBatchVerifyAPIKeys_MixIssuedAndImported(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	const hmacSecret = "test-hmac-batch-mix-types-32chars!!"
+	const hmacSecret = "test-hmac-batch-mix-types-32chars!!-padding-to-the-64-character-minimum-0123456789"
 
 	env := newTestVerifier(ctx, t)
 	configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)
@@ -2652,7 +2443,7 @@ func TestBatchVerifyAPIKeys_RevokedKey(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	const hmacSecret = "test-hmac-batch-revoked-key-32chars!"
+	const hmacSecret = "test-hmac-batch-revoked-key-32chars!-padding-to-the-64-character-minimum-0123456789"
 
 	env := newTestVerifier(ctx, t)
 	configureProviderForAPIKeys(ctx, t, env.provider, hmacSecret)

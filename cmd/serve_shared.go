@@ -22,6 +22,7 @@ import (
 	"github.com/ory/x/httpx"
 
 	"github.com/ory/talos/internal/boot"
+	"github.com/ory/talos/internal/cnsa"
 	talosconfig "github.com/ory/talos/internal/config"
 	"github.com/ory/talos/internal/events"
 	"github.com/ory/talos/internal/health"
@@ -273,11 +274,11 @@ type serverTLSSettings struct {
 //     client_ca_file; peer lists without the files; or files without any
 //     peer): returns an error so startup fails closed. A peer allowlist is
 //     mandatory — a valid client certificate alone never grants access.
-//   - Fully configured: TLS 1.3 minimum, X25519MLKEM768 preferred with
-//     X25519 fallback for peers that do not offer the hybrid group, and
-//     RequireAndVerifyClientCert against the client_ca_file bundle. The
-//     bundle may hold several CAs (for example a classical and a
-//     post-quantum CA); peers issued by any of them can connect and are then
+//   - Fully configured: TLS 1.3 minimum, pure ML-KEM-1024 key
+//     establishment only (admin mTLS is Klawu-controlled on both ends,
+//     so no classical or middle hybrid group is offered), and
+//     RequireAndVerifyClientCert against the client_ca_file bundle.
+//     Peers must present ML-DSA-87 certificates and are then
 //     authorized by SAN in PeerAuthMiddleware.
 func loadServerTLSConfig(ctx context.Context, provider talosconfig.ProviderInterface) (*serverTLSSettings, *tls.Config, error) {
 	settings := &serverTLSSettings{
@@ -338,6 +339,9 @@ func loadServerTLSConfig(ctx context.Context, provider talosconfig.ProviderInter
 		return nil, nil, errors.Wrapf(err, "load server certificate from %s and key from %s",
 			talosconfig.KeyServeHTTPTLSCertFile, talosconfig.KeyServeHTTPTLSKeyFile)
 	}
+	if err := cnsa.ValidateLeafCertificate(cert); err != nil {
+		return nil, nil, errors.Wrap(err, "server certificate must carry an ML-DSA-87 leaf (refusing to serve a classical or middle-tier leaf)")
+	}
 
 	caPEM, err := os.ReadFile(settings.clientCAFile)
 	if err != nil {
@@ -351,7 +355,7 @@ func loadServerTLSConfig(ctx context.Context, provider talosconfig.ProviderInter
 
 	return settings, &tls.Config{
 		MinVersion:       tls.VersionTLS13,
-		CurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.X25519},
+		CurvePreferences: cnsa.InternalTLSGroups(),
 		Certificates:     []tls.Certificate{cert},
 		ClientAuth:       tls.RequireAndVerifyClientCert,
 		ClientCAs:        clientCAs,

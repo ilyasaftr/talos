@@ -353,12 +353,7 @@ func TestDeriveTokenCmd(t *testing.T) {
 		stdout, stderr := tc.execNoErr(t, "keys", "derive-token", apiKeySecret)
 
 		assert.Contains(t, stderr, "Token derived.")
-		// Should contain a JWT token (starts with eyJ) or Macaroon (starts with mc_v1_)
-		assert.True(
-			t,
-			strings.Contains(stdout, "eyJ") || strings.Contains(stdout, "mc_v1_"),
-			"output should contain a token",
-		)
+		assert.Contains(t, stdout, "eyJ", "output should contain a JWT")
 	})
 
 	t.Run("derive token with custom TTL", func(t *testing.T) {
@@ -370,15 +365,13 @@ func TestDeriveTokenCmd(t *testing.T) {
 		assert.Contains(t, stderr, "Token derived.")
 	})
 
-	t.Run("derive token with macaroon algorithm", func(t *testing.T) {
-		stdout, stderr := tc.execNoErr(
+	t.Run("derive token with macaroon algorithm is rejected", func(t *testing.T) {
+		_, _, err := tc.exec(
 			t, "keys", "derive-token", apiKeySecret,
 			"--algorithm", "macaroon",
 			"--ttl", "1h",
 		)
-
-		assert.Contains(t, stderr, "Token derived.")
-		assert.Contains(t, stdout, "mc_v1_")
+		require.Error(t, err)
 	})
 
 	t.Run("derive token with jwt algorithm", func(t *testing.T) {

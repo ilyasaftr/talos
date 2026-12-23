@@ -90,7 +90,7 @@ func TestGetJWKS(t *testing.T) {
 		}
 	})
 
-	t.Run("success - ML-DSA-44 AKP key format", func(t *testing.T) {
+	t.Run("success - ML-DSA-87 AKP key format", func(t *testing.T) {
 		_, v, ctx := setupTestService(t)
 		pub := newPublicForTest(t, v)
 
@@ -106,7 +106,7 @@ func TestGetJWKS(t *testing.T) {
 		kty, ok := firstKey["kty"].(string)
 		require.True(t, ok, "kty should be a string")
 		assert.Equal(t, "AKP", kty, "ML-DSA keys should have AKP key type (RFC 9964)")
-		assert.Equal(t, "ML-DSA-44", firstKey["alg"])
+		assert.Equal(t, "ML-DSA-87", firstKey["alg"])
 		assert.Contains(t, firstKey, "pub", "AKP keys should have pub")
 
 		// Should NOT contain private key material
@@ -176,7 +176,7 @@ func TestGetJWKS(t *testing.T) {
 		firstKey, ok := keys[0].(map[string]any)
 		require.True(t, ok, "key should be a map")
 
-		// Document expected key fields for ML-DSA-44 AKP
+		// Document expected key fields for ML-DSA-87 AKP
 		expectedFields := []string{"kty", "use", "kid", "alg", "pub"}
 		for _, field := range expectedFields {
 			assert.Contains(t, firstKey, field, "AKP key should contain field: %s", field)

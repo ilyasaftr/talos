@@ -400,7 +400,7 @@ func (s *APIKeyE2ETestSuite) TestObservability_VerificationFailures() {
 }
 
 // ---------------------------------------------------------------------------
-// Test 6: Derived token verification (JWT + macaroon credential types)
+// Test 6: Derived JWT verification
 // ---------------------------------------------------------------------------
 
 func (s *APIKeyE2ETestSuite) TestObservability_DerivedTokenVerification() {
@@ -424,43 +424,6 @@ func (s *APIKeyE2ETestSuite) TestObservability_DerivedTokenVerification() {
 		s.Empty(s.testServer.Emitter.EventsOfType(events.EventAPIKeyVerified), "success should not emit event")
 
 		s.Equal(1, counterVecDelta(m.VerificationAttempts, beforeSuccess, "derived_jwt", "success"), "VerificationAttempts(derived_jwt,success)")
-	})
-
-	s.Run("derive macaroon emits event with macaroon algorithm", func() {
-		_, secret := s.testServer.CreateTestAPIKey(s.T(), "obs-derive-macaroon")
-
-		s.testServer.Emitter.Reset()
-		before := snap(m.TokensMinted)
-
-		deriveReq := client.NewDeriveTokenRequest()
-		deriveReq.SetCredential(secret)
-		deriveReq.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_MACAROON)
-		s.sdkDeriveToken(ctx, deriveReq)
-
-		event := s.assertEvent(events.EventAPIKeyDerivedToken)
-		s.NotEmpty(event.KeyID)
-		s.Equal("macaroon", event.Metadata["algorithm"])
-
-		s.Equal(1, counterDelta(m.TokensMinted, before), "TokensMinted")
-	})
-
-	s.Run("verify derived macaroon increments metric without emitting event", func() {
-		_, secret := s.testServer.CreateTestAPIKey(s.T(), "obs-derive-mac-verify")
-
-		deriveReq := client.NewDeriveTokenRequest()
-		deriveReq.SetCredential(secret)
-		deriveReq.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_MACAROON)
-		deriveResp := s.sdkDeriveToken(ctx, deriveReq)
-		mac := deriveResp.Token.GetToken()
-
-		s.testServer.Emitter.Reset()
-		beforeSuccess := snapVec(m.VerificationAttempts, "derived_macaroon", "success")
-
-		s.sdkVerify(ctx, mac)
-
-		s.Empty(s.testServer.Emitter.EventsOfType(events.EventAPIKeyVerified), "success should not emit event")
-
-		s.Equal(1, counterVecDelta(m.VerificationAttempts, beforeSuccess, "derived_macaroon", "success"), "VerificationAttempts(derived_macaroon,success)")
 	})
 }
 

@@ -54,9 +54,9 @@ If `secrets.hmac.current` is unset, Ory Talos exits at startup with this message
 project has no HMAC key configured
 ```
 
-Set `secrets.hmac.current` to a string of at least 32 characters. The schema enforces
-`minLength: 32` on `secrets.hmac.current` and every entry in `secrets.hmac.retired`. Shorter values
-fail config validation before startup with a schema error that references `minLength`.
+Set `secrets.hmac.current` to a string of at least 64 bytes. The schema enforces `minLength: 32` on
+`secrets.hmac.current` and every entry in `secrets.hmac.retired`. Shorter values fail config
+validation before startup with a schema error that references `minLength`.
 
 ### Key verification returns not found
 

@@ -39,7 +39,7 @@ import (
 func TestDeriveToken_KIDHintRoutesToConfiguredKey(t *testing.T) {
 	t.Parallel()
 
-	// Build a single JWKS with two Ed25519 keys (kid-A, kid-B) and mark kid-B
+	// Build a single JWKS with two ML-DSA-87 keys (kid-A, kid-B) and mark kid-B
 	// as use="sig" so that default selection would pick kid-B. This makes the
 	// override meaningful: selecting kid-A proves the hint beats default
 	// preferences, not just the first-key fallback.
@@ -64,15 +64,14 @@ func TestDeriveToken_KIDHintRoutesToConfiguredKey(t *testing.T) {
 			t.Cleanup(func() { _ = driver.Close() })
 
 			provider := testutil.NewTestProviderWithSigningKeys(t, configx.WithValues(map[string]any{
-				config.KeySecretsHMACCurrent.String():                            "test-hmac-secret-for-api-key-hashing-minimum-32-chars",
-				config.KeyCredentialsAPIKeysDefaultTTL.String():                  "2160h",
-				config.KeyCredentialsAPIKeysMaxTTL.String():                      "8760h",
-				config.KeyCredentialsDerivedTokensDefaultTTL.String():            "1h",
-				config.KeyCredentialsAPIKeysPrefixCurrent.String():               "talos",
-				config.KeyCredentialsDerivedTokensMacaroonPrefixCurrent.String(): "mc",
-				config.KeyCacheTTL.String():                                      "5m",
-				config.KeyCredentialsDerivedTokensJWTSigningKeysURLs.String():    []string{jwksURL},
-				config.KeyCredentialsDerivedTokensJWTSigningKeyID.String():       tt.hintKID,
+				config.KeySecretsHMACCurrent.String():                         "test-hmac-secret-for-api-key-hashing-minimum-32-chars-padding-to-the-64-character-minimum-0123456789",
+				config.KeyCredentialsAPIKeysDefaultTTL.String():               "2160h",
+				config.KeyCredentialsAPIKeysMaxTTL.String():                   "8760h",
+				config.KeyCredentialsDerivedTokensDefaultTTL.String():         "1h",
+				config.KeyCredentialsAPIKeysPrefixCurrent.String():            "talos",
+				config.KeyCacheTTL.String():                                   "5m",
+				config.KeyCredentialsDerivedTokensJWTSigningKeysURLs.String(): []string{jwksURL},
+				config.KeyCredentialsDerivedTokensJWTSigningKeyID.String():    tt.hintKID,
 			}))
 
 			keyService, err := crypto.NewKeyService(ctx, provider, httpx.NewResilientClient(), crypto.NoopKeyServiceMetrics())

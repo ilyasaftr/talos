@@ -170,14 +170,6 @@ func (s *Admin) Verifier() *verifier.Verifier {
 	return s.apiKeyVerifier
 }
 
-// getMacaroonPrefixes returns all allowed macaroon prefixes (current + retired).
-func (s *Admin) getMacaroonPrefixes(ctx context.Context) []string {
-	return append(
-		[]string{cmp.Or(s.provider.String(ctx, talosconfig.KeyCredentialsDerivedTokensMacaroonPrefixCurrent), "mc")},
-		s.provider.Strings(ctx, talosconfig.KeyCredentialsDerivedTokensMacaroonPrefixRetired)...,
-	)
-}
-
 // prefixForKind returns the issued-token prefix for a token kind:
 // klawu_uat (user), klawu_oat (organization account), klawu_pat
 // (generic), each overridable in config but keeping the klawu_*
@@ -322,9 +314,14 @@ func (s *Admin) IssueApiKey(ctx context.Context, req *talosv2alpha1.IssueApiKeyR
 		return nil, err
 	}
 
-	// Generate the checksummed klawu_* token; only its hash is stored.
+	// Generate the checksummed klawu_* token; only its format-v2
+	// HMAC-SHA-512 checksum is stored.
+	hmacSecret, err := crypto.HMACSecretForSigning(ctx, s.provider)
+	if err != nil {
+		return nil, errdef.InternalError("get HMAC secret").WithWrap(errors.WithStack(err))
+	}
 	prefix := s.prefixForKind(ctx, kind)
-	apiKeyToken, keyID, secretHash, err := crypto.GenerateAPIKey(ctx, prefix)
+	apiKeyToken, keyID, secretHash, err := crypto.GenerateAPIKey(ctx, prefix, hmacSecret)
 	if err != nil {
 		return nil, errdef.InternalError("generate API key").WithWrap(errors.WithStack(err))
 	}
@@ -454,6 +451,10 @@ func (s *Admin) RotateIssuedApiKey(ctx context.Context, req *talosv2alpha1.Rotat
 	// The old key is read inside the transaction; mergeRotationParams produces the new key's
 	// parameters from the just-read old key, re-checking the mint cap
 	// against the caller ceiling. This eliminates the TOCTOU gap.
+	hmacSecret, err := crypto.HMACSecretForSigning(ctx, s.provider)
+	if err != nil {
+		return nil, errdef.InternalError("get HMAC secret").WithWrap(errors.WithStack(err))
+	}
 	var apiKeyToken, newKeyID, prefix string
 
 	rotateResult, err := s.driver.RotateIssuedAPIKeyAtomic(ctx, req.KeyId, func(oldKey db.IssuedApiKey) (persistencetypes.RotateIssuedAPIKeyParams, error) {
@@ -461,7 +462,7 @@ func (s *Admin) RotateIssuedApiKey(ctx context.Context, req *talosv2alpha1.Rotat
 
 		var genErr error
 		var secretHash string
-		apiKeyToken, newKeyID, secretHash, genErr = crypto.GenerateAPIKey(ctx, prefix)
+		apiKeyToken, newKeyID, secretHash, genErr = crypto.GenerateAPIKey(ctx, prefix, hmacSecret)
 		if genErr != nil {
 			return persistencetypes.RotateIssuedAPIKeyParams{}, errdef.InternalError("generate new API key").WithWrap(errors.WithStack(genErr))
 		}
@@ -1109,7 +1110,7 @@ func (s *Admin) ListIssuedAPIKeys(ctx context.Context, req *talosv2alpha1.ListIs
 	}, nil
 }
 
-// DeriveToken creates a short-lived JWT or Macaroon session token from a parent API key.
+// DeriveToken creates a short-lived JWT session token from a parent API key.
 //
 // Security Model: Stateless Capability Tokens
 // Derived tokens are "capability tokens" that remain valid until expiration regardless
@@ -1136,18 +1137,21 @@ func (s *Admin) ListIssuedAPIKeys(ctx context.Context, req *talosv2alpha1.ListIs
 //   - For immediate revocation, use short TTLs or implement token deny lists
 //
 // Parameters:
-//   - algorithm: "jwt" or "macaroon" for the derived token (empty defaults to "jwt")
+//   - algorithm: "jwt" only (empty defaults to "jwt")
 //   - customClaims: additional claims to merge into the token metadata (cannot override reserved claims)
 func (s *Admin) DeriveToken(ctx context.Context, req *talosv2alpha1.DeriveTokenRequest) (_ *talosv2alpha1.DeriveTokenResponse, err error) {
 	if err := s.protoValidator.Validate(req); err != nil {
 		return nil, errdef.BadRequest(err.Error())
 	}
 
-	// Normalize request fields
-	algorithm := string(token.AlgorithmJWT)
-	if req.GetAlgorithm() == talosv2alpha1.TokenAlgorithm_TOKEN_ALGORITHM_MACAROON {
-		algorithm = string(token.AlgorithmMacaroon)
+	// Derived tokens are ML-DSA-87 JWTs only. Any other algorithm
+	// value (including the removed macaroon value 2 from an old
+	// client) is rejected fail-closed.
+	if req.GetAlgorithm() != talosv2alpha1.TokenAlgorithm_TOKEN_ALGORITHM_UNSPECIFIED &&
+		req.GetAlgorithm() != talosv2alpha1.TokenAlgorithm_TOKEN_ALGORITHM_JWT {
+		return nil, errdef.BadRequest("unsupported derived token algorithm")
 	}
+	algorithm := string(token.AlgorithmJWT)
 
 	var customClaims map[string]any
 	if req.GetCustomClaims() != nil {
@@ -1210,32 +1214,15 @@ func (s *Admin) DeriveToken(ctx context.Context, req *talosv2alpha1.DeriveTokenR
 		}
 	}
 
-	// Key material selection depends on the target algorithm:
-	//   - JWT: extract the active asymmetric signing key from KeyService.
-	//   - Macaroon: fetch the shared HMAC secret. The JWT private key must
-	//     never flow into the macaroon path so verifier nodes can stay
-	//     decoupled from admin key material.
-	var (
-		privateKey any
-		kid        string
-		hmacSecret []byte
-	)
-	if algorithm == string(token.AlgorithmMacaroon) {
-		secret, err := crypto.HMACSecretForSigning(ctx, s.provider)
-		if err != nil {
-			return nil, errdef.InternalError("get HMAC secret").WithWrap(errors.WithStack(err))
-		}
-		hmacSecret = []byte(secret)
-	} else {
-		jwkKey, err := s.keyService.GetActiveSigningKey(ctx)
-		if err != nil {
-			return nil, errdef.InternalError("get signing key").WithWrap(errors.WithStack(err))
-		}
-		// KeyService guarantees ML-DSA-44; NewJWTSigner re-checks the
-		// private-key type, so a public-only key fails closed there.
-		privateKey = jwkKey.Key
-		kid = jwkKey.KeyID
+	// Key material: the active ML-DSA-87 signing key from KeyService.
+	// KeyService guarantees ML-DSA-87; NewJWTSigner re-checks the
+	// private-key type, so a public-only key fails closed there.
+	jwkKey, err := s.keyService.GetActiveSigningKey(ctx)
+	if err != nil {
+		return nil, errdef.InternalError("get signing key").WithWrap(errors.WithStack(err))
 	}
+	privateKey := jwkKey.Key
+	kid := jwkKey.KeyID
 
 	parentScopes, err := sqlutil.UnmarshalScopes(key.Scopes)
 	if err != nil {
@@ -1332,13 +1319,10 @@ func (s *Admin) DeriveToken(ctx context.Context, req *talosv2alpha1.DeriveTokenR
 
 	// Sign token based on algorithm
 	tokenString, err := token.SignDerivedToken(ctx, token.SignDerivedTokenParams{
-		Algorithm:      algorithm,
-		Claims:         claims,
-		KID:            kid,
-		PrivateKey:     privateKey,
-		HMACSecret:     hmacSecret,
-		Issuer:         issuer,
-		MacaroonPrefix: cmp.Or(s.provider.String(ctx, talosconfig.KeyCredentialsDerivedTokensMacaroonPrefixCurrent), "mc"),
+		Algorithm:  algorithm,
+		Claims:     claims,
+		KID:        kid,
+		PrivateKey: privateKey,
 	})
 	if err != nil {
 		return nil, err
@@ -1415,11 +1399,11 @@ func (s *Admin) ImportAPIKey(ctx context.Context, req *talosv2alpha1.ImportApiKe
 
 	// Format conflict detection: issued-shaped, checksum-invalid, and
 	// retired v1 tokens can never be imported.
-	route := crypto.RouteCredential(normalized.RawKey, s.getMacaroonPrefixes(ctx))
+	route := crypto.RouteCredential(normalized.RawKey)
 	if route.Type == crypto.CredentialTypeIssued || route.Type == crypto.CredentialTypeInvalid {
 		return nil, errdef.Conflict("cannot import key: format conflicts with issued api key pattern")
 	}
-	if route.Type == crypto.CredentialTypeDerivedJWT || route.Type == crypto.CredentialTypeDerivedMacaroon {
+	if route.Type == crypto.CredentialTypeDerivedJWT {
 		return nil, errdef.FailedPrecondition("cannot import key: format conflicts with derived token pattern")
 	}
 
@@ -1607,12 +1591,12 @@ func (s *Admin) BatchImportAPIKeys(ctx context.Context, req *talosv2alpha1.Batch
 		}
 		normalized.Fields.Scopes = marshalScopes(union)
 
-		route := crypto.RouteCredential(normalized.RawKey, s.getMacaroonPrefixes(ctx))
+		route := crypto.RouteCredential(normalized.RawKey)
 		if route.Type == crypto.CredentialTypeIssued || route.Type == crypto.CredentialTypeInvalid {
 			results[i] = batchImportErrorResult(i, talosv2alpha1.BatchCreateImportedApiKeysErrorCode_BATCH_CREATE_IMPORTED_API_KEYS_ERROR_FAILED_PRECONDITION, "cannot import key: format conflicts with issued api key pattern")
 			continue
 		}
-		if route.Type == crypto.CredentialTypeDerivedJWT || route.Type == crypto.CredentialTypeDerivedMacaroon {
+		if route.Type == crypto.CredentialTypeDerivedJWT {
 			results[i] = batchImportErrorResult(i, talosv2alpha1.BatchCreateImportedApiKeysErrorCode_BATCH_CREATE_IMPORTED_API_KEYS_ERROR_FAILED_PRECONDITION, "cannot import key: format conflicts with derived token pattern")
 			continue
 		}

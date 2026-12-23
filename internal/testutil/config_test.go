@@ -22,9 +22,8 @@ func TestNewTestProvider(t *testing.T) {
 	ctx := t.Context()
 
 	// Verify all default values are set correctly
-	assert.Equal(t, "test-hmac-secret-for-config-provider-32chars", provider.String(ctx, config.KeySecretsHMACCurrent))
+	assert.Equal(t, "test-hmac-secret-for-config-provider-32chars-padding-to-the-64-character-minimum-0123456789", provider.String(ctx, config.KeySecretsHMACCurrent))
 	assert.Equal(t, "klawu_pat", provider.String(ctx, config.KeyCredentialsAPIKeysPrefixCurrent))
-	assert.Equal(t, "mc", provider.String(ctx, config.KeyCredentialsDerivedTokensMacaroonPrefixCurrent))
 	assert.Equal(t, "talos-test", provider.String(ctx, config.KeyCredentialsIssuer))
 	assert.Equal(t, "noop", provider.String(ctx, config.KeyCacheType))
 	assert.Equal(t, 5*time.Minute, provider.Duration(ctx, config.KeyCacheTTL))
@@ -48,7 +47,7 @@ func TestNewTestProvider_WithCustomValues(t *testing.T) {
 
 	// Other defaults should still be set
 	assert.Equal(t, "talos-test", provider.String(ctx, config.KeyCredentialsIssuer))
-	assert.Equal(t, "test-hmac-secret-for-config-provider-32chars", provider.String(ctx, config.KeySecretsHMACCurrent))
+	assert.Equal(t, "test-hmac-secret-for-config-provider-32chars-padding-to-the-64-character-minimum-0123456789", provider.String(ctx, config.KeySecretsHMACCurrent))
 }
 
 func TestNewTestProvider_ReturnsRealProvider(t *testing.T) {

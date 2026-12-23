@@ -11,7 +11,7 @@ a no-op cache. In-memory and Redis backends are commercial-only — see
 When you enable caching, the first verification request for a key hits the database. Talos serves
 later requests from the cache until the TTL expires, without a database lookup.
 
-Derived JWT and macaroon tokens are never cached. Talos verifies them on every request.
+Derived JWT tokens are never cached. Talos verifies them on every request.
 
 ## Cache types
 

@@ -7,8 +7,7 @@ The credential types, formats, and security model behind Ory Talos.
 
 - [Architecture](architecture.mdx) — editions, deployment shapes, and the design choices that matter
   when you adopt or operate Talos
-- [Credential types](credential-types.md) — issued keys, imported keys, derived JWTs, and derived
-  macaroons
+- [Credential types](credential-types.md) — issued keys, imported keys, and derived JWTs
 - [Token format](token-format.md) — the v1 format for issued API keys
 - [Security model](security-model.md) — cryptographic primitives and tenant isolation
 - [Caching and consistency](caching.md) — verification caching and revocation propagation

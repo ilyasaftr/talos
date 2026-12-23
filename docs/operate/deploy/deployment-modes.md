@@ -84,9 +84,8 @@ you don't strip config keys. Each process needs the full configuration block (`s
 
 Use the same secrets on every process:
 
-- `secrets.hmac.current` signs API key checksums and derives the macaroon root key. If it differs
-  between processes, keys issued by one fail verification on another, and macaroons don't validate
-  across processes.
+- `secrets.hmac.current` keys the issued-key stored checksum (HMAC-SHA-512). If it differs between
+  processes, keys issued by one fail verification on another.
 - The pagination cursor key is derived from `secrets.hmac.current`, so sharing the HMAC secret keeps
   `next_page_token` values decodable across processes. There's no separate pagination secret to set.
 

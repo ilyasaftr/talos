@@ -18,11 +18,14 @@ klawu_pat_<body><checksum>   generic token
 - Prefixes are configurable (`credentials.api_keys.prefix.user`, `.account`, `.current`) but must
   keep the `klawu_*` shape in Klawu deployments so scanners can match them.
 
-Talos persists only `SHA-256(full token)` as hex. Verification parses the token, validates the
-checksum and prefix, then looks up the hash. A checksum-invalid token, a malformed `klawu_*` token,
-and any retired `{prefix}_v1_...` token are rejected with `invalid_api_key_format` and never fall
-through to the imported-key path. Importing a token with the issued shape (or the retired shape) is
-rejected as a format conflict.
+Talos persists only the format-v2 stored checksum: `v2:` plus the hex of
+`HMAC-SHA-512(checksum_key, full token)` (full 64-byte tag), where `checksum_key` is derived from
+`secrets.hmac.current` with HKDF-SHA-512 under domain `talos/issued-key/v2/checksum-key`.
+Verification parses the token, validates the scanner checksum and prefix, then looks up the stored
+checksum under the current and any retired HMAC secrets. A checksum-invalid token, a malformed
+`klawu_*` token, and any retired `{prefix}_v1_...` token are rejected with `invalid_api_key_format`
+and never fall through to the imported-key path. Importing a token with the issued shape (or the
+retired shape) is rejected as a format conflict.
 
 ## TTL and never-expire
 
@@ -102,7 +105,7 @@ verify; a limited key returns `is_valid: false` with `VERIFICATION_ERROR_RATE_LI
 - Revocation/update/rotate/delete evict the verification cache entry immediately on a shared Redis
   cache and on the local replica for the in-memory cache. Other replicas with in-memory caches may
   serve the stale entry for at most `cache.ttl` (dev: 5 minutes). Issued keys are cached under their
-  secret hash, imported keys under their key id.
+  stored checksum, imported keys under their key id.
 - `last_used_time` refreshes at most once per hour per key on successful verification (including
   cache hits), plus one async flush interval (default 5 seconds). It is accurate to roughly one hour
   and never ahead of the last successful verification.

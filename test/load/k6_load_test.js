@@ -96,11 +96,11 @@ function buildScenarios(p) {
         exec: "nidIsolation",
         tags: { scenario: "nid-isolation" },
       },
-      macaroon_derivation: {
+      jwt_derivation: {
         executor: "ramping-vus",
         stages: p.readStages,
-        exec: "macaroonDerivation",
-        tags: { scenario: "macaroon" },
+        exec: "jwtDerivation",
+        tags: { scenario: "jwt" },
       },
       pagination_cursor: {
         executor: "ramping-vus",
@@ -159,12 +159,12 @@ function buildScenarios(p) {
       exec: "nidIsolation",
       tags: { scenario: "nid-isolation" },
     },
-    macaroon_derivation: {
+    jwt_derivation: {
       executor: "constant-vus",
       vus: p.readVUs,
       duration: p.duration,
-      exec: "macaroonDerivation",
-      tags: { scenario: "macaroon" },
+      exec: "jwtDerivation",
+      tags: { scenario: "jwt" },
     },
     pagination_cursor: {
       executor: "constant-vus",
@@ -248,7 +248,7 @@ export function setup() {
     readKeys: [],
     importedReadKeys: [],
     revokedKeys: [],
-    macaroonKey: null,
+    jwtKey: null,
     batchBoundaryKeys: [],
   };
 
@@ -341,31 +341,31 @@ export function setup() {
   }
   console.log(`Created ${data.revokedKeys.length} pre-revoked keys`);
 
-  // Create 1 key dedicated to macaroon derivation testing
-  console.log("Creating macaroon test key...");
+  // Create 1 key dedicated to jwt derivation testing
+  console.log("Creating jwt test key...");
   {
     const res = http.post(
       `${BASE_URL}/v2alpha1/admin/issuedApiKeys`,
       JSON.stringify({
-        name: `Macaroon Key ${RUN_ID}`,
-        actor_id: `macaroon-${RUN_ID}`,
+        name: `JWT Key ${RUN_ID}`,
+        actor_id: `jwt-${RUN_ID}`,
         scopes: ["read", "write"],
-        metadata: { pool: "macaroon", run_id: RUN_ID },
+        metadata: { pool: "jwt", run_id: RUN_ID },
       }),
       { headers: authHeaders() },
     );
 
-    if (!check(res, { "setup: create macaroon key": (r) => r.status === 201 })) {
-      fail(`Failed to create macaroon key: ${res.status} ${res.body}`);
+    if (!check(res, { "setup: create jwt key": (r) => r.status === 201 })) {
+      fail(`Failed to create jwt key: ${res.status} ${res.body}`);
     }
 
     const body = JSON.parse(res.body);
-    data.macaroonKey = {
+    data.jwtKey = {
       keyId: body.issued_api_key.key_id,
       secret: body.secret,
     };
   }
-  console.log("Created macaroon test key");
+  console.log("Created jwt test key");
 
   // Create 100 keys for batch boundary testing
   console.log("Creating batch boundary keys...");
@@ -1252,21 +1252,21 @@ export function nidIsolation() {
 }
 
 // ============================================================================
-// MACAROON DERIVATION: Derive macaroon token and verify it
+// JWT DERIVATION: Derive jwt token and verify it
 // ============================================================================
-export function macaroonDerivation(data) {
-  if (!data.macaroonKey) {
-    fail("No macaroon key available from setup");
+export function jwtDerivation(data) {
+  if (!data.jwtKey) {
+    fail("No jwt key available from setup");
   }
 
-  const key = data.macaroonKey;
+  const key = data.jwtKey;
 
-  group("1. Derive Macaroon Token", () => {
+  group("1. Derive JWT Token", () => {
     const res = http.post(
       `${BASE_URL}/v2alpha1/admin/apiKeys:derive`,
       JSON.stringify({
         credential: key.secret,
-        algorithm: "TOKEN_ALGORITHM_MACAROON",
+        algorithm: "TOKEN_ALGORITHM_JWT",
         ttl: "3600s",
         scopes: ["read"],
       }),
@@ -1274,13 +1274,13 @@ export function macaroonDerivation(data) {
     );
 
     if (res.status !== 200) {
-      console.error(`Macaroon derive failed: ${res.status} - ${res.body}`);
+      console.error(`JWT derive failed: ${res.status} - ${res.body}`);
     }
 
     let token = null;
     const success = check(res, {
-      "macaroon-derive: status 200": (r) => r.status === 200,
-      "macaroon-derive: has token": (r) => {
+      "jwt-derive: status 200": (r) => r.status === 200,
+      "jwt-derive: has token": (r) => {
         if (r.status !== 200) return false;
         try {
           token = JSON.parse(r.body).token.token;
@@ -1289,15 +1289,15 @@ export function macaroonDerivation(data) {
           return false;
         }
       },
-      "macaroon-derive: token has mc prefix": () => {
-        return token !== null && token.startsWith("mc_v1_");
+      "jwt-derive: token has eyJ prefix": () => {
+        return token !== null && token.startsWith("eyJ");
       },
     });
 
     if (success) tokenDerivations.add(1);
 
     if (token) {
-      group("2. Verify Derived Macaroon", () => {
+      group("2. Verify Derived JWT", () => {
         const verifyRes = http.post(
           `${BASE_URL}/v2alpha1/admin/apiKeys:verify`,
           JSON.stringify({ credential: token }),
@@ -1305,8 +1305,8 @@ export function macaroonDerivation(data) {
         );
 
         check(verifyRes, {
-          "macaroon-verify: status 200": (r) => r.status === 200,
-          "macaroon-verify: active true": (r) => JSON.parse(r.body).is_active === true,
+          "jwt-verify: status 200": (r) => r.status === 200,
+          "jwt-verify: active true": (r) => JSON.parse(r.body).is_active === true,
         });
 
         verifications.add(1);
@@ -1467,10 +1467,10 @@ export function teardown(data) {
     });
   }
 
-  // Revoke macaroon test key
-  if (data.macaroonKey) {
+  // Revoke jwt test key
+  if (data.jwtKey) {
     http.post(
-      `${BASE_URL}/v2alpha1/admin/apiKeys/${data.macaroonKey.keyId}:revoke`,
+      `${BASE_URL}/v2alpha1/admin/apiKeys/${data.jwtKey.keyId}:revoke`,
       JSON.stringify({ reason: "REVOCATION_REASON_UNSPECIFIED" }),
       { headers: authHeaders() },
     );

@@ -82,7 +82,7 @@ func (s *APIKeyE2ETestSuite) TestGetJWKS() {
 			s.NotEmpty(key.Kty, "kty should not be empty")
 
 			s.Equal("AKP", key.Kty)
-			s.Equal("ML-DSA-44", key.GetAlg())
+			s.Equal("ML-DSA-87", key.GetAlg())
 			s.NotNil(key.Pub, "Key should have AKP public key material")
 			s.NotContains(key.AdditionalProperties, "priv", "JWKS must not expose private seed")
 		}
@@ -231,27 +231,27 @@ func (s *APIKeyE2ETestSuite) TestStatelessTokenVerification() {
 		s.NotEmpty(verifyAfter.GetKeyId(), "Should have key_id from token claims")
 	})
 
-	s.Run("derived Macaroon remains valid after parent revocation", func() {
-		apiKey, secret := s.testServer.CreateTestAPIKey(s.T(), "Cascading Macaroon Parent")
+	s.Run("derived JWT remains valid after parent revocation", func() {
+		apiKey, secret := s.testServer.CreateTestAPIKey(s.T(), "Cascading JWT Parent")
 
-		// Derive Macaroon token
+		// Derive JWT token
 		req := client.NewDeriveTokenRequest()
 		req.SetCredential(secret)
-		req.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_MACAROON)
+		req.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_JWT)
 		req.SetTtl("3600s")
 		tokenResp := s.sdkDeriveToken(ctx, req)
-		derivedMacaroon := tokenResp.Token.GetToken()
+		derivedJWT := tokenResp.Token.GetToken()
 
-		// Verify macaroon works before revocation
-		verifyBefore := s.sdkVerify(ctx, derivedMacaroon)
-		s.True(verifyBefore.GetIsValid(), "Derived Macaroon should be valid before parent revocation")
+		// Verify JWT works before revocation
+		verifyBefore := s.sdkVerify(ctx, derivedJWT)
+		s.True(verifyBefore.GetIsValid(), "Derived JWT should be valid before parent revocation")
 
 		// Revoke parent key
 		s.sdkRevokeIssuedAPIKeyWithReason(ctx, apiKey.GetKeyId(), client.REVOCATIONREASON_REVOCATION_REASON_KEY_COMPROMISE)
 
-		// Derived Macaroon remains valid (stateless capability model)
-		verifyAfter := s.sdkVerify(ctx, derivedMacaroon)
-		s.True(verifyAfter.GetIsValid(), "Macaroon should remain valid after parent revocation (stateless)")
+		// Derived JWT remains valid (stateless capability model)
+		verifyAfter := s.sdkVerify(ctx, derivedJWT)
+		s.True(verifyAfter.GetIsValid(), "JWT should remain valid after parent revocation (stateless)")
 		s.NotEmpty(verifyAfter.GetKeyId(), "Should have key_id from token claims")
 	})
 
@@ -352,19 +352,19 @@ func (s *APIKeyE2ETestSuite) TestDerivedTokenReDerivationPrevented() {
 		s.requireHTTPError(err, httpResp, http.StatusBadRequest)
 	})
 
-	s.Run("derived macaroon cannot be used to derive another token", func() {
-		_, secret := s.testServer.CreateTestAPIKey(s.T(), "Re-Derive Macaroon Parent")
+	s.Run("derived JWT cannot be used to derive another token", func() {
+		_, secret := s.testServer.CreateTestAPIKey(s.T(), "Re-Derive JWT Parent")
 
 		req := client.NewDeriveTokenRequest()
 		req.SetCredential(secret)
-		req.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_MACAROON)
+		req.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_JWT)
 		req.SetTtl("3600s")
 		tokenResp := s.sdkDeriveToken(ctx, req)
-		derivedMacaroon := tokenResp.Token.GetToken()
+		derivedJWT := tokenResp.Token.GetToken()
 
 		reReq := client.NewDeriveTokenRequest()
-		reReq.SetCredential(derivedMacaroon)
-		reReq.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_MACAROON)
+		reReq.SetCredential(derivedJWT)
+		reReq.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_JWT)
 		reReq.SetTtl("3600s")
 
 		apiClient := s.setupSDKClient()
@@ -487,47 +487,6 @@ func (s *APIKeyE2ETestSuite) TestJWTScopeRestriction() {
 	})
 }
 
-func (s *APIKeyE2ETestSuite) TestMacaroonScopeRestriction() {
-	ctx := s.T().Context()
-
-	s.Run("derived macaroon can have restricted scopes", func() {
-		_, secret := s.testServer.CreateTestAPIKeyWithOptions(s.T(),
-			"Broad Scope Macaroon Key", "macaroon-scope-test-user",
-			[]string{"models:read", "models:write", "completions:create", "embeddings:create"},
-			nil, nil)
-
-		req := client.NewDeriveTokenRequest()
-		req.SetCredential(secret)
-		req.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_MACAROON)
-		req.SetTtl("3600s")
-		req.SetScopes([]string{"completions:create"})
-		tokenResp := s.sdkDeriveToken(ctx, req)
-
-		verifyResp := s.sdkVerify(ctx, tokenResp.Token.GetToken())
-		s.True(verifyResp.GetIsValid())
-
-		s.Equal([]string{"completions:create"}, verifyResp.Scopes)
-		s.NotContains(verifyResp.Scopes, "models:write", "Restricted macaroon should not have parent's full scopes")
-		s.NotContains(verifyResp.Scopes, "embeddings:create")
-	})
-
-	s.Run("macaroon inherits parent scopes if none specified", func() {
-		_, secret := s.testServer.CreateTestAPIKeyWithOptions(s.T(),
-			"Parent Scope Macaroon Key", "macaroon-inherit-test",
-			[]string{"read:data", "write:data"}, nil, nil)
-
-		req := client.NewDeriveTokenRequest()
-		req.SetCredential(secret)
-		req.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_MACAROON)
-		req.SetTtl("3600s")
-		tokenResp := s.sdkDeriveToken(ctx, req)
-
-		verifyResp := s.sdkVerify(ctx, tokenResp.Token.GetToken())
-		s.True(verifyResp.GetIsValid())
-		s.ElementsMatch([]string{"read:data", "write:data"}, verifyResp.Scopes)
-	})
-}
-
 func (s *APIKeyE2ETestSuite) TestHMACSecretNonExposure() {
 	ctx := s.T().Context()
 
@@ -574,88 +533,40 @@ func (s *APIKeyE2ETestSuite) TestHMACSecretNonExposure() {
 	})
 }
 
-func (s *APIKeyE2ETestSuite) TestDerivedTokenReDerivationPreventedCrossAlgorithm() {
+func (s *APIKeyE2ETestSuite) TestJWTScopeEscalationPrevention() {
 	ctx := s.T().Context()
 
-	s.Run("derived JWT cannot derive a macaroon", func() {
-		_, secret := s.testServer.CreateTestAPIKey(s.T(), "Cross Re-Derive JWT->Mac")
-
-		// Derive a JWT from the API key.
-		jwtReq := client.NewDeriveTokenRequest()
-		jwtReq.SetCredential(secret)
-		jwtReq.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_JWT)
-		jwtReq.SetTtl("3600s")
-		jwtResp := s.sdkDeriveToken(ctx, jwtReq)
-		derivedJWT := jwtResp.Token.GetToken()
-
-		// Attempt to derive a macaroon using the derived JWT as credential.
-		reReq := client.NewDeriveTokenRequest()
-		reReq.SetCredential(derivedJWT)
-		reReq.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_MACAROON)
-		reReq.SetTtl("3600s")
-
-		apiClient := s.setupSDKClient()
-		_, httpResp, err := apiClient.ApiKeysAPI.AdminDeriveToken(ctx).DeriveTokenRequest(*reReq).Execute()
-		s.requireHTTPError(err, httpResp, http.StatusBadRequest)
-	})
-
-	s.Run("derived macaroon cannot derive a JWT", func() {
-		_, secret := s.testServer.CreateTestAPIKey(s.T(), "Cross Re-Derive Mac->JWT")
-
-		// Derive a macaroon from the API key.
-		macReq := client.NewDeriveTokenRequest()
-		macReq.SetCredential(secret)
-		macReq.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_MACAROON)
-		macReq.SetTtl("3600s")
-		macResp := s.sdkDeriveToken(ctx, macReq)
-		derivedMacaroon := macResp.Token.GetToken()
-
-		// Attempt to derive a JWT using the derived macaroon as credential.
-		reReq := client.NewDeriveTokenRequest()
-		reReq.SetCredential(derivedMacaroon)
-		reReq.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_JWT)
-		reReq.SetTtl("3600s")
-
-		apiClient := s.setupSDKClient()
-		_, httpResp, err := apiClient.ApiKeysAPI.AdminDeriveToken(ctx).DeriveTokenRequest(*reReq).Execute()
-		s.requireHTTPError(err, httpResp, http.StatusBadRequest)
-	})
-}
-
-func (s *APIKeyE2ETestSuite) TestMacaroonScopeEscalationPrevention() {
-	ctx := s.T().Context()
-
-	s.Run("macaroon with restricted scopes only has requested subset", func() {
+	s.Run("JWT with restricted scopes only has requested subset", func() {
 		_, secret := s.testServer.CreateTestAPIKeyWithOptions(s.T(),
-			"Macaroon Scope Escalation Key", "scope-escalation-user",
+			"JWT Scope Escalation Key", "scope-escalation-user",
 			[]string{"read", "write", "admin"}, nil, nil)
 
-		// Derive macaroon with restricted scope (subset of parent).
+		// Derive JWT with restricted scope (subset of parent).
 		req := client.NewDeriveTokenRequest()
 		req.SetCredential(secret)
-		req.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_MACAROON)
+		req.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_JWT)
 		req.SetTtl("3600s")
 		req.SetScopes([]string{"read"})
 		tokenResp := s.sdkDeriveToken(ctx, req)
 
-		// Verify the derived macaroon only has the restricted scope.
+		// Verify the derived JWT only has the restricted scope.
 		verifyResp := s.sdkVerify(ctx, tokenResp.Token.GetToken())
 		s.True(verifyResp.GetIsValid())
 		s.Equal([]string{"read"}, verifyResp.Scopes,
-			"derived macaroon must only contain the requested subset of scopes")
+			"derived JWT must only contain the requested subset of scopes")
 		s.NotContains(verifyResp.Scopes, "write")
 		s.NotContains(verifyResp.Scopes, "admin")
 	})
 
-	s.Run("macaroon derivation with scope not in parent is rejected", func() {
+	s.Run("JWT derivation with scope not in parent is rejected", func() {
 		_, secret := s.testServer.CreateTestAPIKeyWithOptions(s.T(),
-			"Macaroon Scope Escalation Reject Key", "scope-escalation-reject-user",
+			"JWT Scope Escalation Reject Key", "scope-escalation-reject-user",
 			[]string{"read", "write", "admin"}, nil, nil)
 
-		// Attempt to derive macaroon with a scope not present in the parent.
+		// Attempt to derive JWT with a scope not present in the parent.
 		req := client.NewDeriveTokenRequest()
 		req.SetCredential(secret)
-		req.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_MACAROON)
+		req.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_JWT)
 		req.SetTtl("3600s")
 		req.SetScopes([]string{"delete"})
 
@@ -731,7 +642,7 @@ func (s *APIKeyE2ETestSuite) TestJWKRotationInvalidatesDerivedTokens() {
 
 		// Graceful rotation: add a new key with a different kid but keep the old one.
 		// Production keys use UUID-based kids so they never collide.
-		newPriv, err := mldsa.GenerateKey(mldsa.MLDSA44())
+		newPriv, err := mldsa.GenerateKey(mldsa.MLDSA87())
 		s.Require().NoError(err)
 		newKeyURL := testutil.TestSigningKeyJWKSURLWithKey(s.T(), newPriv, "test-signing-key-2")
 		gracefulURLs := append([]string{newKeyURL}, currentURLs...)
@@ -819,7 +730,7 @@ func (s *APIKeyE2ETestSuite) TestJWTKidHintRoutesToExpectedKey() {
 
 // TestJWTKidHintSelectsConfiguredKey is the regression guard for the
 // signing_key_id selection logic. It boots a dedicated test server with two
-// Ed25519 keys in the JWKS — where default selection would prefer kid-B because
+// ML-DSA-87 keys in the JWKS — where default selection would prefer kid-B because
 // of use="sig" — and a signing_key_id hint pinning kid-A. The resulting JWT
 // header kid must equal the hint, proving the hint overrides the default
 // heuristic end-to-end through the HTTP data path.

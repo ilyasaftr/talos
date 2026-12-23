@@ -41,15 +41,14 @@ func testCtx(t *testing.T) context.Context {
 // baseTestConfig returns the config values shared by all service test setups.
 func baseTestConfig() map[string]any {
 	return map[string]any{
-		config.KeySecretsHMACCurrent.String():                            "test-hmac-secret-for-api-key-hashing-minimum-32-chars",
-		config.KeyCredentialsAPIKeysDefaultTTL.String():                  "2160h",
-		config.KeyCredentialsAPIKeysMaxTTL.String():                      "8760h",
-		config.KeyCredentialsDerivedTokensDefaultTTL.String():            "1h",
-		config.KeyCredentialsAPIKeysPrefixCurrent.String():               "klawu_pat",
-		config.KeyCredentialsAPIKeysAllowNeverExpire.String():            true,
-		config.KeyCredentialsDerivedTokensMacaroonPrefixCurrent.String(): "mc",
-		config.KeyCacheEnabled.String():                                  true,
-		config.KeyCacheTTL.String():                                      "5m",
+		config.KeySecretsHMACCurrent.String():                 "test-hmac-secret-for-api-key-hashing-minimum-32-chars-padding-to-the-64-character-minimum-0123456789",
+		config.KeyCredentialsAPIKeysDefaultTTL.String():       "2160h",
+		config.KeyCredentialsAPIKeysMaxTTL.String():           "8760h",
+		config.KeyCredentialsDerivedTokensDefaultTTL.String(): "1h",
+		config.KeyCredentialsAPIKeysPrefixCurrent.String():    "klawu_pat",
+		config.KeyCredentialsAPIKeysAllowNeverExpire.String(): true,
+		config.KeyCacheEnabled.String():                       true,
+		config.KeyCacheTTL.String():                           "5m",
 	}
 }
 

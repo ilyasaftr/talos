@@ -8,7 +8,7 @@ COPY . .
 
 RUN go mod download
 
-RUN CGO_ENABLED=0 go build -ldflags="-w -s" -o /usr/bin/talos .
+RUN GOFIPS140=v1.26.0 CGO_ENABLED=0 go build -ldflags="-w -s" -o /usr/bin/talos .
 
 #########################
 

@@ -182,7 +182,7 @@ import (
 )
 
 func main() {
-	keyId := "keyId_example" // string | SHA512/256 hash of the imported key (REQUIRED)
+	keyId := "keyId_example" // string | SHA-512 hash of the imported key (REQUIRED)
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
@@ -202,7 +202,7 @@ func main() {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
 **ctx** | **context.Context** | context for authentication, logging, cancellation, deadlines, tracing, etc.
-**keyId** | **string** | SHA512/256 hash of the imported key (REQUIRED) | 
+**keyId** | **string** | SHA-512 hash of the imported key (REQUIRED) | 
 
 ### Other Parameters
 
@@ -318,7 +318,7 @@ import (
 )
 
 func main() {
-	keyId := "keyId_example" // string | SHA512/256 hash of the imported key (REQUIRED)
+	keyId := "keyId_example" // string | SHA-512 hash of the imported key (REQUIRED)
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
@@ -338,7 +338,7 @@ func main() {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
 **ctx** | **context.Context** | context for authentication, logging, cancellation, deadlines, tracing, etc.
-**keyId** | **string** | SHA512/256 hash of the imported key (REQUIRED) | 
+**keyId** | **string** | SHA-512 hash of the imported key (REQUIRED) | 
 
 ### Other Parameters
 

@@ -20,7 +20,6 @@ restart.
 - `credentials.api_keys.prefix.current` / `retired`
 - `credentials.api_keys.prefix.public_current` / `public_retired`
 - `credentials.derived_tokens.default_ttl`
-- `credentials.derived_tokens.macaroon.prefix.current` / `retired`
 - `credentials.issuer`, `credentials.issuer_retired`
 - `credentials.clock_skew`
 - `secrets.hmac.current` / `retired`
@@ -70,18 +69,18 @@ credentials:
   issuer: "https://api.example.com"
 secrets:
   hmac:
-    current: "change-me-to-a-32-or-more-character-hmac-secret"
+    current: "change-me-to-a-32-or-more-character-hmac-secret-padding-to-the-64-character-minimum-0123456789"
 db:
   dsn: "sqlite://./data/talos.db"
 ```
 
 Schema validation rejects any `secrets.hmac.current` or `secrets.hmac.retired[].value` shorter than
-32 characters (`minLength: 32`). Each `secrets.hmac.retired` entry is a `{ value, expires_at }`
-object; `expires_at` is an optional RFC 3339 UTC timestamp after which the entry is dropped from
+64 bytes (`minLength: 64`). Each `secrets.hmac.retired` entry is a `{ value, expires_at }` object;
+`expires_at` is an optional RFC 3339 UTC timestamp after which the entry is dropped from
 verification. Generate a secret with:
 
 ```bash
-openssl rand -base64 48 | tr -d '\n+/=' | cut -c1-64
+openssl rand -base64 64 | tr -d '\n'
 ```
 
 ## Production configuration
@@ -112,7 +111,7 @@ credentials:
     prefix:
       current: "talos"
   derived_tokens:
-    default_ttl: "1h" # Applies to both JWT and macaroon tokens
+    default_ttl: "1h" # Derived JWT TTL
     jwt:
       signing_key_id: "" # Optional JWK kid hint; defaults to the first key with use="sig"
       signing_keys:
@@ -142,7 +141,7 @@ rate_limit: # Commercial only — OSS exposes the field but does not enforce it
 
 secrets:
   # secrets.hmac.current and every secrets.hmac.retired[].value must be at least
-  # 32 characters (schema minLength: 32). Use 64 random characters for new
+  # 64 bytes (schema minLength: 64), from 64 random bytes for new
   # deployments. Each retired entry is a { value, expires_at } object; the
   # optional expires_at drops the entry from verification once it passes.
   hmac:

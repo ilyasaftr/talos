@@ -346,10 +346,8 @@ func parseTokenAlgorithm(algorithm string) (client.TokenAlgorithm, error) {
 	switch strings.ToLower(algorithm) {
 	case "jwt":
 		return client.TOKENALGORITHM_TOKEN_ALGORITHM_JWT, nil
-	case "macaroon":
-		return client.TOKENALGORITHM_TOKEN_ALGORITHM_MACAROON, nil
 	default:
-		return "", errors.Errorf("invalid algorithm: %s (must be 'jwt' or 'macaroon')", algorithm)
+		return "", errors.Errorf("invalid algorithm: %s (must be 'jwt')", algorithm)
 	}
 }
 
@@ -484,7 +482,7 @@ func newDeriveTokenCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:          "derive-token [api-key-token]",
 		Short:        "Derive a new derived token from an existing API key",
-		Long:         `Derives a new short-lived derived token from an existing opaque API key. The output will be a JWT or Macaroon token.`,
+		Long:         `Derives a new short-lived derived token from an existing opaque API key. The output will be an ML-DSA-87 JWT.`,
 		Args:         cobra.ExactArgs(1),
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -546,7 +544,7 @@ func newDeriveTokenCmd() *cobra.Command {
 
 	cmdx.RegisterFormatFlags(cmd.Flags())
 	cmd.Flags().StringVar(&ttlStr, "ttl", "1h", "Token time-to-live duration")
-	cmd.Flags().StringVar(&algorithmStr, "algorithm", "jwt", "Algorithm for derived token (jwt or macaroon)")
+	cmd.Flags().StringVar(&algorithmStr, "algorithm", "jwt", "Algorithm for derived token (jwt only)")
 	cmd.Flags().StringVar(&claimsStr, "claims", "", "Custom claims as JSON (e.g., '{\"user_ip\":\"192.168.1.1\",\"request_id\":\"abc123\"}'). Reserved claims like iss, sub, exp cannot be overridden.")
 
 	return cmd
