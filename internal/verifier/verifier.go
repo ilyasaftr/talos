@@ -374,6 +374,8 @@ func (v *Verifier) cacheLookupKeys(ctx context.Context, route crypto.CredentialR
 		return components.SecretHashes, true
 	case crypto.CredentialTypeImported:
 		return []string{crypto.HashImportedAPIKey(credential, contextx.NetworkIDFromContext(ctx).String())}, true
+	case crypto.CredentialTypeDerivedJWT, crypto.CredentialTypeInvalid:
+		return nil, false
 	default:
 		return nil, false
 	}

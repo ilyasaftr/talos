@@ -56,6 +56,13 @@ func TransitionalTLSGroups() []tls.CurveID {
 	return []tls.CurveID{tls.MLKEM1024, tls.SecP384r1MLKEM1024}
 }
 
+var (
+	// ErrNoLeafCertificate is returned when a certificate has no leaf.
+	ErrNoLeafCertificate = errors.New("certificate has no leaf")
+	// ErrLeafNotMLDSA87 is returned when a leaf key is not ML-DSA-87.
+	ErrLeafNotMLDSA87 = errors.New("leaf certificate public key is not ML-DSA-87")
+)
+
 // ValidateLeafCertificate fails closed unless cert's leaf public key
 // is ML-DSA-87. Internal peers (core, marketplace-data,
 // marketplace-control) require Talos to serve and present ML-DSA-87
@@ -64,7 +71,7 @@ func ValidateLeafCertificate(cert tls.Certificate) error {
 	leaf := cert.Leaf
 	if leaf == nil {
 		if len(cert.Certificate) == 0 {
-			return errors.New("certificate has no leaf")
+			return ErrNoLeafCertificate
 		}
 		parsed, err := x509.ParseCertificate(cert.Certificate[0])
 		if err != nil {
@@ -73,7 +80,7 @@ func ValidateLeafCertificate(cert tls.Certificate) error {
 		leaf = parsed
 	}
 	if !IsSigningKey(leaf.PublicKey) {
-		return errors.New("leaf certificate public key is not ML-DSA-87")
+		return ErrLeafNotMLDSA87
 	}
 	return nil
 }
