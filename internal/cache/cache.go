@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"os"
 	"time"
 
 	"github.com/cockroachdb/errors"
@@ -78,9 +79,12 @@ type Config struct {
 	RedisConnMaxLifetime time.Duration
 	RedisTimeout         time.Duration
 	RedisTLSEnabled      bool
+	RedisTLSCertFile     string
+	RedisTLSKeyFile      string
+	RedisTLSCAFile       string
 }
 
-// RedisTLSConfig builds a *tls.Config initialized from the system cert pool
+// RedisTLSConfig builds a *tls.Config initialized from the configured CA (system pool by default)
 // with TLS 1.3 as the minimum version and pure ML-KEM-1024 key
 // establishment only (Redis --tls-groups MLKEM1024 handshake-proven
 // on redis:8.12.2-alpine). Callers must check cfg.RedisTLSEnabled
@@ -88,15 +92,39 @@ type Config struct {
 // system cert pool cannot be loaded. Shared between cache and rate-limiter
 // Redis constructors so TLS behavior stays consistent.
 func (cfg *Config) RedisTLSConfig() (*tls.Config, error) {
-	certPool, err := x509.SystemCertPool()
-	if err != nil {
-		return nil, errors.Wrap(err, "load system TLS cert pool")
+	var certPool *x509.CertPool
+	if cfg.RedisTLSCAFile != "" {
+		pem, err := os.ReadFile(cfg.RedisTLSCAFile)
+		if err != nil {
+			return nil, errors.Wrap(err, "read Redis TLS CA file")
+		}
+		certPool = x509.NewCertPool()
+		if !certPool.AppendCertsFromPEM(pem) {
+			return nil, errors.New("Redis TLS CA file contains no certificates")
+		}
+	} else {
+		pool, err := x509.SystemCertPool()
+		if err != nil {
+			return nil, errors.Wrap(err, "load system TLS cert pool")
+		}
+		certPool = pool
 	}
-	return &tls.Config{
+	tlsCfg := &tls.Config{
 		RootCAs:          certPool,
 		MinVersion:       tls.VersionTLS13,
 		CurvePreferences: cnsa.InternalTLSGroups(),
-	}, nil
+	}
+	if (cfg.RedisTLSCertFile == "") != (cfg.RedisTLSKeyFile == "") {
+		return nil, errors.New("Redis TLS client cert and key must be set together")
+	}
+	if cfg.RedisTLSCertFile != "" {
+		cert, err := tls.LoadX509KeyPair(cfg.RedisTLSCertFile, cfg.RedisTLSKeyFile)
+		if err != nil {
+			return nil, errors.Wrap(err, "load Redis TLS client certificate")
+		}
+		tlsCfg.Certificates = []tls.Certificate{cert}
+	}
+	return tlsCfg, nil
 }
 
 // reviewed - @aeneasr - 2026-03-25

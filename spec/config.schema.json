@@ -535,13 +535,31 @@
             },
             "tls": {
               "type": "object",
-              "description": "TLS configuration for the Redis connection.",
+              "description": "TLS configuration for the Redis connection. Pure MLKEM1024 key establishment; client certificate required by tls-auth-clients Redis deployments.",
               "x-immutable": true,
               "properties": {
                 "enabled": {
                   "type": "boolean",
                   "description": "Enable TLS using the system certificate pool. Required for TLS-only Redis deployments.",
                   "default": false,
+                  "x-immutable": true
+                },
+                "cert_file": {
+                  "type": "string",
+                  "description": "Client certificate file for Redis mTLS. Classical leaf (exception 10: Redis/OpenSSL cannot verify ML-DSA-87 client leaves). Must be set with key_file.",
+                  "default": "",
+                  "x-immutable": true
+                },
+                "key_file": {
+                  "type": "string",
+                  "description": "Client private key file for Redis mTLS. Must be set with cert_file.",
+                  "default": "",
+                  "x-immutable": true
+                },
+                "ca_file": {
+                  "type": "string",
+                  "description": "CA bundle verifying the Redis server certificate. Empty uses the system cert pool.",
+                  "default": "",
                   "x-immutable": true
                 }
               },

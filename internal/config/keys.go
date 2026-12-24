@@ -149,8 +149,17 @@ var (
 	KeyCacheRedisConnMaxIdleTime = Key{s: "cache.redis.conn_max_idle_time"}
 	// KeyCacheRedisConnMaxLifetime is the maximum duration a connection may be reused.
 	KeyCacheRedisConnMaxLifetime = Key{s: "cache.redis.conn_max_lifetime"}
-	// KeyCacheRedisTLSEnabled enables TLS for the Redis connection using the system cert pool.
+	// KeyCacheRedisTLSEnabled enables TLS for the Redis connection.
 	KeyCacheRedisTLSEnabled = Key{s: "cache.redis.tls.enabled"}
+	// KeyCacheRedisTLSCertFile is the client certificate for Redis mTLS
+	// (tls-auth-clients yes). Classical leaf: Redis/OpenSSL cannot verify
+	// ML-DSA-87 client leaves (exception 10).
+	KeyCacheRedisTLSCertFile = Key{s: "cache.redis.tls.cert_file"}
+	// KeyCacheRedisTLSKeyFile is the client private key for Redis mTLS.
+	KeyCacheRedisTLSKeyFile = Key{s: "cache.redis.tls.key_file"}
+	// KeyCacheRedisTLSCAFile is the CA bundle verifying the Redis server.
+	// Empty falls back to the system cert pool.
+	KeyCacheRedisTLSCAFile = Key{s: "cache.redis.tls.ca_file"}
 
 	// KeyMultitenancyEnabled enables multi-tenancy (commercial only).
 	KeyMultitenancyEnabled = Key{s: "multitenancy.enabled"}
