@@ -618,23 +618,23 @@ func (s *APIKeyE2ETestSuite) TestDeriveTokenFromImportedKey() {
 		s.Error(err, "deriving new token from revoked parent should fail")
 	})
 
-	s.Run("derive Macaroon from imported key and verify", func() {
-		rawKey := "derive_macaroon_imported_" + time.Now().Format("20060102150405.000")
+	s.Run("derive JWT from imported key and verify", func() {
+		rawKey := "derive_JWT_imported_" + time.Now().Format("20060102150405.000")
 
-		importResp := s.importKeyForDerive(ctx, rawKey, "Macaroon Derive Import Test", "derive-macaroon-user",
+		importResp := s.importKeyForDerive(ctx, rawKey, "JWT Derive Import Test", "derive-JWT-user",
 			[]string{"read:data"})
 
-		// Derive a Macaroon from the imported key
+		// Derive a JWT from the imported key
 		deriveReq := client.NewDeriveTokenRequest()
 		deriveReq.SetCredential(rawKey)
-		deriveReq.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_MACAROON)
+		deriveReq.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_JWT)
 		deriveReq.SetTtl("3600s")
 		deriveResp := s.sdkDeriveToken(ctx, deriveReq)
 
 		derivedToken := deriveResp.Token.GetToken()
-		s.True(strings.HasPrefix(derivedToken, "mc_v1_"), "derived token should be a Macaroon")
+		s.True(strings.HasPrefix(derivedToken, "eyJ"), "derived token should be a JWT")
 
-		// Verify the derived Macaroon
+		// Verify the derived JWT
 		verifyResp := s.sdkVerify(ctx, derivedToken)
 		s.True(verifyResp.GetIsValid())
 		s.Equal(importResp.GetKeyId(), verifyResp.GetKeyId())

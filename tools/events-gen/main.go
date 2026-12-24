@@ -559,7 +559,7 @@ with value ` + "`jwt`" + `.
 
 Metadata is optional and varies by event type. Common metadata keys include:
 
-- ` + "`token_type`" + ` — Type of derived token (e.g., ` + "`jwt`" + `, ` + "`macaroon`" + `)
+- ` + "`token_type`" + ` — Type of derived token (` + "`jwt`" + `)
 - ` + "`previous_key_id`" + ` — ID of the key being replaced during rotation
 - ` + "`import_source`" + ` — Origin of an imported API key
 

@@ -2,7 +2,7 @@ package cache_test
 
 import (
 	"context"
-	"crypto/sha256"
+	"crypto/sha512"
 	"fmt"
 	"testing"
 
@@ -16,7 +16,7 @@ import (
 
 // TODO add advesarial tests
 
-// TestBuildFullKey_Format verifies the cache key format is namespace:nid_hex:sha256_hex.
+// TestBuildFullKey_Format verifies the cache key format is namespace:nid_hex:sha512_hex.
 func TestBuildFullKey_Format(t *testing.T) {
 	t.Parallel()
 
@@ -30,19 +30,19 @@ func TestBuildFullKey_Format(t *testing.T) {
 
 	key := cache.BuildFullKey(ctx, namespace, credential)
 
-	hash := sha256.Sum256([]byte(credential))
+	hash := sha512.Sum512([]byte(credential))
 	expected := fmt.Sprintf("%s:%s:%x", namespace, nid.String(), hash)
 	assert.Equal(t, expected, key)
 
 	// Verify the three colon-separated segments are present in the correct order.
 	require.Contains(t, key, namespace+":")
 	require.Contains(t, key, nid.String()+":")
-	// SHA-256 produces a 32-byte (64 hex char) digest.
+	// SHA-512 produces a 64-byte (128 hex char) digest.
 	segments := splitN(key, ":", 3)
 	require.Len(t, segments, 3, "key must have exactly three colon-separated segments")
 	assert.Equal(t, namespace, segments[0], "first segment must be namespace")
 	assert.Equal(t, nid.String(), segments[1], "second segment must be NID")
-	assert.Len(t, segments[2], 64, "third segment must be 64-character SHA-256 hex digest")
+	assert.Len(t, segments[2], 128, "third segment must be 128-character SHA-512 hex digest")
 }
 
 // TestBuildFullKey_DifferentCredentialsSameNID verifies that two different credentials

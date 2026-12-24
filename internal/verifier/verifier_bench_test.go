@@ -79,6 +79,8 @@ var (
 	benchSetup   sync.Once
 )
 
+const benchHMACSecret = "benchmark-hmac-secret-for-api-key-hashing-32-chars-padding-to-the-64-character-minimum-0123456789"
+
 func setupBenchmark(b *testing.B) {
 	b.Helper()
 
@@ -90,15 +92,14 @@ func setupBenchmark(b *testing.B) {
 		require.NoError(b, err, "benchmark infrastructure: cannot initialize database")
 
 		// Create config provider with test values and signing keys for token derivation
-		testSecret := "benchmark-hmac-secret-for-api-key-hashing-32-chars"
+		testSecret := benchHMACSecret
 		mockProvider := testutil.NewTestProviderWithSigningKeys(b, configx.WithValues(map[string]any{
-			config.KeySecretsHMACCurrent.String():                            testSecret,
-			config.KeyCredentialsAPIKeysPrefixCurrent.String():               "talos",
-			config.KeyCredentialsDerivedTokensMacaroonPrefixCurrent.String(): "mc",
-			config.KeyCacheTTL.String():                                      "5m",
-			config.KeyCredentialsAPIKeysDefaultTTL.String():                  "2160h", // 90*24*time.Hour
-			config.KeyCredentialsAPIKeysMaxTTL.String():                      "8760h", // 365*24*time.Hour
-			config.KeyCredentialsDerivedTokensDefaultTTL.String():            "1h",
+			config.KeySecretsHMACCurrent.String():                 testSecret,
+			config.KeyCredentialsAPIKeysPrefixCurrent.String():    "talos",
+			config.KeyCacheTTL.String():                           "5m",
+			config.KeyCredentialsAPIKeysDefaultTTL.String():       "2160h", // 90*24*time.Hour
+			config.KeyCredentialsAPIKeysMaxTTL.String():           "8760h", // 365*24*time.Hour
+			config.KeyCredentialsDerivedTokensDefaultTTL.String(): "1h",
 		}))
 
 		keyService, err := crypto.NewKeyService(b.Context(), mockProvider, httpx.NewResilientClient(), crypto.NoopKeyServiceMetrics())
@@ -183,7 +184,7 @@ func BenchmarkVerifyAPIKey_CacheMiss(b *testing.B) {
 	keys := make([]string, poolSize)
 	for i := range poolSize {
 		prefix := fmt.Sprintf("bench%d", i%100)
-		key, _, _, err := crypto.GenerateAPIKey(ctx, prefix)
+		key, _, _, err := crypto.GenerateAPIKey(ctx, prefix, benchHMACSecret)
 		require.NoError(b, err)
 		keys[i] = key
 	}
@@ -220,7 +221,7 @@ func BenchmarkKeyGeneration(b *testing.B) {
 		for pb.Next() {
 			prefix := fmt.Sprintf("bench%d", time.Now().UnixNano()%1000)
 
-			key, keyID, _, err := crypto.GenerateAPIKey(ctx, prefix)
+			key, keyID, _, err := crypto.GenerateAPIKey(ctx, prefix, benchHMACSecret)
 			if err != nil {
 				b.Errorf("Key generation failed: %v", err)
 			}
@@ -237,7 +238,7 @@ func BenchmarkKeyGeneration(b *testing.B) {
 func BenchmarkTokenGeneration(b *testing.B) {
 	// TODO is this really needed?
 	// Setup JWT signer
-	privKey, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	privKey, err := mldsa.GenerateKey(mldsa.MLDSA87())
 	require.NoError(b, err)
 
 	kid := crypto.GenerateKeyID()

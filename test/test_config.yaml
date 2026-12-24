@@ -53,11 +53,6 @@ credentials:
         urls:
           - "file://./test/fixtures/jwks.json"
 
-    macaroon:
-      max_ttl: "24h"
-      prefix:
-        current: "mc_test"
-        retired: []
 
 # Token issuer (required)
 # Database configuration
@@ -78,7 +73,7 @@ log:
 # Secrets configuration (required)
 secrets:
   hmac:
-    current: "test-hmac-secret-for-api-key-checksum-validation-32chars"
+    current: "test-hmac-secret-for-api-key-checksum-validation-32chars-padding-to-the-64-character-minimum-0123456789"
     retired: []
 
 # Tracing configuration

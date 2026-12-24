@@ -49,7 +49,7 @@ and focuses on:
 
 - Issuing, verifying, and revoking API keys at scale
 - Importing externally-issued API keys for unified verification
-- Deriving short-lived JWT and macaroon tokens from long-lived keys
+- Deriving short-lived JWT tokens from long-lived keys
 - Side-car deployment for fast API key verification
 - Low-latency verification with caching and eventual revocation
 - Predictable operations through structured logging, metrics, and tracing
@@ -62,8 +62,8 @@ more about its architecture, feature set, and how it compares to other systems.
 Ory Talos is designed to:
 
 - Run as a single binary with three deployment modes: admin, self-service, or all-in-one
-- Verify API keys against the database with caching for low latency, while derived JWT and macaroon
-  tokens verify offline without a database lookup
+- Verify API keys against the database with caching for low latency, while derived JWT tokens verify
+  offline without a database lookup
 - Separate admin and self-service surfaces so key creation, revocation, derivation, and verification
   scale and are secured independently from proof-of-possession self-revocation
 - Scale horizontally with external databases (Postgres, MySQL, CockroachDB) and optional distributed

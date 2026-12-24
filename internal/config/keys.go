@@ -85,7 +85,7 @@ var (
 	// KeyCredentialsAPIKeysPrefixAccount is the account-token prefix (klawu_oat).
 	KeyCredentialsAPIKeysPrefixAccount = Key{s: "credentials.api_keys.prefix.account"}
 
-	// KeyCredentialsDerivedTokensDefaultTTL is the default derived token time-to-live (applies to both JWT and macaroon tokens).
+	// KeyCredentialsDerivedTokensDefaultTTL is the default derived JWT time-to-live.
 	KeyCredentialsDerivedTokensDefaultTTL = Key{s: "credentials.derived_tokens.default_ttl"}
 	// KeyCredentialsDerivedTokensJWTSigningKeysURLs lists JWT signing key URLs.
 	KeyCredentialsDerivedTokensJWTSigningKeysURLs = Key{s: "credentials.derived_tokens.jwt.signing_keys.urls"}
@@ -93,11 +93,6 @@ var (
 	// If set and no key with that kid exists, signing fails. If unset, the service prefers the first key
 	// with use="sig", falling back to the first key in the set.
 	KeyCredentialsDerivedTokensJWTSigningKeyID = Key{s: "credentials.derived_tokens.jwt.signing_key_id"}
-
-	// KeyCredentialsDerivedTokensMacaroonPrefixCurrent is the current macaroon token prefix.
-	KeyCredentialsDerivedTokensMacaroonPrefixCurrent = Key{s: "credentials.derived_tokens.macaroon.prefix.current"}
-	// KeyCredentialsDerivedTokensMacaroonPrefixRetired lists retired macaroon prefixes for rotation.
-	KeyCredentialsDerivedTokensMacaroonPrefixRetired = Key{s: "credentials.derived_tokens.macaroon.prefix.retired"}
 
 	// KeyCredentialsIssuer is the token issuer claim for all derived tokens.
 	KeyCredentialsIssuer = Key{s: "credentials.issuer"}

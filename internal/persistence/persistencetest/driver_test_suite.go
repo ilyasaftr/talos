@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -2517,8 +2518,9 @@ func (s *DriverTestSuite) TestCountActiveAPIKeysUpTo(t *testing.T) {
 // TestSecretHashLookup covers lookup by token secret hash.
 func (s *DriverTestSuite) TestSecretHashLookup(t *testing.T) {
 	keyID := uuid.Must(uuid.NewV4()).String()
-	secretHash := crypto.HashAPIKeySecret("klawu_uat_test-secret")
-	_, err := s.createAPIKey(persistencetypes.CreateIssuedAPIKeyParams{
+	secretHash, err := crypto.HashAPIKeySecret("klawu_uat_test-secret", "test-hmac-secret-for-persistence-padding-to-64-characters-0123456789")
+	require.NoError(t, err)
+	_, err = s.createAPIKey(persistencetypes.CreateIssuedAPIKeyParams{
 		KeyID:       keyID,
 		Name:        "Org Bound Key",
 		TokenPrefix: "klawu_uat",
@@ -2535,7 +2537,7 @@ func (s *DriverTestSuite) TestSecretHashLookup(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, keyID, byHash.KeyID)
 
-	batch, err := s.driver.GetIssuedAPIKeysBatchBySecretHash(s.ctx(), []string{secretHash, crypto.HashAPIKeySecret("unknown")})
+	batch, err := s.driver.GetIssuedAPIKeysBatchBySecretHash(s.ctx(), []string{secretHash, "v2:" + strings.Repeat("0", 128)})
 	require.NoError(t, err)
 	require.Len(t, batch, 1)
 	assert.Equal(t, keyID, batch[0].KeyID)

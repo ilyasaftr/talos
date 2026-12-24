@@ -44,7 +44,7 @@ func TestKeyService_LoadSigningKeys(t *testing.T) {
 
 	ctx := context.WithValue(t.Context(), contextx.NIDKey{}, uuid.Nil)
 
-	priv, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	priv, err := mldsa.GenerateKey(mldsa.MLDSA87())
 	require.NoError(t, err)
 	pub := priv.PublicKey()
 
@@ -85,13 +85,13 @@ func TestKeyServiceMultipleKeys(t *testing.T) {
 
 	ctx := context.WithValue(t.Context(), contextx.NIDKey{}, uuid.Nil)
 
-	priv1, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	priv1, err := mldsa.GenerateKey(mldsa.MLDSA87())
 	require.NoError(t, err)
-	priv2, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	priv2, err := mldsa.GenerateKey(mldsa.MLDSA87())
 	require.NoError(t, err)
 	keySet := jose.JSONWebKeySet{Keys: []jose.JSONWebKey{
-		{Key: priv1, KeyID: "key-1", Algorithm: string(jose.MLDSA44)},
-		{Key: priv2, KeyID: "key-2", Algorithm: string(jose.MLDSA44), Use: "sig"},
+		{Key: priv1, KeyID: "key-1", Algorithm: string(jose.MLDSA87)},
+		{Key: priv2, KeyID: "key-2", Algorithm: string(jose.MLDSA87), Use: "sig"},
 	}}
 	data, err := json.Marshal(keySet)
 	require.NoError(t, err)
@@ -328,9 +328,9 @@ func TestKeyService_LoadSigningKeysIsTenantScoped(t *testing.T) {
 	tenant1ID := uuid.Must(uuid.FromString("11111111-1111-1111-1111-111111111111"))
 	tenant2ID := uuid.Must(uuid.FromString("22222222-2222-2222-2222-222222222222"))
 
-	priv1, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	priv1, err := mldsa.GenerateKey(mldsa.MLDSA87())
 	require.NoError(t, err)
-	priv2, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	priv2, err := mldsa.GenerateKey(mldsa.MLDSA87())
 	require.NoError(t, err)
 
 	provider := &tenantSigningURLProvider{
@@ -359,7 +359,7 @@ func TestKeyService_LoadSigningKeysIsTenantScoped(t *testing.T) {
 	assert.Equal(t, "tenant1-key", firstKeyID(t, cachedTenant1))
 }
 
-func TestKeyService_RejectsNonMLDSA44Keys(t *testing.T) {
+func TestKeyService_RejectsNonMLDSA87Keys(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.WithValue(t.Context(), contextx.NIDKey{}, uuid.Nil)
@@ -369,7 +369,7 @@ func TestKeyService_RejectsNonMLDSA44Keys(t *testing.T) {
 		ks := newTestKeyServiceWithURL(t, testutil.TestSigningKeyJWKSURLWithHMAC(t))
 		_, err := ks.LoadSigningKeys(ctx)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "ML-DSA-44")
+		assert.Contains(t, err.Error(), "ML-DSA-87")
 	})
 
 	t.Run("ML-DSA-65 key rejected", func(t *testing.T) {
@@ -383,7 +383,7 @@ func TestKeyService_RejectsNonMLDSA44Keys(t *testing.T) {
 		ks := newTestKeyServiceWithURL(t, "base64://"+base64.StdEncoding.EncodeToString(data))
 		_, err = ks.LoadSigningKeys(ctx)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "ML-DSA-44")
+		assert.Contains(t, err.Error(), "ML-DSA-87")
 	})
 
 	t.Run("Ed25519 key rejected", func(t *testing.T) {
@@ -393,7 +393,7 @@ func TestKeyService_RejectsNonMLDSA44Keys(t *testing.T) {
 		ks := newTestKeyServiceWithURL(t, encodeJWKSURL(edJWKS))
 		_, err := ks.LoadSigningKeys(ctx)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "ML-DSA-44")
+		assert.Contains(t, err.Error(), "ML-DSA-87")
 	})
 }
 

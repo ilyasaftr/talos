@@ -8,6 +8,7 @@ import (
 
 	"github.com/ory/herodot"
 
+	"github.com/ory/talos/internal/cnsa"
 	talosconfig "github.com/ory/talos/internal/config"
 	"github.com/ory/talos/internal/errdef"
 	"github.com/ory/talos/internal/logger"
@@ -125,12 +126,19 @@ func PeerAuthMiddleware(provider talosconfig.ProviderInterface, writer herodot.W
 // verifiedPeerIdentity extracts the peer identity from the verified client
 // certificate chain. PeerCertificates alone are not trusted: without a
 // verified chain (plaintext request, or a listener that did not verify the
-// client certificate) there is no identity.
+// client certificate) there is no identity. The leaf must carry an
+// ML-DSA-87 public key: admin mTLS is Klawu-controlled on both ends, so
+// a classical or middle-parameter peer certificate fails closed even if
+// its SAN is allowlisted.
 func verifiedPeerIdentity(r *http.Request) string {
 	if r.TLS == nil || len(r.TLS.VerifiedChains) == 0 || len(r.TLS.VerifiedChains[0]) == 0 {
 		return ""
 	}
-	return PeerIdentity(r.TLS.VerifiedChains[0][0])
+	leaf := r.TLS.VerifiedChains[0][0]
+	if !cnsa.IsSigningKey(leaf.PublicKey) {
+		return ""
+	}
+	return PeerIdentity(leaf)
 }
 
 // isVerifyOnlyRoute reports whether the request is one of the two routes a

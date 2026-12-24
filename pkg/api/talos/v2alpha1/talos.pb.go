@@ -219,8 +219,7 @@ type TokenAlgorithm int32
 
 const (
 	TokenAlgorithm_TOKEN_ALGORITHM_UNSPECIFIED TokenAlgorithm = 0
-	TokenAlgorithm_TOKEN_ALGORITHM_JWT         TokenAlgorithm = 1 // JWT with ML-DSA-44 (self-contained, signed)
-	TokenAlgorithm_TOKEN_ALGORITHM_MACAROON    TokenAlgorithm = 2 // Macaroon with HMAC (self-contained, caveat-based)
+	TokenAlgorithm_TOKEN_ALGORITHM_JWT         TokenAlgorithm = 1 // JWT with ML-DSA-87 (self-contained, signed)
 )
 
 // Enum value maps for TokenAlgorithm.
@@ -228,12 +227,10 @@ var (
 	TokenAlgorithm_name = map[int32]string{
 		0: "TOKEN_ALGORITHM_UNSPECIFIED",
 		1: "TOKEN_ALGORITHM_JWT",
-		2: "TOKEN_ALGORITHM_MACAROON",
 	}
 	TokenAlgorithm_value = map[string]int32{
 		"TOKEN_ALGORITHM_UNSPECIFIED": 0,
 		"TOKEN_ALGORITHM_JWT":         1,
-		"TOKEN_ALGORITHM_MACAROON":    2,
 	}
 )
 
@@ -583,8 +580,9 @@ func (x *PermissionCeiling) GetAllowNeverExpire() bool {
 
 // IssuedApiKey represents an API key issued (generated) by Talos.
 // Root keys are opaque checksummed tokens (klawu_uat_/klawu_oat_/klawu_pat_)
-// stored only as a SHA-256 hash. The pre-2026 v1 format is rejected.
-// Derived tokens (JWT/Macaroon) are created via DeriveToken and are stateless (not stored).
+// stored only as a format-v2 HMAC-SHA-512 checksum. The pre-2026 v1
+// format is rejected. Derived JWTs are created via DeriveToken and are
+// stateless (not stored).
 type IssuedApiKey struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	KeyId   string                 `protobuf:"bytes,1,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
@@ -1041,19 +1039,16 @@ func (x *ImportedApiKey) GetDisplayPrefix() string {
 	return ""
 }
 
-// Token represents a short-lived derived token (JWT or Macaroon)
+// Token represents a short-lived derived ML-DSA-87 JWT.
 type Token struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The encoded token string. JWT tokens are signed JWS in compact
-	// serialization (header.payload.signature). Macaroons are base64-encoded
-	// binary blobs.
+	// The encoded token string: a signed JWS in compact serialization
+	// (header.payload.signature).
 	Token      string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
 	ExpireTime *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expire_time,json=expireTime,proto3" json:"expire_time,omitempty"`
 	Scopes     []string               `protobuf:"bytes,3,rep,name=scopes,proto3" json:"scopes,omitempty"`
-	// claims is the decoded token payload. For JWT, this contains the
-	// standard claims (iss, sub, aud, exp, iat, jti) plus custom claims.
-	// For macaroons, this lists the caveats. The shape is backend-dependent
-	// and should be treated as opaque diagnostic data.
+	// claims is the decoded JWT payload: the standard claims (iss, sub,
+	// aud, exp, iat, jti) plus custom claims.
 	Claims        *structpb.Struct `protobuf:"bytes,4,opt,name=claims,proto3" json:"claims,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1121,7 +1116,7 @@ func (x *Token) GetClaims() *structpb.Struct {
 // When allowed_cidrs is non-empty, only requests from IPs matching at least one
 // CIDR range are permitted. Empty allowed_cidrs means no IP restriction (all IPs allowed).
 // IP restrictions apply to root API key and imported key verification only;
-// derived tokens (JWT/macaroon) are stateless and not subject to IP checks.
+// derived JWTs are stateless and not subject to IP checks.
 type IPRestriction struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// allowed_cidrs is a list of CIDR ranges that are allowed to use this key.
@@ -2460,7 +2455,7 @@ func (x *ListImportedApiKeysResponse) GetNextPageToken() string {
 //	GET /v2alpha1/admin/importedApiKeys/9a3f051b2c7e8d4f1a6b9c0e5f2d8a3b7c1e4f0d9a6b3c8e1f5d2a7b4c0e8f1d
 type GetImportedApiKeyRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	KeyId         string                 `protobuf:"bytes,1,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"` // SHA512/256 hash of the imported key (REQUIRED)
+	KeyId         string                 `protobuf:"bytes,1,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"` // SHA-512 hash of the imported key (REQUIRED)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2511,7 +2506,7 @@ func (x *GetImportedApiKeyRequest) GetKeyId() string {
 // Note: This is a destructive operation. Prefer revocation for audit trail.
 type DeleteImportedApiKeyRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	KeyId         string                 `protobuf:"bytes,1,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"` // SHA512/256 hash of the imported key (REQUIRED)
+	KeyId         string                 `protobuf:"bytes,1,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"` // SHA-512 hash of the imported key (REQUIRED)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2754,7 +2749,7 @@ func (x *RevokeImportedApiKeyRequest) GetDescription() string {
 type DeriveTokenRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Credential string                 `protobuf:"bytes,1,opt,name=credential,proto3" json:"credential,omitempty"`                                   // The API key secret (issued or imported) to derive a token from
-	Algorithm  TokenAlgorithm         `protobuf:"varint,2,opt,name=algorithm,proto3,enum=talos.v2alpha1.TokenAlgorithm" json:"algorithm,omitempty"` // Algorithm for the derived token (jwt or macaroon)
+	Algorithm  TokenAlgorithm         `protobuf:"varint,2,opt,name=algorithm,proto3,enum=talos.v2alpha1.TokenAlgorithm" json:"algorithm,omitempty"` // Algorithm for the derived token (jwt only)
 	// ttl sets the expiry as a duration from now. Encoded as a
 	// google.protobuf.Duration (string ending in "s", e.g. "3600s").
 	// Accepted bounds: 1s to 315360000s (~10 years). If unset, the derived
@@ -2768,7 +2763,7 @@ type DeriveTokenRequest struct {
 	Ttl    *durationpb.Duration `protobuf:"bytes,3,opt,name=ttl,proto3" json:"ttl,omitempty"`
 	Scopes []string             `protobuf:"bytes,4,rep,name=scopes,proto3" json:"scopes,omitempty"`
 	// custom_claims is a JSON object whose entries are merged into the JWT
-	// payload (or macaroon caveats) at signing time. Reserved JWT claims
+	// payload at signing time. Reserved JWT claims
 	// (iss, sub, aud, exp, nbf, iat, jti) are rejected. Total serialized
 	// size is capped at 4KB.
 	CustomClaims  *structpb.Struct `protobuf:"bytes,5,opt,name=custom_claims,json=customClaims,proto3" json:"custom_claims,omitempty"`
@@ -2926,7 +2921,7 @@ type GetJWKSResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// jwks is a JSON Web Key Set (RFC 7517). Always contains a single top-level
 	// field "keys" whose value is an array of JWK objects. Each JWK has at
-	// minimum a "kty" (key type), "kid" (key ID), "alg" ("ML-DSA-44"), and
+	// minimum a "kty" (key type), "kid" (key ID), "alg" ("ML-DSA-87"), and
 	// the AKP public key material in "pub" (RFC 9964).
 	Jwks          *structpb.Struct `protobuf:"bytes,1,opt,name=jwks,proto3" json:"jwks,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -2972,7 +2967,7 @@ func (x *GetJWKSResponse) GetJwks() *structpb.Struct {
 
 type VerifyApiKeyRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
-	Credential string                 `protobuf:"bytes,1,opt,name=credential,proto3" json:"credential,omitempty"` // API key or derived token (klawu_uat_/klawu_oat_/klawu_pat_ issued token, imported key, JWT, or macaroon)
+	Credential string                 `protobuf:"bytes,1,opt,name=credential,proto3" json:"credential,omitempty"` // API key or derived token (klawu_uat_/klawu_oat_/klawu_pat_ issued token, imported key, or JWT)
 	// Original caller IP for the token IP allowlist, supplied by the
 	// trusted internal verifier (core introspection). Honored only on
 	// the admin verify routes; IP-restricted tokens fail closed when
@@ -3051,7 +3046,7 @@ type VerifyApiKeyResponse struct {
 	// Time when the rate limiter returns to full capacity (all quota recovered).
 	RateLimitResetTime *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=rate_limit_reset_time,json=rateLimitResetTime,proto3,oneof" json:"rate_limit_reset_time,omitempty"`
 	Visibility         KeyVisibility          `protobuf:"varint,12,opt,name=visibility,proto3,enum=talos.v2alpha1.KeyVisibility" json:"visibility,omitempty"`
-	// The configured token issuer for this project. For derived tokens (JWT/macaroon),
+	// The configured token issuer for this project. For derived JWTs,
 	// this matches the iss claim embedded in the verified token.
 	Issuer string `protobuf:"bytes,13,opt,name=issuer,proto3" json:"issuer,omitempty"`
 	// status reports the lifecycle state of the verified key. It is
@@ -3700,11 +3695,10 @@ const file_api_talos_v2alpha1_talos_proto_rawDesc = "" +
 	"\x1bRevokeImportedApiKeyRequest\x12\x1e\n" +
 	"\x06key_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x05keyId\x128\n" +
 	"\x06reason\x18\x02 \x01(\x0e2 .talos.v2alpha1.RevocationReasonR\x06reason\x12 \n" +
-	"\vdescription\x18\x03 \x01(\tR\vdescription\"\xaa\x02\n" +
-	"\x12DeriveTokenRequest\x12*\n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\"\xab\x02\n" +
+	"\x12DeriveTokenRequest\x12+\n" +
 	"\n" +
-	"credential\x18\x01 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\x80 R\n" +
+	"credential\x18\x01 \x01(\tB\v\xbaH\br\x06\x10\x01\x18\x80\x80\x01R\n" +
 	"credential\x12<\n" +
 	"\talgorithm\x18\x02 \x01(\x0e2\x1e.talos.v2alpha1.TokenAlgorithmR\talgorithm\x12B\n" +
 	"\x03ttl\x18\x03 \x01(\v2\x19.google.protobuf.DurationB\x15\xbaH\x12\xd8\x01\x01\xaa\x01\f\"\x06\b\x80\x86\xb0\x96\x012\x02\b\x01R\x03ttl\x12(\n" +
@@ -3715,11 +3709,10 @@ const file_api_talos_v2alpha1_talos_proto_rawDesc = "" +
 	"\x05token\x18\x01 \x01(\v2\x15.talos.v2alpha1.TokenR\x05token\"\x10\n" +
 	"\x0eGetJWKSRequest\">\n" +
 	"\x0fGetJWKSResponse\x12+\n" +
-	"\x04jwks\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x04jwks\"g\n" +
-	"\x13VerifyApiKeyRequest\x12*\n" +
+	"\x04jwks\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x04jwks\"h\n" +
+	"\x13VerifyApiKeyRequest\x12+\n" +
 	"\n" +
-	"credential\x18\x01 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\x80 R\n" +
+	"credential\x18\x01 \x01(\tB\v\xbaH\br\x06\x10\x01\x18\x80\x80\x01R\n" +
 	"credential\x12$\n" +
 	"\tclient_ip\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x18-R\bclientIp\"\xb3\t\n" +
 	"\x14VerifyApiKeyResponse\x12\x19\n" +
@@ -3762,11 +3755,10 @@ const file_api_talos_v2alpha1_talos_proto_rawDesc = "" +
 	"\brequests\x18\x01 \x03(\v2#.talos.v2alpha1.VerifyApiKeyRequestB\n" +
 	"\xbaH\a\x92\x01\x04\b\x01\x10dR\brequests\"\\\n" +
 	"\x1aBatchVerifyApiKeysResponse\x12>\n" +
-	"\aresults\x18\x01 \x03(\v2$.talos.v2alpha1.VerifyApiKeyResponseR\aresults\"\x7f\n" +
-	"\x17SelfRevokeApiKeyRequest\x12*\n" +
+	"\aresults\x18\x01 \x03(\v2$.talos.v2alpha1.VerifyApiKeyResponseR\aresults\"\x80\x01\n" +
+	"\x17SelfRevokeApiKeyRequest\x12+\n" +
 	"\n" +
-	"credential\x18\x01 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\x80 R\n" +
+	"credential\x18\x01 \x01(\tB\v\xbaH\br\x06\x10\x01\x18\x80\x80\x01R\n" +
 	"credential\x128\n" +
 	"\x06reason\x18\x02 \x01(\x0e2 .talos.v2alpha1.RevocationReasonR\x06reason\"\x1a\n" +
 	"\x18SelfRevokeApiKeyResponse*n\n" +
@@ -3784,11 +3776,10 @@ const file_api_talos_v2alpha1_talos_proto_rawDesc = "" +
 	" REVOCATION_REASON_KEY_COMPROMISE\x10\x01\x12)\n" +
 	"%REVOCATION_REASON_AFFILIATION_CHANGED\x10\x02\x12 \n" +
 	"\x1cREVOCATION_REASON_SUPERSEDED\x10\x03\x12)\n" +
-	"%REVOCATION_REASON_PRIVILEGE_WITHDRAWN\x10\x04*h\n" +
+	"%REVOCATION_REASON_PRIVILEGE_WITHDRAWN\x10\x04*J\n" +
 	"\x0eTokenAlgorithm\x12\x1f\n" +
 	"\x1bTOKEN_ALGORITHM_UNSPECIFIED\x10\x00\x12\x17\n" +
-	"\x13TOKEN_ALGORITHM_JWT\x10\x01\x12\x1c\n" +
-	"\x18TOKEN_ALGORITHM_MACAROON\x10\x02*T\n" +
+	"\x13TOKEN_ALGORITHM_JWT\x10\x01*T\n" +
 	"\tTokenKind\x12\x1a\n" +
 	"\x16TOKEN_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fTOKEN_KIND_USER\x10\x01\x12\x16\n" +
@@ -3850,8 +3841,8 @@ const file_api_talos_v2alpha1_talos_proto_rawDesc = "" +
 	"\xf0\x01\n" +
 	"\rCache-Control\x12\xdc\x01Cache-directive controlling the verifier cache. `no-cache` forces a fresh database lookup (cache read is bypassed). `no-store` additionally prevents the result from being written to the cache. Any other value is ignored.\x18\x01\n" +
 	"x\n" +
-	"\x06Pragma\x12lHTTP/1.0 alias for `Cache-Control: no-cache`. Behaves identically when set to `no-cache`; ignored otherwise.\x18\x01\x82\xd3\xe4\x93\x02(:\x01*\"#/v2alpha1/admin/apiKeys:batchVerifyB\xe0\x0e\x92A\xa8\r\x12\xce\v\n" +
-	"\rOry Talos API\x12\xb2\vOry Talos is a high-performance API key management service. It handles the full API key lifecycle: issuing keys, verifying them at low latency, deriving short-lived tokens (JWT and Macaroon), and revoking access.\n" +
+	"\x06Pragma\x12lHTTP/1.0 alias for `Cache-Control: no-cache`. Behaves identically when set to `no-cache`; ignored otherwise.\x18\x01\x82\xd3\xe4\x93\x02(:\x01*\"#/v2alpha1/admin/apiKeys:batchVerifyB\xcb\x0e\x92A\x93\r\x12\xb9\v\n" +
+	"\rOry Talos API\x12\x9d\vOry Talos is a high-performance API key management service. It handles the full API key lifecycle: issuing keys, verifying them at low latency, deriving short-lived JWTs, and revoking access.\n" +
 	"\n" +
 	"## Authentication\n" +
 	"\n" +

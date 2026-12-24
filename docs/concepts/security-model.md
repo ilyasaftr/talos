@@ -6,18 +6,19 @@ description:
 
 ## Cryptographic primitives
 
-| Purpose                      | Algorithm                                                                              | Keyed by                                                   |
-| ---------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| API key checksum             | HMAC-SHA256 (full 32-byte digest, base58-encoded)                                      | `secrets.hmac.current`                                     |
-| Imported key hashing         | SHA-512/256 over `nid \|\| 0x00 \|\| raw_key`                                          | Tenant `nid` (no shared secret)                            |
-| Macaroon root-key derivation | HMAC-SHA256 with domain `"talos/macaroon/v1/root-key"`                                 | `secrets.hmac.current`                                     |
-| Macaroon caveat binding      | HMAC-SHA256 (libmacaroons V2)                                                          | Derived macaroon root key                                  |
-| JWT signing                  | ML-DSA-44 (FIPS 204), AKP JWK per RFC 9964                                             | JWKS at `credentials.derived_tokens.jwt.signing_keys.urls` |
-| Pagination-token encryption  | XChaCha20-Poly1305 keyed by HMAC-SHA256 with domain `"talos/pagination/v1/cursor-key"` | `secrets.hmac.current`                                     |
+| Purpose                      | Algorithm                                                                        | Keyed by                                                   |
+| ---------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Issued-key stored checksum   | HMAC-SHA-512, format `v2:` + hex of the full 64-byte tag                         | HKDF-SHA-512 from `secrets.hmac.current`                   |
+| Imported key hashing         | SHA-512 over `nid \|\| 0x00 \|\| raw_key`                                        | Tenant `nid` (no shared secret)                            |
+| JWT signing                  | ML-DSA-87 (FIPS 204), AKP JWK per RFC 9964                                       | JWKS at `credentials.derived_tokens.jwt.signing_keys.urls` |
+| Pagination-token encryption  | AES-256-GCM, key via HKDF-SHA-512 with domain `"talos/pagination/v2/cursor-key"` | `secrets.hmac.current`                                     |
+| Admin mTLS key establishment | ML-KEM-1024 only; peer leaf certificate key must be ML-DSA-87                    | SAN allowlist                                              |
 
-`secrets.hmac.current` seeds the API key checksum, the macaroon root key, and the pagination cursor
-key (each via domain-separated derivation). Rotating it rotates all three at once; verification
-falls back through `secrets.hmac.retired` for all purposes. See
+`secrets.hmac.current` seeds the issued-key stored checksum and the pagination cursor key (each via
+domain-separated HKDF-SHA-512). It must be at least 64 bytes. Rotating it rotates both at once;
+verification falls back through `secrets.hmac.retired` for both purposes. The six check characters
+at the end of a visible issued token are a non-cryptographic CRC-32 for offline leak scanners; they
+are not a security control and verification does not rely on them. See
 [Secret management](../operate/secrets.md).
 
 ## JWT signing key selection
@@ -39,9 +40,9 @@ contextualizer; the `kid` hint is also per-tenant.
 Ory Talos supports zero-downtime secret rotation. Configure the new secret as `current` and move the
 old one to `retired`. During verification, all secrets in the same family are tried in order.
 
-- **HMAC rotation** (`secrets.hmac.*`) rotates the API key checksum, the macaroon root key, and the
-  pagination cursor key at once. Existing API keys, macaroons, and outstanding `next_page_token`
-  values remain valid as long as the previous secret is in `retired`.
+- **HMAC rotation** (`secrets.hmac.*`) rotates the issued-key checksum key and the pagination cursor
+  key at once. Existing API keys and outstanding `next_page_token` values remain valid as long as
+  the previous secret is in `retired`.
 
 ## Tenant isolation
 
@@ -53,9 +54,9 @@ Ory Talos prevents cross-tenant access at three layers:
 
 - **Storage.** Every row carries the tenant identifier, and every query filters on it. No path reads
   or writes data outside the caller's tenant.
-- **Derived tokens.** JWTs and macaroons issued for a tenant carry that tenant's identifier.
-  Verifying a token under a different tenant returns the same `not found` result as an unknown key.
-  Tokens never cross tenant boundaries.
+- **Derived tokens.** JWTs issued for a tenant carry that tenant's identifier. Verifying a token
+  under a different tenant returns the same `not found` result as an unknown key. Tokens never cross
+  tenant boundaries.
 - **Imported keys.** The hash stored for an imported key is bound to the tenant. The same raw
   credential imported into two tenants produces two unrelated records; verifying it in the wrong
   tenant fails.
@@ -64,12 +65,12 @@ For tenant routing and configuration, see [Multi-tenancy](../operate/multi-tenan
 
 ## Stateless derived-token verification
 
-Derived JWTs and macaroons are stateless capability tokens. Ory Talos enforces every security
-constraint when it signs the token: parent status, scope subset, TTL cap, inherited subject and
-`actor_id`, CIDR allowlist, and visibility. Verification then only checks the signature,
-`exp`/`nbf`, the issuer, the tenant (Network ID) claim, and the CIDR allowlist sealed into the
-token. The verification path makes no database round-trip, which keeps verification cheap,
-edge-deployable, and resilient to database outages.
+Derived JWTs are stateless capability tokens. Ory Talos enforces every security constraint when it
+signs the token: parent status, scope subset, TTL cap, inherited subject and `actor_id`, CIDR
+allowlist, and visibility. Verification then only checks the signature, `exp`/`nbf`, the issuer, the
+tenant (Network ID) claim, and the CIDR allowlist sealed into the token. The verification path makes
+no database round-trip, which keeps verification cheap, edge-deployable, and resilient to database
+outages.
 
 The trade-off is the revocation model:
 
@@ -110,22 +111,22 @@ For the underlying proto-service and mode mapping, see the
 Keys transition through defined states: `KEY_STATUS_ACTIVE` -> `KEY_STATUS_REVOKED` or
 `KEY_STATUS_EXPIRED`. Revocation is irreversible. Expired keys are rejected during verification.
 
-## Why HMAC over bcrypt
+## Why a keyed checksum over a slow password hash
 
-API keys are cryptographically random with 128+ bits of entropy, so the slow hashing that bcrypt
-applies to human-chosen passwords buys nothing against them. HMAC-SHA256 is a keyed hash: the HMAC
-secret lives in a vault outside the database, so a database breach alone doesn't let an attacker
-verify candidate keys against the stored hashes. That's a stronger security boundary than bcrypt,
-which stores everything needed for verification in the database itself.
+API keys are cryptographically random with 128+ bits of entropy, so the slow hashing that password
+hashes apply to human-chosen passwords buys nothing against them. The stored checksum is
+HMAC-SHA-512 under a key derived from `secrets.hmac.current`: the secret lives outside the database,
+so a database breach alone doesn't let an attacker verify candidate keys against the stored
+checksums.
 
-## Why ML-DSA-44 for token signing
+## Why ML-DSA-87 for token signing
 
-Derived JWTs are signed with ML-DSA-44 (FIPS 204) only, using AKP JWKs (RFC 9964) from the
-configured JWKS. Classical Ed25519, RSA, and ECDSA keys, symmetric keys, and the larger ML-DSA-65
-and ML-DSA-87 parameter sets are rejected when the JWKS loads, and verification pins the JWS `alg`
-header to exactly `ML-DSA-44`. There is no classical fallback: rotate
-`credentials.derived_tokens.jwt.signing_keys.urls` to a fresh ML-DSA-44 JWKS (generate one with
-`talos jwk generate ml-dsa-44 --jwks`) before deploying. Previously issued derived JWTs do not
+Derived JWTs are signed with ML-DSA-87 (FIPS 204) only, using AKP JWKs (RFC 9964) from the
+configured JWKS. Classical Ed25519, RSA, and ECDSA keys, symmetric keys, and the smaller ML-DSA-44
+and ML-DSA-65 parameter sets are rejected when the JWKS loads, and verification pins the JWS `alg`
+header to exactly `ML-DSA-87`. There is no classical fallback: rotate
+`credentials.derived_tokens.jwt.signing_keys.urls` to a fresh ML-DSA-87 JWKS (generate one with
+`talos jwk generate ml-dsa-87 --jwks`) before deploying. Previously issued derived JWTs do not
 verify after the switch; they are short-lived and re-derive from the root API key.
 
 ## Security requirements
@@ -143,5 +144,5 @@ For the cryptographic model to hold, meet the following operational requirements
 3. **Transport security** -- Use TLS for all communication. Never expose API key secrets in URLs,
    query parameters, or log output.
 
-4. **Signing key protection** -- Store ML-DSA-44 private keys used for JWT signing securely, and
+4. **Signing key protection** -- Store ML-DSA-87 private keys used for JWT signing securely, and
    never expose them through API responses or logs.

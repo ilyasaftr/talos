@@ -26,7 +26,7 @@ COPY . .
 RUN go mod download
 
 # Build the OSS binary (no commercial tag, pure-Go SQLite so CGO is disabled).
-RUN CGO_ENABLED=0 go build \
+RUN GOFIPS140=v1.26.0 CGO_ENABLED=0 go build \
     -ldflags="-w -s" \
     -o talos .
 

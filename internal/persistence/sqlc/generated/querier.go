@@ -30,7 +30,7 @@ type Querier interface {
 	// Batched selection for scalability (CockroachDB TTL-style)
 	// Returns up to LIMIT expired keys for incremental processing within a network
 	GetExpiredIssuedAPIKeys(ctx context.Context, nID uuid.UUID, activeStatus int32, batchLimit int64) ([]IssuedApiKey, error)
-	// Lookup imported key by nid and key_id (SHA512/256 hash)
+	// Lookup imported key by nid and key_id (SHA-512 hash)
 	GetImportedAPIKeyByHash(ctx context.Context, nID uuid.UUID, keyID string) (ImportedApiKey, error)
 	// Lookup imported API key by idempotency key (AIP-133)
 	GetImportedAPIKeyByRequestID(ctx context.Context, nID uuid.UUID, requestID *string) (ImportedApiKey, error)
@@ -39,7 +39,7 @@ type Querier interface {
 	GetIssuedAPIKey(ctx context.Context, nID uuid.UUID, keyID string) (IssuedApiKey, error)
 	// Lookup issued API key by idempotency key (AIP-133)
 	GetIssuedAPIKeyByRequestID(ctx context.Context, nID uuid.UUID, requestID *string) (IssuedApiKey, error)
-	// Verification hot path: lookup by SHA-256 hash of the full token.
+	// Verification hot path: lookup by format-v2 HMAC-SHA-512 stored checksum.
 	GetIssuedAPIKeyBySecretHash(ctx context.Context, nID uuid.UUID, secretHash string) (IssuedApiKey, error)
 	// Returns up to sqlc.arg(batch_limit) active imported API key IDs for the network.
 	// Used for cap enforcement (quota.api_keys_max). The query is bounded;

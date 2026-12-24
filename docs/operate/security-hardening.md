@@ -57,29 +57,29 @@ secrets manager, and inject them as environment variables.
 
 ### `secrets.hmac.current` (required)
 
-A raw string of 32 or more characters that keys the API-key checksum and derives the macaroon root
-key. No fallback exists — Ory Talos exits with `project has no HMAC key configured` if it's unset.
+A raw string of 64 or more bytes that keys the issued-key stored checksum (HMAC-SHA-512). No
+fallback exists — Ory Talos exits with `project has no HMAC key configured` if it's unset.
 
 ```shell
-openssl rand -base64 48 | tr -d '\n+/=' | cut -c1-64
+openssl rand -base64 64 | tr -d '\n'
 ```
 
-Inject as `SECRETS_HMAC_CURRENT`. Don't use `talos jwk generate hmac` for this field: it produces a
-JWK JSON object, not a raw string.
+Inject as `SECRETS_HMAC_CURRENT`.
 
 ### Pagination cursor key (derived automatically)
 
 List endpoints encrypt opaque `next_page_token` values with a key Ory Talos derives from
-`secrets.hmac.current` using domain-separated HMAC-SHA256. There's no separate secret to configure
-or inject — rotating `secrets.hmac.current` rotates the pagination cursor key too.
+`secrets.hmac.current` using domain-separated HKDF-SHA-512 (AES-256-GCM cursor). There's no separate
+secret to configure or inject — rotating `secrets.hmac.current` rotates the pagination cursor key
+too.
 
 ### JWT signing key (required for derived tokens)
 
 Derived JWTs are signed against the JWKS at `credentials.derived_tokens.jwt.signing_keys.urls`.
-Generate an ML-DSA-44 signing key with the Talos CLI:
+Generate an ML-DSA-87 signing key with the Talos CLI:
 
 ```shell
-talos jwk generate ml-dsa-44 --kid prod-signing-1 --jwks -o signing-key.jwks.json
+talos jwk generate ml-dsa-87 --kid prod-signing-1 --jwks -o signing-key.jwks.json
 ```
 
 Each entry in `signing_keys.urls` is a JWKS resource. Load the generated set with a `base64://`
@@ -92,8 +92,8 @@ echo "base64://$(base64 < signing-key.jwks.json | tr -d '\n')"
 
 Set the result as `credentials.derived_tokens.jwt.signing_keys.urls` and set
 `credentials.derived_tokens.jwt.signing_key_id` to the same `kid`, so rotation is a config swap
-instead of a JWKS-ordering side effect. Derived JWTs are ML-DSA-44 only: classical Ed25519/RSA/ECDSA
-keys and symmetric keys in the JWKS are rejected at load, so rotate to a fresh ML-DSA-44 JWKS before
+instead of a JWKS-ordering side effect. Derived JWTs are ML-DSA-87 only: classical Ed25519/RSA/ECDSA
+keys and symmetric keys in the JWKS are rejected at load, so rotate to a fresh ML-DSA-87 JWKS before
 deploying a build with this change.
 
 For zero-downtime rotation of any of the above, see [Secret management](secrets.md).

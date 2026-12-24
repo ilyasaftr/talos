@@ -8,7 +8,6 @@ export PATH := .bin:${PATH}
 
 .PHONY: format
 format: .bin/ory node_modules
-	.bin/ory dev headers copyright --type=open-source --exclude=clidoc/ --exclude=hasherx/mocks_pkdbf2_test.go --exclude=josex/ --exclude=hasherx/ --exclude=jsonnetsecure/jsonnet.go
 	go tool goimports -w -local github.com/ory .
 	npm exec -- prettier --write .
 
@@ -52,9 +51,6 @@ migrations-render-replace: .bin/ory
 
 .PHONY: mocks
 mocks:
-	go tool mockgen -package hasherx_test -destination hasherx/mocks_argon2_test.go github.com/ory/x/hasherx Argon2Configurator
-	go tool mockgen -package hasherx_test -destination hasherx/mocks_bcrypt_test.go github.com/ory/x/hasherx BCryptConfigurator
-	go tool mockgen -package hasherx_test -destination hasherx/mocks_pkdbf2_test.go github.com/ory/x/hasherx PBKDF2Configurator
 
 node_modules: package-lock.json
 	npm ci

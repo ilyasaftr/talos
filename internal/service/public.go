@@ -405,7 +405,7 @@ func (s *Public) GetJwks(ctx context.Context, _ *talosv2alpha1.GetJWKSRequest) (
 		return nil, errdef.InternalError("no active signing keys found")
 	}
 
-	// KeyService only loads ML-DSA-44 AKP keys, so there is no symmetric
+	// KeyService only loads ML-DSA-87 AKP keys, so there is no symmetric
 	// key material to filter here; Public() strips the private seed.
 	jwks := make([]any, 0, len(keySet.Keys))
 	for _, jwkKey := range keySet.Keys {

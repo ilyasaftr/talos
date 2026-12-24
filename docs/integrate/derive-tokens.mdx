@@ -1,14 +1,14 @@
 ---
 title: Derive tokens
-description: Mint short-lived JWT or macaroon tokens from API keys
+description: Mint short-lived JWT tokens from API keys
 ---
 
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
 
-The holder of an API key can mint a short-lived JWT or macaroon, signed by Ory Talos, that carries a
-chosen subset of the parent key's authority. Scopes, expiration, and custom claims are sealed into
-the token at mint time. Verification then needs only a signature and expiry check, with no database
+The holder of an API key can mint a short-lived JWT, signed by Ory Talos, that carries a chosen
+subset of the parent key's authority. Scopes, expiration, and custom claims are sealed into the
+token at mint time. Verification then needs only a signature and expiry check, with no database
 round-trip.
 
 Derive tokens when you want to:
@@ -17,26 +17,21 @@ Derive tokens when you want to:
   drops scopes, shortens the TTL, and attaches application-specific `custom_claims` (for example,
   `tenant` or `role`). Scopes never exceed the parent's, and the derived TTL is capped at the
   parent's remaining lifetime.
-- **Verify tokens at the edge or inside your own services.** Ory Talos signs JWTs with ML-DSA-44 and
+- **Verify tokens at the edge or inside your own services.** Ory Talos signs JWTs with ML-DSA-87 and
   publishes the public keys at `GET /v2alpha1/derivedKeys/jwks.json`. Any service that holds that
   JWKS verifies a JWT locally, without calling Ory Talos on every request, which keeps verification
-  resilient to database outages. Macaroons are HMAC-bound and require verification by Ory Talos.
-- **Pick the right algorithm for the job.** Use `TOKEN_ALGORITHM_JWT` when third parties or your own
-  edge verify the token using the JWKS. Use `TOKEN_ALGORITHM_MACAROON` for contextual attenuation
-  (third-party caveats) when third-party verification isn't required. For format details, see
-  [derived JWTs](../concepts/credential-types.md#derived-jwts) and
-  [derived macaroons](../concepts/credential-types.md#derived-macaroons).
+  resilient to database outages. Derived JWTs are signed with ML-DSA-87 only. For format details,
+  see [derived JWTs](../concepts/credential-types.md#derived-jwts).
 - **Exchange API keys for JWTs at the edge.** A gateway or proxy accepts a long-lived API key from
   the caller and exchanges it for a short-lived derived JWT. Backends behind the gateway verify the
   JWT locally against the JWKS, so the data path stays stateless even when the caller's credential
   is long-lived.
 - **Bound agent authority in agentic workflows.** An orchestrator holds the parent API key and mints
   a narrow, short-lived derived token for each agent or tool call. A leaked or misbehaving agent is
-  then bounded by the derived token's scopes and TTL, not the parent's full authority. Use macaroons
-  when sub-agents need to attenuate further without contacting Ory Talos.
+  then bounded by the derived token's scopes and TTL, not the parent's full authority.
 
-The same endpoint (`POST /v2alpha1/admin/apiKeys:verify`) accepts both token types and the parent
-API key.
+The same endpoint (`POST /v2alpha1/admin/apiKeys:verify`) accepts derived JWTs and the parent API
+key.
 
 :::caution
 
@@ -70,17 +65,17 @@ statelessly against `GET /v2alpha1/derivedKeys/jwks.json`.
 }
 ```
 
-### Agent orchestrator issues constrained macaroons
+### Agent orchestrator issues constrained JWTs
 
 An agent orchestrator holds the parent API key secret. For each agent or task, it calls
-`POST /v2alpha1/admin/apiKeys:derive` to derive a short-lived macaroon with limited `scopes` and
-concrete caveat-style `custom_claims`, then gives the agent only the derived macaroon. Verification
-uses the same Talos verify endpoint, and the token expires quickly.
+`POST /v2alpha1/admin/apiKeys:derive` to derive a short-lived JWT with limited `scopes` and concrete
+`custom_claims`, then gives the agent only the derived JWT. Verification uses the same Talos verify
+endpoint, and the token expires quickly.
 
 ```json
 {
   "credential": "$API_SECRET",
-  "algorithm": "TOKEN_ALGORITHM_MACAROON",
+  "algorithm": "TOKEN_ALGORITHM_JWT",
   "ttl": "10m",
   "scopes": ["read"],
   "custom_claims": {
@@ -174,8 +169,8 @@ export JWT_TOKEN=$(echo "$RESPONSE" | jq -er '.token.token')
 
 ### Request fields
 
-The key fields are `credential` (the parent API key secret), `algorithm` (`TOKEN_ALGORITHM_JWT` or
-`TOKEN_ALGORITHM_MACAROON`), optional `ttl`, `scopes` (a subset of the parent's), and
+The key fields are `credential` (the parent API key secret), `algorithm` (`TOKEN_ALGORITHM_JWT`;
+derived tokens are JWTs only), optional `ttl`, `scopes` (a subset of the parent's), and
 `custom_claims`. For the complete field reference, see the
 [DeriveToken API reference](../reference/api/admin-derive-token.api.mdx).
 
@@ -215,47 +210,6 @@ curl -s -X POST "$TALOS_URL/v2alpha1/admin/apiKeys:verify" \
 </Tabs>
 
 The response includes the token's scopes, actor, and the metadata inherited from the parent key.
-
-## Derive a macaroon
-
-Macaroons use HMAC-based authentication with support for caveats.
-
-<!-- doctest:exec -->
-
-<Tabs groupId="sdk" defaultValue="cli">
-<TabItem value="cli" label="CLI">
-
-```shell
-talos keys derive-token "$API_SECRET" \
-  --algorithm macaroon \
-  --ttl 30m \
-  -e "$TALOS_URL"
-```
-
-</TabItem>
-<TabItem value="curl" label="curl">
-
-```shell
-curl -s -X POST "$TALOS_URL/v2alpha1/admin/apiKeys:derive" \
-  -H "Content-Type: application/json" \
-  -d "{
-    \"credential\": \"$API_SECRET\",
-    \"algorithm\": \"TOKEN_ALGORITHM_MACAROON\",
-    \"ttl\": \"30m\"
-  }" | jq .
-```
-
-</TabItem>
-</Tabs>
-
-## JWT vs macaroon
-
-| Feature                  | JWT                                                | Macaroon                                  |
-| ------------------------ | -------------------------------------------------- | ----------------------------------------- |
-| Verification             | Signature-based (can verify client-side with JWKS) | HMAC-based (requires server verification) |
-| Size                     | Larger (base64 JSON + signature)                   | Smaller (binary format)                   |
-| Client-side verification | Yes, via JWKS endpoint                             | No                                        |
-| Custom claims            | Yes                                                | Yes (as caveats)                          |
 
 ## JWKS endpoint
 
@@ -332,7 +286,7 @@ Derived-token verification is stateless: no database lookup, no parent-key statu
 re-evaluation of the parent's current scopes, rate-limit policy, or visibility. The data plane only
 checks:
 
-1. **Signature** against the JWKS (JWT) or the HMAC secret (macaroon).
+1. **Signature** (ML-DSA-87) against the JWKS.
 2. **`exp` and `nbf`** windows.
 3. **Issuer** matches the configured current or retired issuer.
 4. **Network ID** in the token claims matches the request's tenant, as defense-in-depth against

@@ -16,9 +16,8 @@ Generate JSON Web Keys (JWK/JWKS)
 
 ### Synopsis
 
-Generate cryptographic keys in JSON Web Key (JWK) format. Supports ML-DSA-44 (derived-token signing)
-and HMAC algorithms. Classical EdDSA/ECDSA/RSA generation was removed in the PQ Phase 1 pass:
-derived JWTs are ML-DSA-44 only.
+Generate cryptographic keys in JSON Web Key (JWK) format. Derived JWTs are ML-DSA-87 only, so this
+generates ML-DSA-87 keys only. There is no HMAC or classical key generation.
 
 ### Options
 

@@ -185,15 +185,20 @@ func validateKeyStatusAndExpiration(status int32, expiresAt *time.Time) error {
 }
 
 // authenticateIssuedKey validates an issued token and returns the DB
-// record. The token must parse with a valid CRC-32 checksum and an
-// allowed kind prefix; lookup is by SHA-256 secret hash, so a public
-// key_id alone can never authenticate. Retired v1 tokens never reach
-// here (routing sends them to CredentialTypeInvalid).
+// record. The token must parse with a valid scanner checksum and an
+// allowed kind prefix; lookup is by format-v2 HMAC-SHA-512 checksum
+// under the current or a retired HMAC secret, so a public key_id alone
+// can never authenticate. Retired v1 tokens never reach here (routing
+// sends them to CredentialTypeInvalid).
 func (v *Verifier) authenticateIssuedKey(ctx context.Context, fullKey string) (_ *db.IssuedApiKey, err error) {
 	ctx, span := tracing.Start(ctx, "verifier.authenticateIssuedKey")
 	defer otelx.End(span, &err)
 
-	components, err := crypto.ParseAPIKey(fullKey)
+	secrets, err := crypto.HMACSecretsForVerification(ctx, v.provider)
+	if err != nil {
+		return nil, errdef.ErrServiceUnavailable().WithReason("get HMAC secrets").WithWrap(errors.WithStack(err))
+	}
+	components, err := crypto.ParseAPIKey(fullKey, secrets)
 	if err != nil {
 		span.SetAttributes(attribute.Bool("checksum_valid", false))
 		return nil, errors.WithStack(errdef.ErrInvalidAPIKeyFormat().WithReason("invalid API key format or checksum").WithWrap(err))
@@ -209,13 +214,22 @@ func (v *Verifier) authenticateIssuedKey(ctx context.Context, fullKey string) (_
 	}
 	span.SetAttributes(attribute.Bool("prefix_allowed", true))
 
-	dbKey, err := v.driver.GetIssuedAPIKeyBySecretHash(ctx, components.SecretHash)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			span.SetAttributes(attribute.Bool("found_in_db", false))
-			return nil, errors.WithStack(errdef.ErrAPIKeyNotFound())
+	var dbKey db.IssuedApiKey
+	found := false
+	for _, secretHash := range components.SecretHashes {
+		var lookupErr error
+		dbKey, lookupErr = v.driver.GetIssuedAPIKeyBySecretHash(ctx, secretHash)
+		if lookupErr == nil {
+			found = true
+			break
 		}
-		return nil, errdef.InternalError("database error").WithWrap(errors.WithStack(err))
+		if !errors.Is(lookupErr, sql.ErrNoRows) {
+			return nil, errdef.InternalError("database error").WithWrap(errors.WithStack(lookupErr))
+		}
+	}
+	if !found {
+		span.SetAttributes(attribute.Bool("found_in_db", false))
+		return nil, errors.WithStack(errdef.ErrAPIKeyNotFound())
 	}
 	span.SetAttributes(attribute.Bool("found_in_db", true), attribute.String("key_id", dbKey.KeyID))
 
@@ -257,19 +271,6 @@ func (v *Verifier) authenticateImportedKey(ctx context.Context, credential strin
 	return &importedKey, nil
 }
 
-// getHMACSecrets returns all HMAC secrets for verification (current + retired).
-func (v *Verifier) getHMACSecrets(ctx context.Context) ([][]byte, error) {
-	secrets, err := crypto.HMACSecretsForVerification(ctx, v.provider)
-	if err != nil {
-		return nil, err
-	}
-	result := make([][]byte, len(secrets))
-	for i, s := range secrets {
-		result[i] = []byte(s)
-	}
-	return result, nil
-}
-
 // defaultTokenIssuer is the default issuer URL for tokens
 const defaultTokenIssuer = "http://localhost/ory/talos"
 
@@ -288,16 +289,6 @@ func (v *Verifier) getTokenIssuers(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	return append([]string{v.GetTokenIssuer(ctx)}, retired...), nil
-}
-
-// getMacaroonPrefixes returns all allowed macaroon prefixes (current + retired).
-func (v *Verifier) getMacaroonPrefixes(ctx context.Context) []string {
-	return append(
-		[]string{
-			cmp.Or(v.provider.String(ctx, talosconfig.KeyCredentialsDerivedTokensMacaroonPrefixCurrent), "mc"), // Set the defaults in the JSON schema instead and remove them from here.
-		},
-		v.provider.Strings(ctx, talosconfig.KeyCredentialsDerivedTokensMacaroonPrefixRetired)...,
-	)
 }
 
 // clockSkew returns the configured clock skew tolerance, falling back to DefaultClockSkew.
@@ -361,36 +352,36 @@ func (v *Verifier) validateIPRestriction(ctx context.Context, key *db.IssuedApiK
 	return nil
 }
 
-// cacheLookupKey authenticates the raw credential and returns the cache key
-// (its key_id) to look up. ok is false when the credential must not be served
-// from cache: derived tokens (verified statelessly, never cached) or a failed
-// secret proof. Authenticating here — checksum-verifying an issued key, hashing
-// an imported key — means a cache hit already proves possession of the secret,
-// so the hit site needs no second check. The cache is keyed by key_id, which is
-// public for issued keys; for imported keys the key_id is a tenant-scoped hash
-// of the whole secret, so computing it proves possession.
-func (v *Verifier) cacheLookupKey(ctx context.Context, route crypto.CredentialRoute, credential string) (lookupID string, ok bool) {
+// cacheLookupKeys authenticates the raw credential and returns the
+// cache keys to try (current-secret checksum first, then retired). ok
+// is false when the credential must not be served from cache: derived
+// JWTs (verified statelessly, never cached) or a failed secret proof.
+// Authenticating here — checksum-verifying an issued key, hashing an
+// imported key — means a cache hit already proves possession of the
+// secret, so the hit site needs no second check.
+func (v *Verifier) cacheLookupKeys(ctx context.Context, route crypto.CredentialRoute, credential string) (lookupIDs []string, ok bool) {
 	switch route.Type {
 	case crypto.CredentialTypeIssued:
-		components, err := crypto.ParseAPIKey(credential)
-		if err != nil || !v.isAllowedPrefix(ctx, components.TokenPrefix) {
-			return "", false
+		secrets, err := crypto.HMACSecretsForVerification(ctx, v.provider)
+		if err != nil {
+			return nil, false
 		}
-		// Cache is keyed by secret hash: a hit proves possession.
-		return components.SecretHash, true
+		components, err := crypto.ParseAPIKey(credential, secrets)
+		if err != nil || !v.isAllowedPrefix(ctx, components.TokenPrefix) {
+			return nil, false
+		}
+		// Cache is keyed by stored checksum: a hit proves possession.
+		return components.SecretHashes, true
 	case crypto.CredentialTypeImported:
-		return crypto.HashImportedAPIKey(credential, contextx.NetworkIDFromContext(ctx).String()), true
-	case crypto.CredentialTypeDerivedJWT, crypto.CredentialTypeDerivedMacaroon:
-		// Derived tokens are verified statelessly and are never cached by key_id.
-		return "", false
-	case crypto.CredentialTypeInvalid:
-		return "", false
+		return []string{crypto.HashImportedAPIKey(credential, contextx.NetworkIDFromContext(ctx).String())}, true
+	case crypto.CredentialTypeDerivedJWT, crypto.CredentialTypeInvalid:
+		return nil, false
 	default:
-		return "", false
+		return nil, false
 	}
 }
 
-// VerifyAPIKey verifies any credential type (API key v1, imported key, JWT, or macaroon).
+// VerifyAPIKey verifies any credential type (issued key, imported key, or derived JWT).
 // Returns the verified key and the cache outcome. The caller is responsible for
 // propagating the CacheStatus to any response layer (e.g. HTTP headers).
 func (v *Verifier) VerifyAPIKey(ctx context.Context, credential string) (_ *db.IssuedApiKey, _ cachecontrol.CacheStatus, err error) {
@@ -406,15 +397,15 @@ func (v *Verifier) VerifyAPIKey(ctx context.Context, credential string) (_ *db.I
 	}
 
 	// Route credential to appropriate verifier
-	route := crypto.RouteCredential(credential, v.getMacaroonPrefixes(ctx))
+	route := crypto.RouteCredential(credential)
 	span.SetAttributes(attribute.String("credential_type", string(route.Type)))
 
-	// Derived tokens (JWT, Macaroon) are verified statelessly — signature check
+	// Derived JWTs are verified statelessly — signature check
 	// and claims validation only, no database lookup. Caching their results would
 	// provide no performance benefit and creates a correctness issue: JWK signing
 	// key rotation with revoke would not invalidate cached results, causing
 	// revoked tokens to appear valid until the cache entry expires.
-	isDerived := route.Type == crypto.CredentialTypeDerivedJWT || route.Type == crypto.CredentialTypeDerivedMacaroon
+	isDerived := route.Type == crypto.CredentialTypeDerivedJWT
 
 	// cache.enabled is read per request so the flag is hot-reloadable and
 	// tenant-configurable. Disabled caching reports SKIP and never reads or
@@ -437,16 +428,24 @@ func (v *Verifier) VerifyAPIKey(ctx context.Context, credential string) (_ *db.I
 		// credential to derive its lookup key (the key_id, not the raw secret)
 		// — this work is skipped on every bypass path above. cacheable is false
 		// for credential types that are not cached or whose secret proof failed.
-		lookupID, cacheable := v.cacheLookupKey(ctx, route, credential)
+		lookupIDs, cacheable := v.cacheLookupKeys(ctx, route, credential)
 		if !cacheable {
 			dbCacheStatus = cachecontrol.CacheSkip
 			span.SetAttributes(attribute.String("cache_bypass", "no-cache"))
 			break
 		}
-		// cacheLookupKey already proved possession of the secret (checksum for
-		// issued keys, whole-key hash for imported keys), so a hit can be served
-		// without a second check.
-		cachedKey, found, cacheErr := v.cache.Get(ctx, lookupID)
+		// cacheLookupKeys already proved possession of the secret (checksum
+		// for issued keys, whole-key hash for imported keys), so a hit can
+		// be served without a second check.
+		var cachedKey db.IssuedApiKey
+		var found bool
+		var cacheErr error
+		for _, lookupID := range lookupIDs {
+			cachedKey, found, cacheErr = v.cache.Get(ctx, lookupID)
+			if found || cacheErr != nil {
+				break
+			}
+		}
 		switch {
 		case cacheErr != nil:
 			span.SetAttributes(attribute.Bool("cache_read_error", true))
@@ -484,9 +483,6 @@ func (v *Verifier) VerifyAPIKey(ctx context.Context, credential string) (_ *db.I
 
 	case crypto.CredentialTypeDerivedJWT:
 		dbKey, err = v.verifyDerivedJWT(ctx, credential)
-
-	case crypto.CredentialTypeDerivedMacaroon:
-		dbKey, err = v.verifyDerivedMacaroon(ctx, credential)
 
 	case crypto.CredentialTypeInvalid:
 		// Retired v1 format, bad checksum, or malformed klawu_* token.
@@ -537,12 +533,12 @@ func (v *Verifier) VerifyAPIKey(ctx context.Context, credential string) (_ *db.I
 }
 
 // VerifyParentAPIKey verifies a credential presented as the parent for token
-// derivation. Derived tokens (JWT or macaroon) are rejected: only issued or
+// derivation. Derived JWTs are rejected: only issued or
 // imported root credentials may mint derived tokens, so a leaked derived
 // token cannot re-mint successors and outlive parent revocation.
 func (v *Verifier) VerifyParentAPIKey(ctx context.Context, credential string) (*db.IssuedApiKey, cachecontrol.CacheStatus, error) {
-	route := crypto.RouteCredential(credential, v.getMacaroonPrefixes(ctx))
-	if route.Type == crypto.CredentialTypeDerivedJWT || route.Type == crypto.CredentialTypeDerivedMacaroon {
+	route := crypto.RouteCredential(credential)
+	if route.Type == crypto.CredentialTypeDerivedJWT {
 		return nil, "", errdef.ErrBadRequest().WithReasonf("derived tokens cannot derive new tokens")
 	}
 	return v.VerifyAPIKey(ctx, credential)
@@ -730,52 +726,6 @@ func (v *Verifier) verifyDerivedJWT(ctx context.Context, tokenString string) (_ 
 	return &apiKey, nil
 }
 
-// verifyDerivedMacaroon verifies a macaroon derived token
-//
-// Derived tokens are stateless capability tokens. All constraints (scopes, TTL, subject)
-// are enforced at derivation time. Once issued, tokens remain valid until expiration
-// regardless of parent key status changes. This enables stateless verification with
-// minimal latency.
-func (v *Verifier) verifyDerivedMacaroon(ctx context.Context, tokenString string) (_ *db.IssuedApiKey, err error) {
-	ctx, span := tracing.Start(ctx, "verifier.verifyDerivedMacaroon")
-	defer otelx.End(span, &err)
-
-	// Issuer: checked twice as defense-in-depth.
-	// 1. verifyCaveat (token/macaroon.go) checks iss inside each caveat during m.Verify.
-	// 2. matchIssuer (token/issuer.go) re-checks iss on the parsed Claims after
-	//    signature verification in VerifyMacaroonWithKeySetAndIssuer.
-	// Both accept the full list of allowed issuers (current + retired).
-	//
-	// Expiry: verifyCaveat checks exp and nbf inside each caveat during m.Verify.
-	// This is the only expiry check — macaroons don't go through jwt.Parse.
-
-	hmacSecrets, err := v.getHMACSecrets(ctx)
-	if err != nil {
-		return nil, errdef.ErrServiceUnavailable().WithReasonf("get HMAC secrets").WithWrap(errors.WithStack(err))
-	}
-
-	issuers, err := v.getTokenIssuers(ctx)
-	if err != nil {
-		return nil, errdef.ErrServiceUnavailable().WithReasonf("get token issuers").WithWrap(errors.WithStack(err))
-	}
-
-	// Verify the token signature and claims using shared verifier
-	claims, err := v.verifier.VerifyMacaroon(ctx, tokenString, hmacSecrets, issuers, v.getMacaroonPrefixes(ctx), v.clockSkew(ctx))
-	if err != nil {
-		return nil, errdef.ErrSignatureInvalid().WithWrap(err)
-	}
-	if claims == nil {
-		return nil, errdef.ErrSignatureInvalid().WithReason("macaroon verification returned nil claims")
-	}
-
-	if err := validateDerivedTokenClaims(ctx, claims, span); err != nil {
-		return nil, err
-	}
-
-	apiKey := claimsToAPIKey(ctx, claims)
-	return &apiKey, nil
-}
-
 // emitVerificationFailureEvent emits an audit event for a failed verification.
 // Events are rate-limited to failureEventRateLimit per NID per failureEventWindow
 // to prevent adversarial load from overwhelming the event pipeline.
@@ -857,7 +807,7 @@ func (v *Verifier) SelfRevokeAPIKey(ctx context.Context, credential string, reas
 	if ip != nil {
 		ipKey = "ip:" + ip.String()
 	}
-	credKey := "cred:" + crypto.HashAPIKeySecret(credential)
+	credKey := "cred:" + crypto.CredentialFingerprint(credential)
 	if !v.selfRevokeLimiter.allow(ipKey, 30, now) || !v.selfRevokeLimiter.allow(credKey, 5, now) {
 		return errdef.ErrTooManyRequests().WithReason("revocation rate limit exceeded")
 	}
@@ -865,7 +815,7 @@ func (v *Verifier) SelfRevokeAPIKey(ctx context.Context, credential string, reas
 	if credential == "" {
 		return nil
 	}
-	route := crypto.RouteCredential(credential, v.getMacaroonPrefixes(ctx))
+	route := crypto.RouteCredential(credential)
 	span.SetAttributes(attribute.String("credential_type", string(route.Type)))
 
 	switch route.Type {
@@ -873,7 +823,7 @@ func (v *Verifier) SelfRevokeAPIKey(ctx context.Context, credential string, reas
 		return v.selfRevokeIssuedKey(ctx, credential, reason)
 	case crypto.CredentialTypeImported:
 		return v.selfRevokeImportedKey(ctx, credential, reason)
-	case crypto.CredentialTypeDerivedJWT, crypto.CredentialTypeDerivedMacaroon, crypto.CredentialTypeInvalid:
+	case crypto.CredentialTypeDerivedJWT, crypto.CredentialTypeInvalid:
 		// Derived, invalid/legacy, unknown: same empty success.
 		return nil
 	default:
@@ -930,16 +880,29 @@ func (v *Verifier) selfRevokeIssuedKey(ctx context.Context, fullKey string, reas
 		attribute.Int("revocation_reason", int(reason)))
 	defer otelx.End(span, &err)
 
-	components, parseErr := crypto.ParseAPIKey(fullKey)
+	secrets, secretsErr := crypto.HMACSecretsForVerification(ctx, v.provider)
+	if secretsErr != nil {
+		return errdef.ErrServiceUnavailable().WithReason("revocation failed").WithWrap(errors.WithStack(secretsErr))
+	}
+	components, parseErr := crypto.ParseAPIKey(fullKey, secrets)
 	if parseErr != nil || !v.isAllowedPrefix(ctx, components.TokenPrefix) {
 		return nil
 	}
-	apiKey, err := v.driver.GetIssuedAPIKeyBySecretHash(ctx, components.SecretHash)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil
+	var apiKey db.IssuedApiKey
+	found := false
+	for _, secretHash := range components.SecretHashes {
+		var lookupErr error
+		apiKey, lookupErr = v.driver.GetIssuedAPIKeyBySecretHash(ctx, secretHash)
+		if lookupErr == nil {
+			found = true
+			break
 		}
-		return errdef.ErrServiceUnavailable().WithReason("revocation failed").WithWrap(errors.WithStack(err))
+		if !errors.Is(lookupErr, sql.ErrNoRows) {
+			return errdef.ErrServiceUnavailable().WithReason("revocation failed").WithWrap(errors.WithStack(lookupErr))
+		}
+	}
+	if !found {
+		return nil
 	}
 	if apiKey.Status != int32(talosv2alpha1.KeyStatus_KEY_STATUS_ACTIVE) {
 		return nil
@@ -998,7 +961,7 @@ type BatchVerifyResult struct {
 // BatchVerifyAPIKeys verifies multiple API key credentials with a single DB round-trip
 // for issued keys. Issued-key credentials are pre-validated (parse, timestamp, prefix,
 // checksum) in CPU-only passes, then all valid key IDs are fetched in one
-// WHERE key_id IN (...) query. Non-issued credentials (imported, derived JWT/macaroon)
+// WHERE key_id IN (...) query. Non-issued credentials (imported, derived JWT)
 // fall through to individual VerifyAPIKey.
 //
 // TODO: integrate with cache.GetMulti for cache-aware batch verification.
@@ -1013,16 +976,15 @@ func (v *Verifier) BatchVerifyAPIKeys(ctx context.Context, credentials []string)
 
 	// Pass 1: route and pre-validate issued/imported credentials (CPU-only, no DB).
 	type issuedEntry struct {
-		idx        int
-		secretHash string
-		prefix     string
+		idx          int
+		secretHashes []string
+		prefix       string
 	}
 	type importedEntry struct {
 		idx  int
 		hash string
 	}
 
-	macaroonPrefixes := v.getMacaroonPrefixes(ctx)
 	cacheEnabled := v.provider.Bool(ctx, talosconfig.KeyCacheEnabled)
 	nid := contextx.NetworkIDFromContext(ctx)
 	nidStr := nid.String()
@@ -1032,11 +994,11 @@ func (v *Verifier) BatchVerifyAPIKeys(ctx context.Context, credentials []string)
 	var importedEntries []importedEntry
 
 	for i, cred := range credentials {
-		route := crypto.RouteCredential(cred, macaroonPrefixes)
+		route := crypto.RouteCredential(cred)
 		routes[i] = route
 
 		switch route.Type {
-		case crypto.CredentialTypeDerivedJWT, crypto.CredentialTypeDerivedMacaroon:
+		case crypto.CredentialTypeDerivedJWT:
 			continue
 		case crypto.CredentialTypeImported:
 			hash := crypto.HashImportedAPIKey(cred, nidStr)
@@ -1046,7 +1008,11 @@ func (v *Verifier) BatchVerifyAPIKeys(ctx context.Context, credentials []string)
 			results[i] = BatchVerifyResult{Err: errors.WithStack(errdef.ErrInvalidAPIKeyFormat().WithReason("invalid API key format or checksum"))}
 			v.emitVerificationFailureEvent(ctx, string(route.Type), results[i].Err)
 		case crypto.CredentialTypeIssued:
-			components, parseErr := crypto.ParseAPIKey(cred)
+			secrets, secretsErr := crypto.HMACSecretsForVerification(ctx, v.provider)
+			if secretsErr != nil {
+				return nil, errdef.ErrServiceUnavailable().WithReason("get HMAC secrets").WithWrap(errors.WithStack(secretsErr))
+			}
+			components, parseErr := crypto.ParseAPIKey(cred, secrets)
 			if parseErr != nil {
 				results[i] = BatchVerifyResult{Err: errors.WithStack(errdef.ErrInvalidAPIKeyFormat().WithReason("invalid API key format or checksum").WithWrap(parseErr))}
 				continue
@@ -1055,15 +1021,15 @@ func (v *Verifier) BatchVerifyAPIKeys(ctx context.Context, credentials []string)
 				results[i] = BatchVerifyResult{Err: errors.WithStack(errdef.ErrAPIKeyNotFound().WithReason("prefix not allowed"))}
 				continue
 			}
-			issuedEntries = append(issuedEntries, issuedEntry{idx: i, secretHash: components.SecretHash, prefix: components.TokenPrefix})
+			issuedEntries = append(issuedEntries, issuedEntry{idx: i, secretHashes: components.SecretHashes, prefix: components.TokenPrefix})
 		}
 	}
 
 	// Pass 2a: single batch DB fetch for all valid issued keys.
 	if len(issuedEntries) > 0 {
-		secretHashes := make([]string, len(issuedEntries))
-		for j, e := range issuedEntries {
-			secretHashes[j] = e.secretHash
+		var secretHashes []string
+		for _, e := range issuedEntries {
+			secretHashes = append(secretHashes, e.secretHashes...)
 		}
 
 		dbKeys, dbErr := v.driver.GetIssuedAPIKeysBatchBySecretHash(ctx, secretHashes)
@@ -1077,7 +1043,14 @@ func (v *Verifier) BatchVerifyAPIKeys(ctx context.Context, credentials []string)
 		}
 
 		for _, e := range issuedEntries {
-			dbKey, found := keyMap[e.secretHash]
+			var dbKey db.IssuedApiKey
+			found := false
+			for _, secretHash := range e.secretHashes {
+				if candidate, ok := keyMap[secretHash]; ok {
+					dbKey, found = candidate, true
+					break
+				}
+			}
 			if found && dbKey.TokenPrefix != "" && dbKey.TokenPrefix != e.prefix {
 				found = false
 			}
@@ -1172,7 +1145,7 @@ func (v *Verifier) BatchVerifyAPIKeys(ctx context.Context, credentials []string)
 		}
 	}
 
-	// Pass 3: individual verify for remaining types (derived JWT/macaroon).
+	// Pass 3: individual verify for remaining types (derived JWT).
 	for i, cred := range credentials {
 		if results[i].Key != nil || results[i].Err != nil {
 			continue // handled in pass 1, 2a, or 2b

@@ -253,7 +253,7 @@
     },
     "credentials": {
       "type": "object",
-      "description": "Credential configuration for API keys and derived tokens (JWT, macaroon)",
+      "description": "Credential configuration for API keys and derived JWTs",
       "properties": {
         "issuer": {
           "type": "string",
@@ -323,7 +323,7 @@
             },
             "prefix": {
               "type": "object",
-              "description": "Issued-token prefix configuration. Tokens are <prefix>_<40 base62 chars><6 base62 CRC-32 checksum chars> and are stored only as a SHA-256 hash.",
+              "description": "Issued-token prefix configuration. Tokens are <prefix>_<40 base62 chars><6 base62 CRC-32 checksum chars> and are stored only as a format-v2 HMAC-SHA-512 checksum.",
               "properties": {
                 "current": {
                   "type": "string",
@@ -356,11 +356,11 @@
         },
         "derived_tokens": {
           "type": "object",
-          "description": "Derived token configuration for JWT and macaroon tokens",
+          "description": "Derived JWT configuration",
           "properties": {
             "default_ttl": {
               "type": "string",
-              "description": "Default derived token TTL applied to both JWT and macaroon tokens when no explicit TTL is provided in the request (duration string)",
+              "description": "Default derived JWT TTL applied when no explicit TTL is provided in the request (duration string)",
               "pattern": "^(\\d+(\\.\\d+)?(ns|us|\u00b5s|ms|s|m|h))+$",
               "default": "1h"
             },
@@ -384,35 +384,6 @@
                         "type": "string",
                         "format": "uri",
                         "pattern": "^base64://"
-                      },
-                      "default": []
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              },
-              "additionalProperties": false
-            },
-            "macaroon": {
-              "type": "object",
-              "description": "Macaroon token configuration",
-              "properties": {
-                "prefix": {
-                  "type": "object",
-                  "description": "Macaroon token prefix configuration for generation and verification",
-                  "properties": {
-                    "current": {
-                      "type": "string",
-                      "description": "Current prefix used for new macaroon token generation. Must be 1-8 alphanumeric characters or underscores.",
-                      "pattern": "^[a-zA-Z0-9_]{1,8}$",
-                      "default": "mc"
-                    },
-                    "retired": {
-                      "type": "array",
-                      "description": "Retired prefixes accepted during macaroon verification for rotation purposes.",
-                      "items": {
-                        "type": "string",
-                        "pattern": "^[a-zA-Z0-9_]{1,8}$"
                       },
                       "default": []
                     }
@@ -763,7 +734,7 @@
     },
     "secrets": {
       "type": "object",
-      "description": "Centralized secrets management. The HMAC secret seeds API key checksums, the macaroon root key, and the pagination cursor encryption key (via domain-separated derivation).",
+      "description": "Centralized secrets management. The HMAC secret keys the format-v2 issued-key checksum (HMAC-SHA-512) and derives the pagination cursor encryption key (HKDF-SHA-512, domain-separated).",
       "properties": {
         "hmac": {
           "type": "object",
@@ -771,8 +742,8 @@
           "properties": {
             "current": {
               "type": "string",
-              "description": "Current HMAC secret for new key generation and checksum verification. Must be at least 32 characters.",
-              "minLength": 32
+              "description": "Current HMAC secret for new key generation and checksum verification. Must be at least 64 characters.",
+              "minLength": 64
             },
             "retired": {
               "type": "array",
@@ -781,16 +752,16 @@
                 "oneOf": [
                   {
                     "type": "string",
-                    "description": "The retired HMAC secret. Must be at least 32 characters.",
-                    "minLength": 32
+                    "description": "The retired HMAC secret. Must be at least 64 characters.",
+                    "minLength": 64
                   },
                   {
                     "type": "object",
                     "properties": {
                       "value": {
                         "type": "string",
-                        "description": "The retired HMAC secret. Must be at least 32 characters.",
-                        "minLength": 32
+                        "description": "The retired HMAC secret. Must be at least 64 characters.",
+                        "minLength": 64
                       },
                       "expires_at": {
                         "type": "string",

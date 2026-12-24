@@ -126,8 +126,8 @@ The request requires `credential` (the full API key secret) and optionally `reas
 reason enum). For the complete field reference, see the
 [SelfRevokeAPIKey API reference](../reference/api/revoke-api-key.api.mdx).
 
-Self-revocation works only for issued and imported API keys. Derived tokens (JWTs and macaroons) are
-stateless and can't be revoked.
+Self-revocation works only for issued and imported API keys. Derived tokens (JWTs) are stateless and
+can't be revoked.
 
 Self-revocation accepts the same standard reasons as admin revocation, except
 `REVOCATION_REASON_PRIVILEGE_WITHDRAWN`. Talos reserves that reason for admin-initiated revocations

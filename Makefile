@@ -7,6 +7,10 @@ COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null || echo "unknown")
 BUILD_TIME ?= $(shell date -u '+%Y-%m-%d_%H:%M:%S')
 LDFLAGS := -ldflags="-w -s -X github.com/ory/talos/internal/version.Version=$(VERSION) -X github.com/ory/talos/internal/version.Commit=$(COMMIT) -X github.com/ory/talos/internal/version.BuildTime=$(BUILD_TIME)"
 
+# Pin the FIPS 140-3 Go Cryptographic Module with validated ML-DSA.
+# CNSA-2.0-aligned posture; bump deliberately, never silently drop.
+export GOFIPS140 ?= v1.26.0
+
 # Tools (run from go.mod)
 OPENAPI_GENERATOR_VERSION := v2.28.0
 ORY_CLI_VERSION := v1.2.0

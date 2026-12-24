@@ -10,6 +10,8 @@ import (
 
 	"github.com/cockroachdb/errors"
 	"github.com/spf13/cobra"
+
+	"github.com/ory/talos/internal/cnsa"
 )
 
 // Environment fallbacks for the client TLS flags. These are deliberately
@@ -96,7 +98,8 @@ func clientTLSFlag(cmd *cobra.Command, flag, env string) (string, error) {
 // files are configured. A certificate without its key (or vice versa) is an
 // error; a CA bundle alone is valid for servers that require TLS but no
 // client certificate. TLS 1.3 is the minimum, matching the server, and the
-// endpoint host must match a SAN on the server certificate.
+// endpoint host must match a SAN on the server certificate. Key
+// establishment is pure ML-KEM-1024 only, matching the server.
 func buildClientHTTPClient(certFile, keyFile, caFile string) (*http.Client, error) {
 	if certFile == "" && keyFile == "" && caFile == "" {
 		return nil, nil //nolint:nilnil // a nil client means "use the SDK default plaintext client"
@@ -107,13 +110,16 @@ func buildClientHTTPClient(certFile, keyFile, caFile string) (*http.Client, erro
 
 	tlsConfig := &tls.Config{
 		MinVersion:       tls.VersionTLS13,
-		CurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.X25519},
+		CurvePreferences: cnsa.InternalTLSGroups(),
 	}
 
 	if certFile != "" {
 		cert, err := tls.LoadX509KeyPair(certFile, keyFile)
 		if err != nil {
 			return nil, errors.Wrap(err, "load client certificate and key (--tls-cert/--tls-key)")
+		}
+		if err := cnsa.ValidateLeafCertificate(cert); err != nil {
+			return nil, errors.Wrap(err, "client certificate must carry an ML-DSA-87 leaf")
 		}
 		tlsConfig.Certificates = []tls.Certificate{cert}
 	}

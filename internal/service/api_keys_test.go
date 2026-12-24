@@ -521,7 +521,7 @@ func TestVerifyAPIKey_DerivedTokens(t *testing.T) {
 	t.Run("verify expired derived token fails", func(t *testing.T) {
 		// Build a pre-expired JWT using a fresh service instance with a known
 		// signing key. This avoids any time.Sleep in the test.
-		privKey, err := mldsa.GenerateKey(mldsa.MLDSA44())
+		privKey, err := mldsa.GenerateKey(mldsa.MLDSA87())
 		require.NoError(t, err)
 		const expiredKeyID = "expired-test-key"
 		jwksURL := testutil.TestSigningKeyJWKSURLWithKey(t, privKey, expiredKeyID)
@@ -676,7 +676,7 @@ func TestMetadataHandling(t *testing.T) {
 
 // TestDeriveToken_ImportedKeys tests token derivation from imported keys.
 // This validates the fix for the bug where verifyJWTCredential and
-// verifyMacaroonCredential only checked api_keys, not imported_api_keys.
+// credential verification only checked api_keys, not imported_api_keys.
 func TestDeriveToken_ImportedKeys(t *testing.T) {
 	t.Parallel()
 
@@ -714,41 +714,6 @@ func TestDeriveToken_ImportedKeys(t *testing.T) {
 		require.NotNil(t, verifyResult)
 		assert.Equal(t, imported.KeyId, verifyResult.KeyID)
 		assert.Equal(t, int32(talosv2alpha1.KeyStatus_KEY_STATUS_ACTIVE), verifyResult.Status)
-	})
-
-	t.Run("derive Macaroon from imported key and verify", func(t *testing.T) {
-		t.Parallel()
-		svc, verifier, ctx := setupTestService(t)
-
-		// Import a key
-		importResp, err := svc.ImportAPIKey(ctx, &talosv2alpha1.ImportApiKeyRequest{
-			RawKey:  "imported_key_macaroon_test_1234567890",
-			Name:    "Macaroon Derive Test Key",
-			ActorId: "macaroon-derive-user",
-			Scopes:  []string{"read:data"},
-			Ttl:     durationpb.New(24 * time.Hour),
-		})
-		require.NoError(t, err)
-		require.NotNil(t, importResp)
-		imported := importResp
-
-		// Derive a Macaroon from the imported key
-		deriveResp, err := svc.DeriveToken(ctx, &talosv2alpha1.DeriveTokenRequest{
-			Credential: "imported_key_macaroon_test_1234567890",
-			Algorithm:  talosv2alpha1.TokenAlgorithm_TOKEN_ALGORITHM_MACAROON,
-			Ttl:        durationpb.New(time.Hour),
-		})
-		require.NoError(t, err)
-		require.NotNil(t, deriveResp.Token)
-
-		derivedToken := deriveResp.Token.Token
-		assert.True(t, strings.HasPrefix(derivedToken, "mc_v1_"), "derived token should be a Macaroon")
-
-		// Verify the derived Macaroon
-		verifyResult, _, err := verifier.VerifyAPIKey(ctx, derivedToken)
-		require.NoError(t, err, "derived Macaroon from imported key should be verifiable")
-		require.NotNil(t, verifyResult)
-		assert.Equal(t, imported.KeyId, verifyResult.KeyID)
 	})
 
 	t.Run("derive JWT with scope restriction from imported key", func(t *testing.T) {
@@ -993,17 +958,6 @@ func TestDeriveToken_UsesConfiguredIssuer(t *testing.T) {
 	// Parse JWT to extract issuer claim
 	claims := decodeJWTClaims(t, jwtResp.Token.Token)
 	require.Equal(t, "https://custom.issuer.example.com", claims["iss"])
-
-	// Derive Macaroon token
-	macResp, err := srv.DeriveToken(ctx, &talosv2alpha1.DeriveTokenRequest{
-		Credential: createResp.Secret,
-		Algorithm:  talosv2alpha1.TokenAlgorithm_TOKEN_ALGORITHM_MACAROON,
-	})
-	require.NoError(t, err)
-
-	// Verify macaroon was created (detailed macaroon location verification
-	// is tested indirectly via verification tests)
-	require.NotEmpty(t, macResp.Token.Token)
 }
 
 // TestTTLEdgeCases tests edge cases for TTL handling

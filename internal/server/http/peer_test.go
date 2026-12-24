@@ -2,6 +2,7 @@ package http_test
 
 import (
 	"context"
+	"crypto/mldsa"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -70,9 +71,14 @@ func (p *peerTestProvider) ActiveRetiredValues(_ context.Context, _ talosconfig.
 func (p *peerTestProvider) UnderlyingProvider(_ context.Context) *configx.Provider { return nil }
 
 func peerCert(dnsNames []string, commonName string) *x509.Certificate {
+	key, err := mldsa.GenerateKey(mldsa.MLDSA87())
+	if err != nil {
+		panic(err)
+	}
 	return &x509.Certificate{
-		DNSNames: dnsNames,
-		Subject:  pkix.Name{CommonName: commonName},
+		DNSNames:  dnsNames,
+		Subject:   pkix.Name{CommonName: commonName},
+		PublicKey: key.PublicKey(),
 	}
 }
 

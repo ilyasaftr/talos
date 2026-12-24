@@ -75,7 +75,7 @@ func TestPaginationKeys_RequireHMACSecret(t *testing.T) {
 func TestPaginationHelper_PrepareListQuery(t *testing.T) {
 	t.Parallel()
 
-	const testSecret = "test-secret-at-least-32-bytes-long"
+	const testSecret = "test-hmac-secret-at-least-64-bytes-long-padding-to-minimum-0123456789"
 	mockProvider := testutil.NewTestProvider(t, configx.WithValues(map[string]any{
 		config.KeySecretsHMACCurrent.String(): testSecret,
 	}))
@@ -118,7 +118,7 @@ func TestPaginationHelper_OSSMode(t *testing.T) {
 	// returns the nil UUID string "00000000-0000-0000-0000-000000000000".
 	// This test verifies the full encode -> decode roundtrip works with that value.
 	mockProvider := testutil.NewTestProvider(t, configx.WithValues(map[string]any{
-		config.KeySecretsHMACCurrent.String(): "test-secret-at-least-32-bytes-long",
+		config.KeySecretsHMACCurrent.String(): "test-hmac-secret-at-least-64-bytes-long-padding-to-minimum-0123456789",
 	}))
 	helper := &paginationHelper{provider: mockProvider}
 	ctx := context.WithValue(t.Context(), contextx.NIDKey{}, uuid.Nil)
@@ -139,8 +139,8 @@ func TestPaginationHelper_HMACRotation(t *testing.T) {
 
 	// Tokens encrypted with a retired HMAC secret must still decode after
 	// rotation, because the pagination key set tracks the HMAC key set 1:1.
-	const oldSecret = "old-hmac-secret-at-least-32-bytes-long"
-	const newSecret = "new-hmac-secret-at-least-32-bytes-long"
+	const oldSecret = "old-hmac-secret-at-least-32-bytes-long-padding-to-the-64-character-minimum-0123456789"
+	const newSecret = "new-hmac-secret-at-least-32-bytes-long-padding-to-the-64-character-minimum-0123456789"
 
 	mockProvider := testutil.NewTestProvider(t, configx.WithValues(map[string]any{
 		config.KeySecretsHMACCurrent.String(): newSecret,
@@ -199,7 +199,7 @@ func Test_trimResults(t *testing.T) {
 func TestPaginationHelper_PrepareListQuery_Adversarial(t *testing.T) {
 	t.Parallel()
 
-	const testSecret = "test-secret-at-least-32-bytes-long"
+	const testSecret = "test-hmac-secret-at-least-64-bytes-long-padding-to-minimum-0123456789"
 	mockProvider := testutil.NewTestProvider(t, configx.WithValues(map[string]any{
 		config.KeySecretsHMACCurrent.String(): testSecret,
 	}))
@@ -316,7 +316,7 @@ func TestPaginationHelper_PrepareListQuery_Adversarial(t *testing.T) {
 func TestPaginationHelper_NextPageToken(t *testing.T) {
 	t.Parallel()
 
-	const testSecret = "test-secret-at-least-32-bytes-long"
+	const testSecret = "test-hmac-secret-at-least-64-bytes-long-padding-to-minimum-0123456789"
 	mockProvider := testutil.NewTestProvider(t, configx.WithValues(map[string]any{
 		config.KeySecretsHMACCurrent.String(): testSecret,
 	}))

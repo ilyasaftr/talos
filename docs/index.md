@@ -4,7 +4,7 @@ slug: /
 ---
 
 Ory Talos is an API key management service. It handles the full lifecycle of API credentials:
-issuing keys, verifying them, deriving short-lived tokens (JWT and macaroon), and revoking access.
+issuing keys, verifying them, deriving short-lived tokens (JWT), and revoking access.
 
 Ory Talos exposes two HTTP surfaces. The **admin API** (`/v2alpha1/admin/*`) covers issue, import,
 rotate, revoke, derive, and verify. It has no built-in authentication, so put it behind a network

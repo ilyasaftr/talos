@@ -1,7 +1,7 @@
 package http
 
 import (
-	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -38,7 +38,7 @@ func (s *GatewayServer) handleVersion(w http.ResponseWriter, r *http.Request) {
 	tenantID := contextx.NetworkIDFromContext(ctx).String()
 
 	hashInput := fmt.Sprintf("%s:%s:%s", hostname, tenantID, configJSON)
-	hash := sha256.Sum256([]byte(hashInput))
+	hash := sha512.Sum512([]byte(hashInput))
 
 	resp := versionResponse{
 		Version:    version.Version,

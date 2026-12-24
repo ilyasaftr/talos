@@ -13,11 +13,11 @@ compare imported keys with issued keys and derived tokens, see
 
 ## How import works
 
-When you import a key, Talos stores a tenant-scoped SHA-512/256 hash of the raw key. Talos doesn't
-store the original key. Verification computes the same hash and looks it up in the database.
+When you import a key, Talos stores a tenant-scoped SHA-512 hash of the raw key. Talos doesn't store
+the original key. Verification computes the same hash and looks it up in the database.
 
 Imported keys support the same features as issued keys: scopes, metadata, expiration, token
-derivation (JWT/macaroon), and revocation.
+derivation (JWT), and revocation.
 
 <!-- doctest:setup:file tools/doctest/setup.sh -->
 <!-- doctest:teardown:file tools/doctest/teardown.sh -->
@@ -232,4 +232,4 @@ Delete is permanent and irreversible. Prefer revocation so the key record stays 
 
 - [Batch operations](batch-operations.mdx) — batch verify and batch import in detail
 - [Key lifecycle](key-lifecycle.mdx) — update, rotate, and revoke keys
-- [Derive tokens](derive-tokens.mdx) — mint JWTs or macaroons from imported keys
+- [Derive tokens](derive-tokens.mdx) — mint JWTs from imported keys

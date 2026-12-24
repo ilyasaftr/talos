@@ -17,6 +17,7 @@ permissions:
   packages: write
 
 env:
+  GOFIPS140: v1.26.0
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository_owner }}/talos
   # Multi-stage build from source (OSS, CGO disabled).

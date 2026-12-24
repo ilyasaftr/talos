@@ -70,19 +70,19 @@ func (s *APIKeyE2ETestSuite) TestPublic_DerivedTokenVerification() {
 		}, 5*time.Second, 50*time.Millisecond, "derived token should be inactive after TTL expiration")
 	})
 
-	s.Run("verify expired macaroon derived token fails", func() {
+	s.Run("verify expired JWT derived token fails", func() {
 		ttl := "5s"
-		_, secret := s.testServer.CreateTestAPIKeyWithOptions(s.T(), "Short TTL Macaroon Key", "test-user", nil, &ttl, nil)
+		_, secret := s.testServer.CreateTestAPIKeyWithOptions(s.T(), "Short TTL JWT Key", "test-user", nil, &ttl, nil)
 
 		req := client.NewDeriveTokenRequest()
 		req.SetCredential(secret)
 		req.SetTtl("1s")
-		req.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_MACAROON)
+		req.SetAlgorithm(client.TOKENALGORITHM_TOKEN_ALGORITHM_JWT)
 		tokenResp := s.sdkDeriveToken(ctx, req)
 
 		s.Eventually(func() bool {
 			return !s.sdkVerify(ctx, tokenResp.Token.GetToken()).GetIsValid()
-		}, 5*time.Second, 50*time.Millisecond, "derived macaroon should be inactive after TTL expiration")
+		}, 5*time.Second, 50*time.Millisecond, "derived JWT should be inactive after TTL expiration")
 	})
 
 	s.Run("verify malformed token fails", func() {

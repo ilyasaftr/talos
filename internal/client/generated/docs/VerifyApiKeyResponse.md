@@ -14,7 +14,7 @@ Name | Type | Description | Notes
 **ExpireTime** | Pointer to **time.Time** |  | [optional] 
 **ExpiringSoon** | Pointer to **bool** |  | [optional] 
 **IsValid** | Pointer to **bool** | is_valid reports whether verification succeeded. It is true only when the credential parses, the signature checks out, the key was found, all policy gates (expiry, revocation, IP allowlist, rate limit) pass, and the key&#39;s status is KEY_STATUS_ACTIVE. When false, error_code and error_message describe the reason. Use this field for authentication decisions; use status to inspect lifecycle state independently. | [optional] 
-**Issuer** | Pointer to **string** | The configured token issuer for this project. For derived tokens (JWT/macaroon), this matches the iss claim embedded in the verified token. | [optional] 
+**Issuer** | Pointer to **string** | The configured token issuer for this project. For derived JWTs, this matches the iss claim embedded in the verified token. | [optional] 
 **KeyId** | Pointer to **string** |  | [optional] 
 **LastUsedTime** | Pointer to **time.Time** |  | [optional] 
 **Metadata** | Pointer to **map[string]interface{}** | metadata mirrors the metadata stored on the verified key. AIP-148 metadata field. | [optional] 

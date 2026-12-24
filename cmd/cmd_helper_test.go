@@ -61,7 +61,7 @@ func setupTestServer(t *testing.T) *testContext {
 	// Generate test JWKS file for token signing via CLI, then encode as base64:// literal
 	// (the config schema only accepts base64:// URLs for signing keys).
 	jwksFile := filepath.Join(tmpDir, "test-jwks.json")
-	_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil, "jwk", "generate", "ml-dsa-44", "--jwks", "--output", jwksFile)
+	_, _, err := cmdx.ExecCtx(t.Context(), NewRoot(), nil, "jwk", "generate", "ml-dsa-87", "--jwks", "--output", jwksFile)
 	require.NoError(t, err, "generate JWKS file")
 	jwksData, err := os.ReadFile(jwksFile)
 	require.NoError(t, err, "read JWKS file")
@@ -265,7 +265,7 @@ serve:
 
 secrets:
   hmac:
-    current: "test-hmac-secret-32-characters-long-for-hmac-sha256"
+    current: "test-hmac-secret-32-characters-long-for-hmac-sha256-padding-to-the-64-character-minimum-0123456789"
     retired: []
 
 credentials:
@@ -283,10 +283,6 @@ credentials:
       signing_keys:
         urls:
           - "%s"
-    macaroon:
-      prefix:
-        current: "mc"
-        retired: []
 
 cache:
   type: "noop"

@@ -378,7 +378,7 @@ WHERE nid = ?1 AND key_id = ?2
 LIMIT 1
 `
 
-// Lookup imported key by nid and key_id (SHA512/256 hash)
+// Lookup imported key by nid and key_id (SHA-512 hash)
 func (q *Queries) GetImportedAPIKeyByHash(ctx context.Context, nID uuid.UUID, keyID string) (ImportedApiKey, error) {
 	row := q.queryRow(ctx, q.getImportedAPIKeyByHashStmt, GetImportedAPIKeyByHash, nID, keyID)
 	var i ImportedApiKey
@@ -541,7 +541,7 @@ WHERE nid = ?1 AND secret_hash = ?2
 LIMIT 1
 `
 
-// Verification hot path: lookup by SHA-256 hash of the full token.
+// Verification hot path: lookup by format-v2 HMAC-SHA-512 stored checksum.
 func (q *Queries) GetIssuedAPIKeyBySecretHash(ctx context.Context, nID uuid.UUID, secretHash string) (IssuedApiKey, error) {
 	row := q.queryRow(ctx, q.getIssuedAPIKeyBySecretHashStmt, GetIssuedAPIKeyBySecretHash, nID, secretHash)
 	var i IssuedApiKey

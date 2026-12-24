@@ -163,7 +163,7 @@ func TestDeriveToken_ScopeValidation(t *testing.T) {
 // reviewed - @aeneasr - 2026-03-26
 
 // TestDeriveToken_DerivedTokenCannotDerive verifies a derived token cannot
-// mint successors, for both JWT and macaroon derived tokens, while the root
+// mint successors, while the root
 // key still can.
 func TestDeriveToken_DerivedTokenCannotDerive(t *testing.T) {
 	t.Parallel()
@@ -174,7 +174,6 @@ func TestDeriveToken_DerivedTokenCannotDerive(t *testing.T) {
 	require.NoError(t, err)
 	for _, alg := range []talosv2alpha1.TokenAlgorithm{
 		talosv2alpha1.TokenAlgorithm_TOKEN_ALGORITHM_JWT,
-		talosv2alpha1.TokenAlgorithm_TOKEN_ALGORITHM_MACAROON,
 	} {
 		derived, err := svc.DeriveToken(ctx, &talosv2alpha1.DeriveTokenRequest{
 			Credential: createResp.Secret, Algorithm: alg, Ttl: durationpb.New(time.Hour),

@@ -11,8 +11,9 @@ type Algorithm string
 
 // Token algorithm constants
 const (
-	AlgorithmJWT      Algorithm = "jwt"      // JWT with ML-DSA-44 (self-contained, signed)
-	AlgorithmMacaroon Algorithm = "macaroon" // Macaroon (HMAC-based, with caveats)
+	// AlgorithmJWT is the only derived-token algorithm: a JWT signed
+	// with ML-DSA-87 (self-contained, signed).
+	AlgorithmJWT Algorithm = "jwt"
 )
 
 // TokenType represents the type of token.
@@ -178,8 +179,8 @@ func (c *Claims) GetCustomClaims() map[string]any { return c.customClaims }
 func (c *Claims) SetCustomClaims(v map[string]any) { c.customClaims = v }
 
 // Signer is the interface that all token algorithms must implement.
-// Verification is handled by standalone functions (VerifyJWTWithKeySetAndIssuer,
-// VerifyMacaroonWithKeySetAndIssuer) that validate issuer and use key sets.
+// Verification is handled by VerifyJWTWithKeySetAndIssuer, which
+// validates issuer and uses key sets.
 type Signer interface {
 	// Algorithm returns the algorithm identifier
 	Algorithm() Algorithm

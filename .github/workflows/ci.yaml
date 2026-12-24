@@ -7,6 +7,10 @@ on:
       - 'v*'
   pull_request:
 
+env:
+  # Pin the FIPS 140-3 Go Cryptographic Module with validated ML-DSA.
+  GOFIPS140: v1.26.0
+
 jobs:
   lint-and-test-oss:
     name: Lint and test (OSS)

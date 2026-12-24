@@ -49,7 +49,7 @@ label values, so client-supplied IDs cannot inflate cardinality.
 | `talos_keys_created_total`                  | Counter   | --                             | API keys issued, including rotations and batch imports |
 | `talos_keys_rotated_total`                  | Counter   | --                             | API keys rotated                                       |
 | `talos_keys_revoked_total`                  | Counter   | `reason`                       | API keys revoked, by reason (for example `rotation`)   |
-| `talos_tokens_minted_total`                 | Counter   | --                             | Derived tokens (JWT or macaroon) minted                |
+| `talos_tokens_minted_total`                 | Counter   | --                             | Derived JWTs minted                                    |
 | `talos_verifications_total`                 | Counter   | `type`, `result`               | Verification attempts by credential type and outcome   |
 | `talos_verification_duration_seconds`       | Histogram | `type`, `cache_hit`            | Verification latency                                   |
 | `talos_cache_hits_total`                    | Counter   | --                             | Verification cache hits                                |
@@ -65,8 +65,8 @@ label values, so client-supplied IDs cannot inflate cardinality.
 | `talos_keyservice_load_duration_seconds`    | Histogram | --                             | Signing key load latency                               |
 | `talos_keyservice_keys_loaded`              | Gauge     | --                             | Signing keys loaded in the last successful fetch       |
 
-Metrics labelled by `type` use the credential kind (for example `talos`, `imported`, `jwt`,
-`macaroon`). Labels never carry key IDs, actor IDs, or tenant IDs.
+Metrics labelled by `type` use the credential kind (for example `issued`, `imported`,
+`derived_jwt`). Labels never carry key IDs, actor IDs, or tenant IDs.
 
 ## Database metrics
 

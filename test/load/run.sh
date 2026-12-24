@@ -107,13 +107,10 @@ credentials:
       signing_keys:
         urls:
           - "file://${REPO_ROOT}/${TEST_DIR}/jwks.json"
-    macaroon:
-      prefix:
-        current: "mc"
 
 secrets:
   hmac:
-    current: "test-hmac-secret-for-ci-load-testing-minimum-32-chars"
+    current: "test-hmac-secret-for-ci-load-testing-minimum-32-chars-padding-to-the-64-character-minimum-0123456789"
     retired: []
 TENANT_EOF
 }
@@ -192,13 +189,10 @@ credentials:
       signing_keys:
         urls:
           - "file://${REPO_ROOT}/${TEST_DIR}/jwks.json"
-    macaroon:
-      prefix:
-        current: "mc"
 
 secrets:
   hmac:
-    current: "test-hmac-secret-for-ci-load-testing-minimum-32-chars"
+    current: "test-hmac-secret-for-ci-load-testing-minimum-32-chars-padding-to-the-64-character-minimum-0123456789"
     retired: []
 
 multitenancy:

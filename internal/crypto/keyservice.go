@@ -2,7 +2,6 @@ package crypto
 
 import (
 	"context"
-	"crypto/mldsa"
 	"encoding/json"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/hashicorp/go-retryablehttp"
 	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/ory/talos/internal/cnsa"
 	"github.com/ory/talos/internal/errdef"
 	"github.com/ory/talos/internal/tracing"
 
@@ -43,7 +43,7 @@ func NoopKeyServiceMetrics() KeyServiceMetrics { return noopKeyServiceMetrics{} 
 
 // KeyService manages signing keys loaded from configuration URLs.
 // It supports loading keys from file://, https://, and base64:// URLs.
-// HTTP responses are cached by the fetcher's built-in ristretto cache keyed by sha256(url).
+// HTTP responses are cached by the fetcher's built-in ristretto cache keyed by SHA-512(url).
 type KeyService struct {
 	provider  talosconfig.ProviderInterface
 	fetcher   *fetcher.Fetcher
@@ -79,14 +79,14 @@ func NewKeyService(_ context.Context, provider talosconfig.ProviderInterface, ht
 
 // LoadSigningKeys loads all signing keys from configured URLs.
 // Returns a JSONWebKeySet containing all loaded keys.
-// HTTP responses are cached by the fetcher's built-in ristretto cache keyed by sha256(url).
+// HTTP responses are cached by the fetcher's built-in ristretto cache keyed by SHA-512(url).
 //
-// Every key must be an ML-DSA-44 AKP key (RFC 9964). Derived JWTs are
-// ML-DSA-44 only since the PQ Phase 1 pass, so a stale Ed25519/RSA (or
-// symmetric, or ML-DSA-65/87) key in the configured JWKS is a hard
+// Every key must be an ML-DSA-87 AKP key (RFC 9964). Derived JWTs are
+// ML-DSA-87 only since the PQ Phase 1 pass, so a stale Ed25519/RSA (or
+// symmetric, or ML-DSA-87/65) key in the configured JWKS is a hard
 // error here rather than a silently unusable or classical signer:
 // rotate credentials.derived_tokens.jwt.signing_keys.urls to a fresh
-// ML-DSA-44 key (talos jwk generate ml-dsa-44) before deploying.
+// ML-DSA-87 key (talos jwk generate ml-dsa-87) before deploying.
 func (ks *KeyService) LoadSigningKeys(ctx context.Context) (result jose.JSONWebKeySet, err error) {
 	ctx, span := tracing.Start(ctx, "keyservice.LoadSigningKeys")
 	start := time.Now()
@@ -124,7 +124,7 @@ func (ks *KeyService) LoadSigningKeys(ctx context.Context) (result jose.JSONWebK
 			return jose.JSONWebKeySet{}, errors.Wrapf(err, "parse signing key from urls[%d]", i)
 		}
 		for _, key := range fetchedSet.Keys {
-			if err := validateMLDSA44Key(key); err != nil {
+			if err := validateMLDSA87Key(key); err != nil {
 				return jose.JSONWebKeySet{}, errors.Wrapf(err, "signing key from urls[%d]", i)
 			}
 			keySet.Keys = append(keySet.Keys, key)
@@ -138,22 +138,13 @@ func (ks *KeyService) LoadSigningKeys(ctx context.Context) (result jose.JSONWebK
 	return keySet, nil
 }
 
-// validateMLDSA44Key rejects any key that is not ML-DSA-44.
-func validateMLDSA44Key(key jose.JSONWebKey) error {
-	if key.Algorithm != "" && key.Algorithm != string(jose.MLDSA44) {
-		return errors.Errorf("unsupported signing key algorithm %q (want ML-DSA-44); rotate the derived-token signing key", key.Algorithm)
+// validateMLDSA87Key rejects any key that is not ML-DSA-87.
+func validateMLDSA87Key(key jose.JSONWebKey) error {
+	if key.Algorithm != "" && key.Algorithm != cnsa.SignatureAlgorithm {
+		return errors.Errorf("unsupported signing key algorithm %q (want ML-DSA-87); rotate the derived-token signing key", key.Algorithm)
 	}
-	switch k := key.Key.(type) {
-	case *mldsa.PublicKey:
-		if k == nil || k.Parameters() != mldsa.MLDSA44() {
-			return errors.New("signing key is not ML-DSA-44; rotate the derived-token signing key")
-		}
-	case *mldsa.PrivateKey:
-		if k == nil || k.PublicKey().Parameters() != mldsa.MLDSA44() {
-			return errors.New("signing key is not ML-DSA-44; rotate the derived-token signing key")
-		}
-	default:
-		return errors.Errorf("unsupported signing key type %T (want ML-DSA-44 AKP); rotate the derived-token signing key", key.Key)
+	if !cnsa.IsSigningKey(key.Key) {
+		return errors.Errorf("unsupported signing key type %T (want ML-DSA-87 AKP); rotate the derived-token signing key", key.Key)
 	}
 	return nil
 }

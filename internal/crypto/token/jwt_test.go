@@ -25,7 +25,7 @@ func keySetForSigners(tb testing.TB, signers ...*JWTSigner) jose.JSONWebKeySet {
 		pub, err := signer.PublicKey()
 		require.NoError(tb, err)
 		set.Keys = append(set.Keys, jose.JSONWebKey{
-			Key: pub, KeyID: signer.KeyID(), Algorithm: JWTAlgorithmMLDSA44, Use: "sig",
+			Key: pub, KeyID: signer.KeyID(), Algorithm: JWTAlgorithmMLDSA87, Use: "sig",
 		})
 	}
 	return set
@@ -37,9 +37,9 @@ func verifyJWTWithSigner(t *testing.T, ctx context.Context, signer *JWTSigner, t
 	return verifyJWTWithKeySet(ctx, tokenString, keySetForSigners(t, signer), 0)
 }
 
-func generateMLDSA44Key(t *testing.T) *mldsa.PrivateKey {
+func generateMLDSA87Key(t *testing.T) *mldsa.PrivateKey {
 	t.Helper()
-	priv, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	priv, err := mldsa.GenerateKey(mldsa.MLDSA87())
 	require.NoError(t, err)
 	return priv
 }
@@ -51,10 +51,10 @@ func generateRSAKey(t *testing.T) *rsa.PrivateKey {
 	return priv
 }
 
-func TestNewJWTSigner_MLDSA44(t *testing.T) {
+func TestNewJWTSigner_MLDSA87(t *testing.T) {
 	t.Parallel()
 
-	priv := generateMLDSA44Key(t)
+	priv := generateMLDSA87Key(t)
 	kid := "test-key-1"
 
 	signer, err := NewJWTSigner(priv, kid)
@@ -71,11 +71,11 @@ func TestNewJWTSigner_RejectsClassicalKeys(t *testing.T) {
 	require.NoError(t, err)
 	_, err = NewJWTSigner(edPriv, "test-key-ed")
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "ML-DSA-44")
+	assert.Contains(t, err.Error(), "ML-DSA-87")
 
 	_, err = NewJWTSigner(generateRSAKey(t), "test-key-rsa")
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "ML-DSA-44")
+	assert.Contains(t, err.Error(), "ML-DSA-87")
 
 	priv65, err := mldsa.GenerateKey(mldsa.MLDSA65())
 	require.NoError(t, err)
@@ -119,10 +119,10 @@ func TestNewJWTSigner_InvalidKeyType(t *testing.T) {
 	}
 }
 
-func TestJWTSigner_SignAndVerify_MLDSA44(t *testing.T) {
+func TestJWTSigner_SignAndVerify_MLDSA87(t *testing.T) {
 	t.Parallel()
 
-	priv := generateMLDSA44Key(t)
+	priv := generateMLDSA87Key(t)
 	kid := "test-key-1"
 
 	signer, err := NewJWTSigner(priv, kid)
@@ -164,7 +164,7 @@ func TestJWTSigner_SignAndVerify_MLDSA44(t *testing.T) {
 func TestJWTSigner_SignAndVerify_DerivedClaims(t *testing.T) {
 	t.Parallel()
 
-	priv := generateMLDSA44Key(t)
+	priv := generateMLDSA87Key(t)
 	kid := "test-key-2"
 
 	signer, err := NewJWTSigner(priv, kid)
@@ -203,7 +203,7 @@ func TestJWTSigner_SignAndVerify_DerivedClaims(t *testing.T) {
 func TestJWTSigner_VerifyInvalidToken(t *testing.T) {
 	t.Parallel()
 
-	priv := generateMLDSA44Key(t)
+	priv := generateMLDSA87Key(t)
 	signer, err := NewJWTSigner(priv, "test-kid")
 	require.NoError(t, err)
 
@@ -245,7 +245,7 @@ func TestJWTSigner_VerifyInvalidToken(t *testing.T) {
 func TestJWTSigner_VerifyExpiredToken(t *testing.T) {
 	t.Parallel()
 
-	priv := generateMLDSA44Key(t)
+	priv := generateMLDSA87Key(t)
 	signer, err := NewJWTSigner(priv, "test-kid")
 	require.NoError(t, err)
 
@@ -277,7 +277,7 @@ func TestJWTSigner_VerifyExpiredToken(t *testing.T) {
 func TestJWTSigner_VerifyNotYetValidToken(t *testing.T) {
 	t.Parallel()
 
-	priv := generateMLDSA44Key(t)
+	priv := generateMLDSA87Key(t)
 	signer, err := NewJWTSigner(priv, "test-kid")
 	require.NoError(t, err)
 
@@ -307,11 +307,11 @@ func TestVerifyJWTWithKeySet_MultiKey(t *testing.T) {
 	t.Parallel()
 
 	// Create two different signers
-	priv1 := generateMLDSA44Key(t)
+	priv1 := generateMLDSA87Key(t)
 	signer1, err := NewJWTSigner(priv1, "key-1")
 	require.NoError(t, err)
 
-	priv2 := generateMLDSA44Key(t)
+	priv2 := generateMLDSA87Key(t)
 	signer2, err := NewJWTSigner(priv2, "key-2")
 	require.NoError(t, err)
 
@@ -363,7 +363,7 @@ func TestVerifyJWTWithKeySet_ClockSkew(t *testing.T) {
 
 	ctx := t.Context()
 
-	priv := generateMLDSA44Key(t)
+	priv := generateMLDSA87Key(t)
 	signer, err := NewJWTSigner(priv, "skew-key")
 	require.NoError(t, err)
 
@@ -461,7 +461,7 @@ func TestVerifyJWTWithKeySet_UnknownKey(t *testing.T) {
 	t.Parallel()
 
 	// Create a signer
-	priv := generateMLDSA44Key(t)
+	priv := generateMLDSA87Key(t)
 	signer, err := NewJWTSigner(priv, "unknown-key")
 	require.NoError(t, err)
 
@@ -487,7 +487,7 @@ func TestVerifyJWTWithKeySet_UnknownKey(t *testing.T) {
 func TestJWTSigner_PublicKey(t *testing.T) {
 	t.Parallel()
 
-	priv := generateMLDSA44Key(t)
+	priv := generateMLDSA87Key(t)
 	signer, err := NewJWTSigner(priv, "test-kid")
 	require.NoError(t, err)
 
@@ -502,7 +502,7 @@ func TestJWTSigner_PublicKey(t *testing.T) {
 func TestJWTSigner_SessionToken(t *testing.T) {
 	t.Parallel()
 
-	priv := generateMLDSA44Key(t)
+	priv := generateMLDSA87Key(t)
 	signer, err := NewJWTSigner(priv, "test-kid")
 	require.NoError(t, err)
 
@@ -539,8 +539,8 @@ func TestJWTVerify_ValidatesIssuer(t *testing.T) {
 
 	ctx := t.Context()
 
-	// Create ML-DSA-44 signer
-	privateKey := generateMLDSA44Key(t)
+	// Create ML-DSA-87 signer
+	privateKey := generateMLDSA87Key(t)
 	signer, err := NewJWTSigner(privateKey, "test-key-id")
 	require.NoError(t, err)
 
@@ -587,7 +587,7 @@ func TestJWTVerify_RejectsTokenWithoutIssuer(t *testing.T) {
 	ctx := t.Context()
 
 	// Create signer
-	privateKey := generateMLDSA44Key(t)
+	privateKey := generateMLDSA87Key(t)
 	signer, err := NewJWTSigner(privateKey, "test-key-id")
 	require.NoError(t, err)
 
@@ -615,7 +615,7 @@ func TestJWTVerify_RejectsTokenWithoutIssuer(t *testing.T) {
 func TestJWTSigner_AdversarialInputs(t *testing.T) {
 	t.Parallel()
 
-	priv := generateMLDSA44Key(t)
+	priv := generateMLDSA87Key(t)
 	signer, err := NewJWTSigner(priv, "test-kid")
 	require.NoError(t, err)
 
@@ -692,11 +692,11 @@ func TestJWTSigner_CrossKeyVerification(t *testing.T) {
 	ctx := t.Context()
 
 	// Sign with key A, verify with key B — must fail.
-	privA := generateMLDSA44Key(t)
+	privA := generateMLDSA87Key(t)
 	signerA, err := NewJWTSigner(privA, "key-a")
 	require.NoError(t, err)
 
-	privB := generateMLDSA44Key(t)
+	privB := generateMLDSA87Key(t)
 	signerB, err := NewJWTSigner(privB, "key-b")
 	require.NoError(t, err)
 
@@ -748,12 +748,12 @@ func TestJWTSigner_EmitsKIDInHeader(t *testing.T) {
 		wantAlg string
 	}{
 		{
-			name: "ML-DSA-44",
+			name: "ML-DSA-87",
 			newKey: func(t *testing.T) any {
 				t.Helper()
-				return generateMLDSA44Key(t)
+				return generateMLDSA87Key(t)
 			},
-			wantAlg: JWTAlgorithmMLDSA44,
+			wantAlg: JWTAlgorithmMLDSA87,
 		},
 	}
 
@@ -803,7 +803,7 @@ func TestVerifyJWTWithKeySet_RetiredKeyNotInSet(t *testing.T) {
 	ctx := t.Context()
 
 	// old key signs a token
-	privOld := generateMLDSA44Key(t)
+	privOld := generateMLDSA87Key(t)
 	signerOld, err := NewJWTSigner(privOld, "key-old")
 	require.NoError(t, err)
 
@@ -820,7 +820,7 @@ func TestVerifyJWTWithKeySet_RetiredKeyNotInSet(t *testing.T) {
 	require.NoError(t, err)
 
 	// Build key set with only the new key (old key has been retired)
-	privNew := generateMLDSA44Key(t)
+	privNew := generateMLDSA87Key(t)
 	signerNew, err := NewJWTSigner(privNew, "key-new")
 	require.NoError(t, err)
 
@@ -833,7 +833,7 @@ func TestVerifyJWTWithKeySet_RetiredKeyNotInSet(t *testing.T) {
 func TestVerifyJWT_RejectsClassicalAlgHeader(t *testing.T) {
 	t.Parallel()
 
-	priv := generateMLDSA44Key(t)
+	priv := generateMLDSA87Key(t)
 	signer, err := NewJWTSigner(priv, "test-kid")
 	require.NoError(t, err)
 	ctx := t.Context()
@@ -845,10 +845,10 @@ func TestVerifyJWT_RejectsClassicalAlgHeader(t *testing.T) {
 	require.NoError(t, err)
 	parts := strings.Split(token, ".")
 	require.Len(t, parts, 3)
-	// Header must advertise ML-DSA-44.
+	// Header must advertise ML-DSA-87.
 	headerJSON, err := base64.RawURLEncoding.DecodeString(parts[0])
 	require.NoError(t, err)
-	assert.Contains(t, string(headerJSON), `"alg":"ML-DSA-44"`)
+	assert.Contains(t, string(headerJSON), `"alg":"ML-DSA-87"`)
 
 	for _, alg := range []string{"EdDSA", "RS256", "HS256", "ML-DSA-65", "none"} {
 		forgedHeader := base64.RawURLEncoding.EncodeToString(

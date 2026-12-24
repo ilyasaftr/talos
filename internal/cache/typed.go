@@ -2,15 +2,15 @@ package cache
 
 import (
 	"context"
-	"crypto/sha256"
+	"crypto/sha512"
 	"fmt"
 
 	"github.com/ory/talos/internal/contextx"
 )
 
 // BuildFullKey constructs a cache key with namespace, network ID from context,
-// and a SHA-256 hash of the key material.
-// Format: namespace:nid:sha256(key)
+// and a SHA-512 hash of the key material.
+// Format: namespace:nid:sha512(key)
 //
 // The key (typically a raw API credential) is hashed to prevent plaintext
 // secret leakage through cache inspection, Redis MONITOR, or memory dumps.
@@ -18,7 +18,7 @@ import (
 // from the context and including it in the cache key.
 func BuildFullKey(ctx context.Context, namespace, key string) string {
 	nid := contextx.NetworkIDFromContext(ctx).String()
-	hash := sha256.Sum256([]byte(key))
+	hash := sha512.Sum512([]byte(key))
 	return fmt.Sprintf("%s:%s:%x", namespace, nid, hash)
 }
 

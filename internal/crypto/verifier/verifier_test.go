@@ -37,7 +37,7 @@ func TestVerifyJWT(t *testing.T) {
 
 	ctx := t.Context()
 
-	priv, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	priv, err := mldsa.GenerateKey(mldsa.MLDSA87())
 	require.NoError(t, err)
 	signer, err := token.NewJWTSigner(priv, "test-key-1")
 	require.NoError(t, err)
@@ -84,36 +84,6 @@ func TestVerifyJWT(t *testing.T) {
 		require.True(t, ok)
 		require.Equal(t, 503, herodotErr.StatusCode())
 		require.Contains(t, herodotErr.Reason(), "get signing keys")
-	})
-}
-
-func TestVerifyMacaroon(t *testing.T) {
-	t.Parallel()
-
-	ctx := t.Context()
-
-	// Macaroon verification never consults KeyService — a nil key service is
-	// enough to prove the invariant that JWT key material is off the macaroon
-	// verify path.
-	v := NewVerifier(nil)
-
-	t.Run("no HMAC secrets configured", func(t *testing.T) {
-		t.Parallel()
-
-		_, err := v.VerifyMacaroon(ctx, "token", nil, []string{"issuer"}, []string{"mc"}, 5*time.Minute)
-		require.Error(t, err)
-		herodotErr, ok := stderrors.AsType[*herodot.DefaultError](err)
-		require.True(t, ok)
-		require.Equal(t, 503, herodotErr.StatusCode())
-		require.Contains(t, herodotErr.Reason(), "HMAC secrets")
-	})
-
-	t.Run("invalid token", func(t *testing.T) {
-		t.Parallel()
-
-		// Just ensure it reaches the verification step and fails on invalid token.
-		_, err := v.VerifyMacaroon(ctx, "invalid-token-string", [][]byte{[]byte("some-hmac-secret-32-bytes-longxxx")}, []string{"https://issuer.com"}, []string{"mc"}, 5*time.Minute)
-		require.Error(t, err)
 	})
 }
 

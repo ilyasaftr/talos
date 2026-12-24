@@ -45,7 +45,7 @@ runs:
           issuer: "talos-demo"
         secrets:
           hmac:
-            current: $(openssl rand -base64 32)
+            current: "$(openssl rand -base64 64 | tr -d '\n')"
             retired: []
         db:
           dsn: "sqlite3://.db/demo.db"

@@ -1,13 +1,13 @@
 ---
 title: Credential types
 description:
-  Compare the four Ory Talos credential types — issued and imported API keys, derived JWTs, and
-  derived macaroons — and pick the right one for your use case.
+  Compare the three Ory Talos credential types — issued and imported API keys and derived JWTs — and
+  pick the right one for your use case.
 ---
 
-Ory Talos manages four credential types. Issued and imported API keys are long-lived parents that
-you create, manage, and revoke. Derived JWTs and macaroons are short-lived children minted from a
-parent key for a specific request, session, or downstream consumer.
+Ory Talos manages three credential types. Issued and imported API keys are long-lived parents that
+you create, manage, and revoke. Derived JWTs are short-lived children minted from a parent key for a
+specific request, session, or downstream consumer.
 
 Pick a type by what you need to do:
 
@@ -15,8 +15,6 @@ Pick a type by what you need to do:
 - Accept a key minted somewhere else: [imported API key](#imported-api-keys).
 - Hand off a short-lived bearer token that other services verify locally:
   [derived JWT](#derived-jwts).
-- Hand off a capability token that the holder can attenuate further:
-  [derived macaroon](#derived-macaroons).
 
 ## Issued API keys
 
@@ -68,10 +66,10 @@ the original key in plaintext and never re-issues it: it only verifies what it h
 
 ### How it works
 
-On each verification request, Talos computes `SHA-512/256(network_id + 0x00 + raw_key)` and looks
-the key up by hash. The network ID scopes the hash per tenant in the commercial edition; the OSS
-edition uses a fixed nil network ID. Ory Talos never persists the raw key. Imported keys support the
-same metadata, scopes, and expiration as issued keys.
+On each verification request, Talos computes `SHA-512(network_id + 0x00 + raw_key)` and looks the
+key up by hash. The network ID scopes the hash per tenant in the commercial edition; the OSS edition
+uses a fixed nil network ID. Ory Talos never persists the raw key. Imported keys support the same
+metadata, scopes, and expiration as issued keys.
 
 **Lifecycle**: Import, update metadata, revoke, delete.
 
@@ -100,39 +98,13 @@ side at a JWKS endpoint, so any service that already verifies JWTs verifies a de
 
 ### How it works
 
-Ory Talos resolves the signing setup at derive time. The request's `algorithm` field chooses JWT or
-macaroon. For JWTs, Talos selects the active signing key from the configured JWKS: if
-`credentials.derived_tokens.jwt.signing_key_id` is set, Talos uses the key whose `kid` matches and
-fails if none does; otherwise it uses the first key marked `use: sig`, or the first key in the set.
-Derived JWTs are signed with ML-DSA-44 only. The configured JWKS must contain ML-DSA-44 AKP keys;
-classical or symmetric keys are rejected at load. Verifiers fetch the public keys from
-`GET /v2alpha1/derivedKeys/jwks.json`. The claims carry the parent key ID, actor ID, scopes, and
-expiration, plus any custom claims you supply.
-
-## Derived macaroons
-
-A derived macaroon is a short-lived bearer token minted from a parent API key and signed with a
-shared HMAC secret. Like a JWT, a macaroon carries the parent's scopes forward. The macaroon format
-also supports caveats — restrictions such as "only valid for the next minute" that a holder adds
-before passing the token on, without contacting Ory Talos.
-
-### When to use
-
-- You need capability-style delegation: hand a token to a component that further restricts it
-  without ever seeing the parent key.
-- You want fine-grained, context-bound tokens (time, scope, request) that downstream services verify
-  cheaply with a shared HMAC secret.
-- You prefer a compact, opaque token over a JWT — no JWKS round-trip, no public key infrastructure
-  to operate.
-- You're delegating in layers: an orchestrator mints a macaroon for an agent, and the agent
-  attenuates it further before passing it to a sub-agent or tool, without contacting Ory Talos. Each
-  layer can only narrow scope and lifetime.
-
-### How it works
-
-Macaroons use the format `prefix_v1_<base64url-data>` (see the
-[token format reference](../reference/token-format.md)). Talos encodes the derived token's claims as
-a first-party caveat and verifies time and issuer constraints with the shared HMAC secret.
+Ory Talos resolves the signing setup at derive time. Derived tokens are JWTs only. Talos selects the
+active signing key from the configured JWKS: if `credentials.derived_tokens.jwt.signing_key_id` is
+set, Talos uses the key whose `kid` matches and fails if none does; otherwise it uses the first key
+marked `use: sig`, or the first key in the set. Derived JWTs are signed with ML-DSA-87 only. The
+configured JWKS must contain ML-DSA-87 AKP keys; classical or symmetric keys are rejected at load.
+Verifiers fetch the public keys from `GET /v2alpha1/derivedKeys/jwks.json`. The claims carry the
+parent key ID, actor ID, scopes, and expiration, plus any custom claims you supply.
 
 ## Credential routing
 

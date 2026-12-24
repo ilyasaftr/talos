@@ -58,7 +58,7 @@ talos-commercial proxy \
 
 ### Cache key
 
-The key is `SHA256(host, credential)` with null-byte-separated, length-prefixed inputs so the
+The key is `SHA-512(host, credential)` with null-byte-separated, length-prefixed inputs so the
 host/credential boundary cannot be forged. The host comes from `Host` (or `X-Forwarded-Host` when
 trusted), giving each tenant its own cache namespace.
 

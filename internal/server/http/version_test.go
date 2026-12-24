@@ -51,7 +51,7 @@ func TestHandleVersion_ResponseStructure(t *testing.T) {
 	assert.Equal(t, version.Version, resp.Version)
 	assert.Equal(t, version.Commit, resp.Commit)
 	assert.Equal(t, version.BuildTime, resp.BuildTime)
-	assert.Len(t, resp.ConfigHash, 64, "SHA256 hex digest should be 64 characters")
+	assert.Len(t, resp.ConfigHash, 128, "SHA-512 hex digest should be 128 characters")
 }
 
 func TestHandleVersion_Determinism(t *testing.T) {

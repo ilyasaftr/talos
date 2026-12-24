@@ -2,7 +2,7 @@
   path: /components/schemas/GetJWKSResponse/properties/jwks/properties
   value:
     keys:
-      description: "Array of JWK objects. Each key is an ML-DSA-44 AKP JWK (RFC 9964) with `kty`, `kid`, `alg`, `use`, and public key material in `pub`."
+      description: "Array of JWK objects. Each key is an ML-DSA-87 AKP JWK (RFC 9964) with `kty`, `kid`, `alg`, `use`, and public key material in `pub`."
       items:
         properties:
           alg: { type: string }

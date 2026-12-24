@@ -20,9 +20,10 @@ klawu_pat_<40 base62 chars><6 base62 checksum chars>   generic token
 | Checksum | 6 chars  | CRC-32 (IEEE) over `prefix_body`, base62-encoded to a fixed width    |
 
 The checksum is publicly verifiable: anyone can recompute it to reject false positives without
-calling Talos. It is not a security control. Talos stores only the SHA-256 hash of the full token
-and looks that hash up during verification, so knowing a public `key_id` from an inventory API does
-not let anyone construct a valid token.
+calling Talos. It is not a security control. Talos stores only a keyed checksum of the full token —
+HMAC-SHA-512 (format `v2:` plus the hex of the full 64-byte tag) under a key derived from
+`secrets.hmac.current` — and looks that checksum up during verification, so knowing a public
+`key_id` from an inventory API does not let anyone construct a valid token.
 
 The retired `{prefix}_v1_{identifier}_{checksum}` format is rejected everywhere. There is no
 compatibility parser; old tokens must be re-minted.

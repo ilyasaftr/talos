@@ -37,5 +37,4 @@ Generate a new cryptographic key in JWK format for signing or encryption.
 ### See also
 
 - [talos jwk](talos-jwk) Generate JSON Web Keys (JWK/JWKS)
-- [talos jwk generate hmac](talos-jwk-generate-hmac) - Generate an HMAC secret key
-- [talos jwk generate ml-dsa-44](talos-jwk-generate-ml-dsa-44) - Generate an ML-DSA-44 key pair
+- [talos jwk generate ml-dsa-87](talos-jwk-generate-ml-dsa-87) - Generate an ML-DSA-87 key pair

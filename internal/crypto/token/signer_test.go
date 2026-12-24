@@ -13,7 +13,7 @@ import (
 // SignerTestCase defines a test case for a specific signer implementation
 type SignerTestCase struct {
 	Name         string
-	Issuer       string // Issuer to use in claims (must match macaroon location for macaroon signers)
+	Issuer       string // Issuer to use in claims
 	CreateSigner func(*testing.T) Signer
 	// Verify uses the standalone verification function appropriate for the algorithm.
 	Verify func(ctx context.Context, _ *testing.T, tokenString string) (*Claims, error)
@@ -28,38 +28,21 @@ func buildJWTVerifyFunc(t *testing.T, signer *JWTSigner) func(ctx context.Contex
 	}
 }
 
-// buildMacaroonVerifyFunc returns a verify function for a MacaroonSigner using standalone verification.
-func buildMacaroonVerifyFunc(t *testing.T, hmacSecret []byte, prefix string) func(ctx context.Context, _ *testing.T, tokenString string) (*Claims, error) {
-	t.Helper()
-	return func(ctx context.Context, _ *testing.T, tokenString string) (*Claims, error) {
-		return VerifyMacaroonWithSecrets(ctx, tokenString, [][]byte{hmacSecret}, []string{testIssuer}, []string{prefix}, testClockSkew)
-	}
-}
-
 // getFullSignerTestCases returns test cases with proper verify functions.
 func getFullSignerTestCases(t *testing.T) []SignerTestCase {
 	t.Helper()
-	priv, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	priv, err := mldsa.GenerateKey(mldsa.MLDSA87())
 	require.NoError(t, err)
-	macSecret := []byte("signer-test-hmac-secret-must-be-32-bytes!!")
 
-	jwtSigner, err := NewJWTSigner(priv, "test-key-mldsa44")
-	require.NoError(t, err)
-	macSigner, err := NewMacaroonSigner(macSecret, "https://test.example.com", "mc")
+	jwtSigner, err := NewJWTSigner(priv, "test-key-mldsa87")
 	require.NoError(t, err)
 
 	return []SignerTestCase{
 		{
-			Name:         "JWT_MLDSA44",
+			Name:         "JWT_MLDSA87",
 			Issuer:       "test-issuer",
 			CreateSigner: func(_ *testing.T) Signer { return jwtSigner },
 			Verify:       buildJWTVerifyFunc(t, jwtSigner),
-		},
-		{
-			Name:         "Macaroon_v2",
-			Issuer:       "https://test.example.com", // Must match the signer location
-			CreateSigner: func(_ *testing.T) Signer { return macSigner },
-			Verify:       buildMacaroonVerifyFunc(t, macSecret, "mc"),
 		},
 	}
 }
@@ -388,43 +371,27 @@ func TestSigner_PublicKeyAndKeyID(t *testing.T) {
 			alg := signer.Algorithm()
 			assert.NotEmpty(t, string(alg))
 
-			// Get public key (skip for HMAC-based algorithms like macaroons)
-			if alg != AlgorithmMacaroon {
-				pubKey, err := signer.PublicKey()
-				require.NoError(t, err)
-				assert.NotNil(t, pubKey)
-			} else {
-				// Macaroons use HMAC (symmetric), so no public key
-				_, err := signer.PublicKey()
-				require.Error(t, err, "macaroons should return error for PublicKey()")
-			}
+			pubKey, err := signer.PublicKey()
+			require.NoError(t, err)
+			assert.NotNil(t, pubKey)
 
-			// JWT signers expose a per-key identifier; macaroons do not.
 			kid := signer.KeyID()
-			if alg == AlgorithmMacaroon {
-				assert.Empty(t, kid, "macaroon KeyID must be empty (single shared secret)")
-			} else {
-				assert.NotEmpty(t, kid)
-				assert.Contains(t, kid, "test-key")
-			}
+			assert.NotEmpty(t, kid)
+			assert.Contains(t, kid, "test-key")
 		})
 	}
 }
 
 // Benchmark all signers
 func BenchmarkSigner_Sign(b *testing.B) {
-	priv, _ := mldsa.GenerateKey(mldsa.MLDSA44())
-	jwtSigner, _ := NewJWTSigner(priv, "bench-mldsa44")
-
-	macSecret := []byte("bench-signer-hmac-secret-must-be-32-bytes!!")
-	macSigner, _ := NewMacaroonSigner(macSecret, "https://bench.example.com", "mc")
+	priv, _ := mldsa.GenerateKey(mldsa.MLDSA87())
+	jwtSigner, _ := NewJWTSigner(priv, "bench-mldsa87")
 
 	signers := []struct {
 		name   string
 		signer Signer
 	}{
-		{"JWT_MLDSA44", jwtSigner},
-		{"Macaroon_v2", macSigner},
+		{"JWT_MLDSA87", jwtSigner},
 	}
 
 	for _, s := range signers {
@@ -453,13 +420,9 @@ func BenchmarkSigner_Sign(b *testing.B) {
 }
 
 func BenchmarkSigner_Verify(b *testing.B) {
-	priv, _ := mldsa.GenerateKey(mldsa.MLDSA44())
-	jwtSigner, _ := NewJWTSigner(priv, "bench-mldsa44")
+	priv, _ := mldsa.GenerateKey(mldsa.MLDSA87())
+	jwtSigner, _ := NewJWTSigner(priv, "bench-mldsa87")
 	jwtKeySet := keySetForSigners(b, jwtSigner)
-
-	macSecret := []byte("bench-signer-hmac-secret-must-be-32-bytes!!")
-	macSigner, _ := NewMacaroonSigner(macSecret, "https://bench.example.com", "mc")
-	macSecrets := [][]byte{macSecret}
 
 	type benchCase struct {
 		name   string
@@ -468,11 +431,8 @@ func BenchmarkSigner_Verify(b *testing.B) {
 	}
 
 	cases := []benchCase{
-		{"JWT_MLDSA44", jwtSigner, func(ctx context.Context, token string) (*Claims, error) {
+		{"JWT_MLDSA87", jwtSigner, func(ctx context.Context, token string) (*Claims, error) {
 			return verifyJWTWithKeySet(ctx, token, jwtKeySet, 0)
-		}},
-		{"Macaroon_v2", macSigner, func(ctx context.Context, token string) (*Claims, error) {
-			return VerifyMacaroonWithSecrets(ctx, token, macSecrets, []string{"https://bench.example.com"}, []string{"mc"}, testClockSkew)
 		}},
 	}
 

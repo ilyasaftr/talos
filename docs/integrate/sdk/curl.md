@@ -159,22 +159,6 @@ echo "$RESPONSE" | jq .
 export JWT_TOKEN=$(echo "$RESPONSE" | jq -er '.token.token')
 ```
 
-### Derive a macaroon token
-
-<!-- doctest:exec -->
-
-```shell
-curl -s -X POST "$TALOS_URL/v2alpha1/admin/apiKeys:derive" \
-  -H "Content-Type: application/json" \
-  -d "{
-    \"credential\": \"$API_SECRET\",
-    \"algorithm\": \"TOKEN_ALGORITHM_MACAROON\",
-    \"ttl\": \"30m\"
-  }" | jq .
-```
-
-## Public: JWKS
-
 ### Get JWKS (public keys)
 
 <!-- doctest:exec -->

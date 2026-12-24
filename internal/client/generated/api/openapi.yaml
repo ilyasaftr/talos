@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   description: |-
-    Ory Talos is a high-performance API key management service. It handles the full API key lifecycle: issuing keys, verifying them at low latency, deriving short-lived tokens (JWT and Macaroon), and revoking access.
+    Ory Talos is a high-performance API key management service. It handles the full API key lifecycle: issuing keys, verifying them at low latency, deriving short-lived JWTs, and revoking access.
 
     ## Authentication
 
@@ -99,7 +99,7 @@ paths:
   /v2alpha1/admin/apiKeys:derive:
     post:
       description: |-
-        Mints a short-lived JWT or Macaroon token from an API key. Works with both
+        Mints a short-lived ML-DSA-87 JWT from an API key. Works with both
         issued and imported keys. The derived token inherits the permissions of the
         parent API key.
 
@@ -139,7 +139,7 @@ paths:
       description: |-
         Verifies a single API key or derived token. Validates the credential's
         signature, expiration, and revocation status. Works with any credential
-        type (issued keys, imported keys, JWT, macaroon). The verification result
+        type (issued keys, imported keys, JWT). The verification result
         includes decoded claims and metadata — admin access only.
 
         Cache Control (HTTP Headers):
@@ -260,7 +260,7 @@ paths:
       description: |-
         Imports an external API key into the system. Allows importing keys from
         legacy systems or external providers. The raw key is hashed and stored
-        securely (HMAC). Imported keys support token derivation (JWT/Macaroon)
+        securely (HMAC). Imported keys support token derivation (JWT)
         like issued keys.
 
         ```http
@@ -394,7 +394,7 @@ paths:
         ```
       operationId: adminDeleteImportedApiKey
       parameters:
-      - description: SHA512/256 hash of the imported key (REQUIRED)
+      - description: SHA-512 hash of the imported key (REQUIRED)
         explode: false
         in: path
         name: key_id
@@ -433,7 +433,7 @@ paths:
         ```
       operationId: adminGetImportedApiKey
       parameters:
-      - description: SHA512/256 hash of the imported key (REQUIRED)
+      - description: SHA-512 hash of the imported key (REQUIRED)
         explode: false
         in: path
         name: key_id
@@ -859,7 +859,7 @@ paths:
 
         Allows an API key holder to revoke their own key. The caller must provide
         the full API key secret as proof of possession. Supports issued API keys
-        and imported keys. JWT and macaroon tokens cannot be self-revoked (they
+        and imported keys. Derived JWTs cannot be self-revoked (they
         are stateless).
 
         The PRIVILEGE_WITHDRAWN reason is not allowed for self-revocation
@@ -1677,7 +1677,7 @@ components:
         custom_claims:
           description: |-
             custom_claims is a JSON object whose entries are merged into the JWT
-            payload (or macaroon caveats) at signing time. Reserved JWT claims
+            payload at signing time. Reserved JWT claims
             (iss, sub, aud, exp, nbf, iat, jti) are rejected. Total serialized
             size is capped at 4KB.
           type: object
@@ -1737,7 +1737,7 @@ components:
         When allowed_cidrs is non-empty, only requests from IPs matching at least one
         CIDR range are permitted. Empty allowed_cidrs means no IP restriction (all IPs allowed).
         IP restrictions apply to root API key and imported key verification only;
-        derived tokens (JWT/macaroon) are stateless and not subject to IP checks.
+        derived JWTs are stateless and not subject to IP checks.
       example:
         allowed_cidrs:
         - allowed_cidrs
@@ -2219,8 +2219,9 @@ components:
       description: |-
         IssuedApiKey represents an API key issued (generated) by Talos.
         Root keys are opaque checksummed tokens (klawu_uat_/klawu_oat_/klawu_pat_)
-        stored only as a SHA-256 hash. The pre-2026 v1 format is rejected.
-        Derived tokens (JWT/Macaroon) are created via DeriveToken and are stateless (not stored).
+        stored only as a format-v2 HMAC-SHA-512 checksum. The pre-2026 v1
+        format is rejected. Derived JWTs are created via DeriveToken and are
+        stateless (not stored).
       example:
         metadata: "{}"
         create_time: 2000-01-23T04:56:07.000+00:00
@@ -2872,6 +2873,7 @@ components:
           type: string
       type: object
     Token:
+      description: Token represents a short-lived derived ML-DSA-87 JWT.
       example:
         claims: "{}"
         expire_time: 2000-01-23T04:56:07.000+00:00
@@ -2882,10 +2884,8 @@ components:
       properties:
         claims:
           description: |-
-            claims is the decoded token payload. For JWT, this contains the
-            standard claims (iss, sub, aud, exp, iat, jti) plus custom claims.
-            For macaroons, this lists the caveats. The shape is backend-dependent
-            and should be treated as opaque diagnostic data.
+            claims is the decoded JWT payload: the standard claims (iss, sub,
+            aud, exp, iat, jti) plus custom claims.
           type: object
         expire_time:
           format: date-time
@@ -2896,21 +2896,16 @@ components:
           type: array
         token:
           description: |-
-            The encoded token string. JWT tokens are signed JWS in compact
-            serialization (header.payload.signature). Macaroons are base64-encoded
-            binary blobs.
+            The encoded token string: a signed JWS in compact serialization
+            (header.payload.signature).
           type: string
-      title: Token represents a short-lived derived token (JWT or Macaroon)
       type: object
     TokenAlgorithm:
       default: TOKEN_ALGORITHM_UNSPECIFIED
-      description: |-
-        - TOKEN_ALGORITHM_JWT: JWT with ML-DSA-44 (self-contained, signed)
-         - TOKEN_ALGORITHM_MACAROON: Macaroon with HMAC (self-contained, caveat-based)
+      description: "- TOKEN_ALGORITHM_JWT: JWT with ML-DSA-87 (self-contained, signed)"
       enum:
       - TOKEN_ALGORITHM_UNSPECIFIED
       - TOKEN_ALGORITHM_JWT
-      - TOKEN_ALGORITHM_MACAROON
       title: |-
         TokenAlgorithm specifies the cryptographic algorithm used for derived tokens
         Note: API keys (root tokens) are always opaque; this enum is only for DeriveToken
@@ -3005,7 +3000,7 @@ components:
           type: string
         credential:
           title: "API key or derived token (klawu_uat_/klawu_oat_/klawu_pat_ issued\
-            \ token, imported key, JWT, or macaroon)"
+            \ token, imported key, or JWT)"
           type: string
       type: object
     VerifyApiKeyResponse:
@@ -3089,7 +3084,7 @@ components:
           type: boolean
         issuer:
           description: |-
-            The configured token issuer for this project. For derived tokens (JWT/macaroon),
+            The configured token issuer for this project. For derived JWTs,
             this matches the iss claim embedded in the verified token.
           type: string
         key_id:
@@ -3214,8 +3209,9 @@ components:
       description: |-
         IssuedApiKey represents an API key issued (generated) by Talos.
         Root keys are opaque checksummed tokens (klawu_uat_/klawu_oat_/klawu_pat_)
-        stored only as a SHA-256 hash. The pre-2026 v1 format is rejected.
-        Derived tokens (JWT/Macaroon) are created via DeriveToken and are stateless (not stored).
+        stored only as a format-v2 HMAC-SHA-512 checksum. The pre-2026 v1
+        format is rejected. Derived JWTs are created via DeriveToken and are
+        stateless (not stored).
       example:
         metadata: "{}"
         create_time: 2000-01-23T04:56:07.000+00:00
@@ -3364,7 +3360,7 @@ components:
       description: |-
         jwks is a JSON Web Key Set (RFC 7517). Always contains a single top-level
         field "keys" whose value is an array of JWK objects. Each JWK has at
-        minimum a "kty" (key type), "kid" (key ID), "alg" ("ML-DSA-44"), and
+        minimum a "kty" (key type), "kid" (key ID), "alg" ("ML-DSA-87"), and
         the AKP public key material in "pub" (RFC 9964).
       example:
         keys:
@@ -3380,7 +3376,7 @@ components:
           alg: alg
       properties:
         keys:
-          description: "Array of JWK objects. Each key is an ML-DSA-44 AKP JWK (RFC\
+          description: "Array of JWK objects. Each key is an ML-DSA-87 AKP JWK (RFC\
             \ 9964) with `kty`, `kid`, `alg`, `use`, and public key material in `pub`."
           items:
             $ref: "#/components/schemas/GetJWKSResponse_jwks_keys_inner"

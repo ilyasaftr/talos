@@ -22,7 +22,7 @@ func createTestProvider(t *testing.T) (*Provider, error) {
 	configContent := `
 secrets:
   hmac:
-    current: "test-hmac-secret-for-config-provider-32chars"
+    current: "test-hmac-secret-for-config-provider-32chars-padding-to-the-64-character-minimum-0123456789"
     retired: []
 credentials:
   issuer: "https://test.talos.local"
@@ -42,7 +42,7 @@ func setupProviderWithConfig(t *testing.T, configContent string) (*Provider, con
 	if configContent != "" && !strings.Contains(configContent, "secrets:") {
 		configContent = `secrets:
   hmac:
-    current: "test-hmac-secret-for-config-provider-32chars"
+    current: "test-hmac-secret-for-config-provider-32chars-padding-to-the-64-character-minimum-0123456789"
     retired: []
 ` + configContent
 	}
@@ -262,14 +262,14 @@ func TestProvider_ActiveRetiredValues_LegacyHMACString(t *testing.T) {
 	provider, ctx := setupProviderWithConfig(t, `
 secrets:
   hmac:
-    current: "test-hmac-secret-for-config-provider-32chars"
+    current: "test-hmac-secret-for-config-provider-32chars-padding-to-the-64-character-minimum-0123456789"
     retired:
-      - "legacy-retired-hmac-secret-32-characters-long"
+      - "legacy-retired-hmac-secret-32-characters-long-padding-to-the-64-character-minimum-0123456789"
 `)
 
 	active, err := provider.ActiveRetiredValues(ctx, KeySecretsHMACRetired)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"legacy-retired-hmac-secret-32-characters-long"}, active)
+	assert.Equal(t, []string{"legacy-retired-hmac-secret-32-characters-long-padding-to-the-64-character-minimum-0123456789"}, active)
 }
 
 // fixedRetiredUnmarshaler feeds a controlled raw slice into

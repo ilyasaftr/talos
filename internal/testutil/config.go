@@ -11,6 +11,10 @@ import (
 	"github.com/ory/x/configx"
 )
 
+// TestHMACSecret is the default HMAC secret in test providers. It
+// meets the 64-byte CNSA floor.
+const TestHMACSecret = "test-hmac-secret-for-config-provider-32chars-padding-to-the-64-character-minimum-0123456789"
+
 // NewTestProvider creates a real config provider with test defaults.
 // Additional options can be passed to customize config values.
 //
@@ -36,7 +40,7 @@ func NewTestProvider(tb testing.TB, opts ...configx.OptionModifier) *config.Prov
 		configx.WithValues(map[string]any{
 			"secrets": map[string]any{
 				"hmac": map[string]any{
-					"current": "test-hmac-secret-for-config-provider-32chars",
+					"current": TestHMACSecret,
 					"retired": []string{},
 				},
 			},
@@ -54,12 +58,6 @@ func NewTestProvider(tb testing.TB, opts ...configx.OptionModifier) *config.Prov
 				},
 				"derived_tokens": map[string]any{
 					"default_ttl": "1h",
-					"macaroon": map[string]any{
-						"prefix": map[string]any{
-							"current": "mc",
-							"retired": []any{},
-						},
-					},
 				},
 			},
 			"cache": map[string]any{
@@ -79,8 +77,8 @@ func NewTestProvider(tb testing.TB, opts ...configx.OptionModifier) *config.Prov
 }
 
 // NewTestProviderWithSigningKeys creates a test config provider that includes
-// base64://-embedded Ed25519 signing keys. Use this when tests need JWT/macaroon
-// token derivation or verification. Additional options can override any defaults.
+// base64://-embedded ML-DSA-87 signing keys. Use this when tests need
+// derived JWT signing or verification. Additional options can override any defaults.
 func NewTestProviderWithSigningKeys(tb testing.TB, opts ...configx.OptionModifier) *config.Provider {
 	tb.Helper()
 
