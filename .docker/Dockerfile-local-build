@@ -12,7 +12,7 @@ RUN GOFIPS140=v1.26.0 CGO_ENABLED=0 go build -ldflags="-w -s" -o /usr/bin/talos 
 
 #########################
 
-FROM gcr.io/distroless/static-debian12:debug-nonroot AS runner
+FROM gcr.io/distroless/static-debian13:debug-nonroot AS runner
 
 COPY --from=builder /usr/bin/talos /usr/bin/talos
 
