@@ -33,7 +33,7 @@ RUN GOFIPS140=v1.26.0 CGO_ENABLED=0 go build \
 # =============================================================================
 # Init stage
 # =============================================================================
-FROM alpine:3.19
+FROM alpine:3.21
 
 # Install runtime dependencies
 RUN apk add --no-cache ca-certificates
