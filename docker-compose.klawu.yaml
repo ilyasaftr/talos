@@ -85,6 +85,8 @@ services:
       METRICS_ADDR: "0.0.0.0:4422"
       LOG_LEVEL: info
       LOG_FORMAT: json
+      # Redis TLS (MLKEM1024) verifies against the internal CA bundle.
+      SSL_CERT_FILE: /etc/internal-pki/ca-bundle.crt
       # mTLS peer authentication on the API listener (4420). Callers present a
       # client certificate issued by a CA in ca-bundle.crt; the peer identity
       # is the first non-localhost DNS SAN. core-backend gets full admin

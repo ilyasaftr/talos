@@ -221,6 +221,9 @@ func (f *ServiceFactory) buildCacheConfig(ctx context.Context) *cache.Config {
 		RedisConnMaxLifetime: f.provider.Duration(ctx, talosconfig.KeyCacheRedisConnMaxLifetime),
 		RedisTimeout:         f.provider.Duration(ctx, talosconfig.KeyCacheRedisTimeout),
 		RedisTLSEnabled:      f.provider.Bool(ctx, talosconfig.KeyCacheRedisTLSEnabled),
+		RedisTLSCertFile:     f.provider.String(ctx, talosconfig.KeyCacheRedisTLSCertFile),
+		RedisTLSKeyFile:      f.provider.String(ctx, talosconfig.KeyCacheRedisTLSKeyFile),
+		RedisTLSCAFile:       f.provider.String(ctx, talosconfig.KeyCacheRedisTLSCAFile),
 	}
 }
 
