@@ -124,9 +124,9 @@ services:
       - ${INTERNAL_PKI_DIR:-../internal-pki}/talos.crt:/etc/internal-pki/talos.crt:ro
       - ${INTERNAL_PKI_DIR:-../internal-pki}/talos.key:/etc/internal-pki/talos.key:ro
       - ${INTERNAL_PKI_DIR:-../internal-pki}/ca-bundle.crt:/etc/internal-pki/ca-bundle.crt:ro
-      - \../internal-pki/talos-redis-client.crt:/etc/internal-pki/talos-redis-client.crt:ro
-      - \../internal-pki/talos-redis-client.key:/etc/internal-pki/talos-redis-client.key:ro
-      - \../internal-pki/ca-classical.crt:/etc/internal-pki/ca-classical.crt:ro
+      - ${INTERNAL_PKI_DIR:-../internal-pki}/talos-redis-client.crt:/etc/internal-pki/talos-redis-client.crt:ro
+      - ${INTERNAL_PKI_DIR:-../internal-pki}/talos-redis-client.key:/etc/internal-pki/talos-redis-client.key:ro
+      - ${INTERNAL_PKI_DIR:-../internal-pki}/ca-classical.crt:/etc/internal-pki/ca-classical.crt:ro
     # Healthcheck stays on the plaintext metrics/health listener (4422): the
     # API listener (4420) requires a client certificate wget does not hold.
     healthcheck:
