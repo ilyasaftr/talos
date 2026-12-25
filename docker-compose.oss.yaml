@@ -51,7 +51,7 @@ services:
       - ./deployments/docker/config/jwks.json:/etc/talos/jwks.json:ro
       - sqlite-data:/var/lib/talos
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:4422/health/alive"]
+      test: ["CMD", "talos", "healthcheck"]
       interval: 10s
       timeout: 5s
       retries: 5

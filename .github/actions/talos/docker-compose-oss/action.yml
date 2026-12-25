@@ -33,7 +33,7 @@ runs:
       shell: bash
       working-directory: .
       run: |
-        docker compose -f docker-compose.oss.yaml exec -T backend wget -q -O- http://localhost:4422/health/alive > /dev/null
+        docker compose -f docker-compose.oss.yaml exec -T backend talos healthcheck
         echo "Backend health endpoint OK"
 
     - name: Show service status

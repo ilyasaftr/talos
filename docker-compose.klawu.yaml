@@ -128,9 +128,10 @@ services:
       - ${INTERNAL_PKI_DIR:-../internal-pki}/talos-redis-client.key:/etc/internal-pki/talos-redis-client.key:ro
       - ${INTERNAL_PKI_DIR:-../internal-pki}/ca-classical.crt:/etc/internal-pki/ca-classical.crt:ro
     # Healthcheck stays on the plaintext metrics/health listener (4422): the
-    # API listener (4420) requires a client certificate wget does not hold.
+    # API listener (4420) requires a client certificate the probe does not hold.
+    # The scratch image has no shell/wget, so the binary probes itself.
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:4422/health/alive"]
+      test: ["CMD", "talos", "healthcheck"]
       interval: 10s
       timeout: 5s
       retries: 8

@@ -81,7 +81,7 @@ services:
     volumes:
       - ./deployments/docker/config/config.postgres.example.yaml:/etc/talos/config.yaml:ro
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:4422/health/alive"]
+      test: ["CMD", "talos", "healthcheck"]
       interval: 10s
       timeout: 5s
       retries: 8
