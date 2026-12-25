@@ -70,8 +70,8 @@ func TestDerivedTokenRateLimitSealed_SharesParentBudget(t *testing.T) {
 	require.NoError(t, json.Unmarshal(payload, &claims))
 	rl, ok := claims["rl"].(map[string]any)
 	require.True(t, ok, "derived token must seal an rl claim object, got %v", claims["rl"])
-	assert.Equal(t, float64(2), rl["quota"], "sealed quota must be the parent's, not the caller's")
-	assert.Equal(t, float64(3600), rl["window_seconds"])
+	assert.InEpsilon(t, float64(2), rl["quota"], 0.001, "sealed quota must be the parent's, not the caller's")
+	assert.InEpsilon(t, float64(3600), rl["window_seconds"], 0.001)
 
 	// Two derived verifications fit the parent budget and report the policy.
 	for i := range 2 {

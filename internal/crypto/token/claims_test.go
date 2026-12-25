@@ -522,7 +522,7 @@ func TestClaimsRateLimitClaim(t *testing.T) {
 		t.Run("malformed "+raw, func(t *testing.T) {
 			t.Parallel()
 			var out Claims
-			assert.Error(t, out.UnmarshalJSON([]byte(raw)), "malformed rl must fail verification parsing")
+			require.Error(t, out.UnmarshalJSON([]byte(raw)), "malformed rl must fail verification parsing")
 		})
 	}
 
@@ -536,7 +536,7 @@ func TestClaimsRateLimitClaim(t *testing.T) {
 	t.Run("set rejects malformed", func(t *testing.T) {
 		t.Parallel()
 		c := NewClaims()
-		assert.Error(t, c.Set("rl", map[string]any{"quota": float64(0), "window_seconds": float64(60)}))
+		require.Error(t, c.Set("rl", map[string]any{"quota": float64(0), "window_seconds": float64(60)}))
 		require.NoError(t, c.Set("rl", map[string]any{"quota": float64(5), "window_seconds": float64(30)}))
 		require.NotNil(t, c.GetRateLimit())
 		assert.Equal(t, int64(5), c.GetRateLimit().Quota)
