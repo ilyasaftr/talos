@@ -72,7 +72,8 @@ func runHealthcheck(ctx context.Context, url string, timeout time.Duration) erro
 	if err != nil {
 		return err
 	}
-	resp, err := http.DefaultClient.Do(req) // #nosec G704 -- operator-supplied local health probe URL, same trust as CLI flags
+	client := &http.Client{Timeout: timeout}
+	resp, err := client.Do(req) // #nosec G704 -- operator-supplied local health probe URL, same trust as CLI flags
 	if err != nil {
 		return fmt.Errorf("healthcheck %s: %w", url, err)
 	}
