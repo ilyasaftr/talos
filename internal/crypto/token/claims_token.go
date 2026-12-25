@@ -33,6 +33,7 @@ const (
 	claimKeyVisibility   = "vis"
 	claimKeyAllowedCidrs = "acl"
 	claimKeyPolicies     = "pol"
+	claimKeyRateLimit    = "rl"
 )
 
 // Sentinel errors for claims operations.
@@ -138,6 +139,9 @@ func (c *Claims) Keys() []string {
 	if c.policies != nil {
 		keys = append(keys, claimKeyPolicies)
 	}
+	if c.rateLimit != nil {
+		keys = append(keys, claimKeyRateLimit)
+	}
 	for k := range c.customClaims {
 		keys = append(keys, k)
 	}
@@ -233,6 +237,11 @@ func (c *Claims) getClaim(name string) (any, bool) {
 			return nil, false
 		}
 		return c.policies, true
+	case claimKeyRateLimit:
+		if c.rateLimit == nil {
+			return nil, false
+		}
+		return c.rateLimit, true
 	default:
 		if c.customClaims != nil {
 			v, ok := c.customClaims[name]
@@ -358,6 +367,12 @@ func (c *Claims) Set(name string, value any) error {
 		default:
 			return errors.Wrapf(errInvalidClaimType, "expected []map[string]any for %s, got %T", name, value)
 		}
+	case claimKeyRateLimit:
+		rl, err := coerceRateLimit(value)
+		if err != nil {
+			return err
+		}
+		c.rateLimit = rl
 	default:
 		if c.customClaims == nil {
 			c.customClaims = make(map[string]any)
@@ -365,6 +380,62 @@ func (c *Claims) Set(name string, value any) error {
 		c.customClaims[name] = value
 	}
 	return nil
+}
+
+// coerceRateLimit validates an rl claim value from Set. Only a
+// well-formed policy is accepted; anything else is malformed.
+func coerceRateLimit(value any) (*RateLimit, error) {
+	switch v := value.(type) {
+	case *RateLimit:
+		if !v.Valid() {
+			return nil, errors.Wrapf(errInvalidClaimType, "malformed %s claim", claimKeyRateLimit)
+		}
+		cp := *v
+		return &cp, nil
+	case RateLimit:
+		return coerceRateLimit(&v)
+	case map[string]any:
+		b, err := json.Marshal(v)
+		if err != nil {
+			return nil, errors.Wrapf(errInvalidClaimType, "malformed %s claim", claimKeyRateLimit)
+		}
+		return parseRateLimitClaim(b)
+	default:
+		return nil, errors.Wrapf(errInvalidClaimType, "expected rate-limit object for %s, got %T", claimKeyRateLimit, value)
+	}
+}
+
+// parseRateLimitClaim strictly decodes an rl claim: an object with
+// exactly integer quota >= 1 and window_seconds >= 1. Missing fields,
+// non-integer values, unknown fields, or out-of-range values are
+// malformed and fail verification.
+func parseRateLimitClaim(raw json.RawMessage) (*RateLimit, error) {
+	var fields struct {
+		Quota         *json.RawMessage `json:"quota"`
+		WindowSeconds *json.RawMessage `json:"window_seconds"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&fields); err != nil {
+		return nil, errors.Wrapf(errInvalidClaimType, "malformed %s claim", claimKeyRateLimit)
+	}
+	if fields.Quota == nil || fields.WindowSeconds == nil {
+		return nil, errors.Wrapf(errInvalidClaimType, "malformed %s claim: quota and window_seconds are required", claimKeyRateLimit)
+	}
+	quota, err := parseClaimInt(*fields.Quota)
+	if err != nil {
+		return nil, errors.Wrapf(errInvalidClaimType, "malformed %s claim: quota must be an integer", claimKeyRateLimit)
+	}
+	window, err := parseClaimInt(*fields.WindowSeconds)
+	if err != nil {
+		return nil, errors.Wrapf(errInvalidClaimType, "malformed %s claim: window_seconds must be an integer", claimKeyRateLimit)
+	}
+	rl := &RateLimit{Quota: quota, WindowSeconds: window}
+	if !rl.Valid() {
+		return nil, errors.Wrapf(errInvalidClaimType, "malformed %s claim: quota and window_seconds must be >= 1", claimKeyRateLimit)
+	}
+	return rl, nil
 }
 
 // Remove zeros out the named claim.
@@ -404,6 +475,8 @@ func (c *Claims) Remove(name string) error {
 		c.allowedCidrs = nil
 	case claimKeyPolicies:
 		c.policies = nil
+	case claimKeyRateLimit:
+		c.rateLimit = nil
 	default:
 		if c.customClaims != nil {
 			delete(c.customClaims, name)
@@ -435,6 +508,9 @@ func (c *Claims) PrivateClaims() map[string]any {
 	}
 	if c.policies != nil {
 		m[claimKeyPolicies] = c.policies
+	}
+	if c.rateLimit != nil {
+		m[claimKeyRateLimit] = c.rateLimit
 	}
 	copyUnsetClaims(m, c.customClaims)
 	return m
@@ -516,6 +592,10 @@ func (c *Claims) Clone() (*Claims, error) {
 			out.policies[i] = cp
 		}
 	}
+	if c.rateLimit != nil {
+		rl := *c.rateLimit
+		out.rateLimit = &rl
+	}
 	if c.customClaims != nil {
 		out.customClaims = make(map[string]any, len(c.customClaims))
 		deepCopyMap(out.customClaims, c.customClaims)
@@ -572,6 +652,9 @@ func (c Claims) MarshalJSON() ([]byte, error) {
 	}
 	if len(c.policies) > 0 {
 		m[claimKeyPolicies] = c.policies
+	}
+	if c.rateLimit != nil {
+		m[claimKeyRateLimit] = c.rateLimit
 	}
 	copyUnsetClaims(m, c.customClaims)
 
@@ -715,6 +798,12 @@ func (c *Claims) UnmarshalJSON(data []byte) error {
 				return errors.Wrapf(err, "unmarshal %s", key)
 			}
 			c.policies = policies
+		case claimKeyRateLimit:
+			rl, err := parseRateLimitClaim(rawVal)
+			if err != nil {
+				return err
+			}
+			c.rateLimit = rl
 		default:
 			// Unknown claims are stored as user-defined top-level claims
 			var v any
@@ -729,6 +818,22 @@ func (c *Claims) UnmarshalJSON(data []byte) error {
 	}
 
 	return nil
+}
+
+// parseClaimInt accepts only a bare JSON integer literal (no strings,
+// fractions, or exponents).
+func parseClaimInt(raw json.RawMessage) (int64, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	tok, err := dec.Token()
+	if err != nil {
+		return 0, err
+	}
+	n, ok := tok.(json.Number)
+	if !ok {
+		return 0, errors.Wrapf(errInvalidClaimType, "expected integer, got %T", tok)
+	}
+	return n.Int64()
 }
 
 // acceptTime converts various numeric representations to time.Time.

@@ -56,7 +56,24 @@ type Claims struct {
 	visibility   string           // Key visibility ("public" or "secret")
 	allowedCidrs []string         // Allowed CIDR ranges (inherited from parent key for IP restriction)
 	policies     []map[string]any // Per-organization permission policies ("pol" claim); never flattened
+	rateLimit    *RateLimit       // Sealed parent rate-limit policy ("rl" claim)
 	customClaims map[string]any   // User-defined top-level JWT claims (cannot override reserved names)
+}
+
+// RateLimit is the parent key's rate-limit policy sealed into a derived
+// token's rl claim at derivation time. Verification enforces it against
+// the parent key's shared counter, so derived tokens cannot bypass the
+// parent budget. The policy is immutable for the token's lifetime: later
+// parent policy changes or revocation do not alter it (stateless model).
+type RateLimit struct {
+	Quota         int64 `json:"quota"`
+	WindowSeconds int64 `json:"window_seconds"`
+}
+
+// Valid reports whether the sealed policy is well-formed. Malformed rl
+// claims (quota < 1 or window < 1s) fail verification.
+func (r *RateLimit) Valid() bool {
+	return r != nil && r.Quota >= 1 && r.WindowSeconds >= 1
 }
 
 // NewClaims creates a new empty Claims instance.
@@ -202,3 +219,10 @@ func (c *Claims) GetPolicies() []map[string]any { return c.policies }
 
 // SetPolicies sets the per-organization policy blocks.
 func (c *Claims) SetPolicies(v []map[string]any) { c.policies = v }
+
+// GetRateLimit returns the sealed rate-limit policy, or nil when the
+// parent key had no policy (or the token predates sealing).
+func (c *Claims) GetRateLimit() *RateLimit { return c.rateLimit }
+
+// SetRateLimit seals the parent rate-limit policy into the claims.
+func (c *Claims) SetRateLimit(v *RateLimit) { c.rateLimit = v }

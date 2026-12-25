@@ -62,7 +62,7 @@ var reservedTokenClaims = map[string]struct{}{
 	"iat": {}, "exp": {}, "nbf": {},
 	"nid": {}, "akid": {}, "pid": {},
 	"tty": {}, "oid": {}, "scp": {}, "scope": {},
-	"meta": {}, "vis": {}, "acl": {}, "pol": {},
+	"meta": {}, "vis": {}, "acl": {}, "pol": {}, "rl": {},
 }
 
 // ConfigProvider defines the interface for configuration access
@@ -1136,6 +1136,19 @@ func (s *Admin) ListIssuedAPIKeys(ctx context.Context, req *talosv2alpha1.ListIs
 //   - Existing derived tokens remain valid until expiration
 //   - For immediate revocation, use short TTLs or implement token deny lists
 //
+// Rate Limiting:
+//   - The parent key's rate-limit policy is sealed into the token's rl
+//     claim at derivation time and cannot be lowered or raised by the
+//     caller (rl is a reserved claim)
+//   - Verification enforces the sealed policy against the parent key's
+//     shared counter, so parent and derived verifications draw from one
+//     budget; batch verification enforces it too
+//   - The sealed policy is immutable for the token's lifetime: later
+//     parent policy changes do not alter it, and local JWKS verification
+//     outside Talos cannot enforce it
+//   - Tokens derived before sealing existed carry no rl claim and stay
+//     unlimited until they expire; use short TTLs to bound that window
+//
 // Parameters:
 //   - algorithm: "jwt" only (empty defaults to "jwt")
 //   - customClaims: additional claims to merge into the token metadata (cannot override reserved claims)
@@ -1300,6 +1313,16 @@ func (s *Admin) DeriveToken(ctx context.Context, req *talosv2alpha1.DeriveTokenR
 			pol = append(pol, entry)
 		}
 		claims.SetPolicies(pol)
+	}
+	// Seal the parent rate-limit policy into the rl claim. Only a
+	// complete policy (quota and window) is sealed, matching
+	// buildRateLimitPolicy on the verification path.
+	if key.RateLimitQuota != nil && key.RateLimitWindow != nil &&
+		*key.RateLimitQuota >= 1 && *key.RateLimitWindow >= 1 {
+		claims.SetRateLimit(&token.RateLimit{
+			Quota:         *key.RateLimitQuota,
+			WindowSeconds: *key.RateLimitWindow,
+		})
 	}
 	claims.SetMetadata(metadataMap)
 	claims.SetCustomClaims(filteredCustomClaims)
