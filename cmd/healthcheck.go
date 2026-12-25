@@ -2,8 +2,10 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -11,6 +13,8 @@ import (
 
 	"github.com/spf13/cobra"
 )
+
+var errHealthcheckUnhealthy = errors.New("healthcheck unhealthy")
 
 // newHealthcheckCmd returns the container healthcheck command. The scratch
 // image ships no shell or wget, so the binary probes its own plaintext
@@ -57,7 +61,7 @@ func defaultHealthcheckURL() string {
 	if host == "" || host == "0.0.0.0" || host == "::" {
 		host = "127.0.0.1"
 	}
-	return fmt.Sprintf("http://%s:%s/health/alive", host, port)
+	return "http://" + net.JoinHostPort(host, port) + "/health/alive"
 }
 
 func runHealthcheck(ctx context.Context, url string, timeout time.Duration) error {
@@ -68,7 +72,7 @@ func runHealthcheck(ctx context.Context, url string, timeout time.Duration) erro
 	if err != nil {
 		return err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := http.DefaultClient.Do(req) // #nosec G704 -- operator-supplied local health probe URL, same trust as CLI flags
 	if err != nil {
 		return fmt.Errorf("healthcheck %s: %w", url, err)
 	}
@@ -76,7 +80,7 @@ func runHealthcheck(ctx context.Context, url string, timeout time.Duration) erro
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("healthcheck %s: status %d", url, resp.StatusCode)
+		return fmt.Errorf("%w: %s status %d", errHealthcheckUnhealthy, url, resp.StatusCode)
 	}
 	return nil
 }

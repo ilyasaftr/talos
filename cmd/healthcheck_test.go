@@ -31,7 +31,7 @@ func TestRunHealthcheckUnhealthy(t *testing.T) {
 }
 
 func TestRunHealthcheckUnreachable(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {}))
 	url := srv.URL
 	srv.Close()
 
