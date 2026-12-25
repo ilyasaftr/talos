@@ -6,6 +6,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -398,3 +400,28 @@ func TestKeyService_RejectsNonMLDSA87Keys(t *testing.T) {
 }
 
 // NOT reviewed - @aeneasr - 2026-03-26 - needs re-review once keyservice is changed.
+
+func TestKeyService_JWKSCap(t *testing.T) {
+	t.Parallel()
+	ctx := context.WithValue(t.Context(), contextx.NIDKey{}, uuid.Nil)
+
+	t.Run("oversized https JWKS rejected", func(t *testing.T) {
+		t.Parallel()
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"keys":[],"pad":"` + strings.Repeat("a", maxJWKSBytes) + `"}`))
+		}))
+		defer srv.Close()
+		ks := newTestKeyServiceWithURL(t, srv.URL)
+		_, err := ks.LoadSigningKeys(ctx)
+		require.Error(t, err, "JWKS over 1 MiB must fail to load")
+	})
+
+	t.Run("oversized base64 JWKS rejected", func(t *testing.T) {
+		t.Parallel()
+		big := base64.StdEncoding.EncodeToString([]byte(`{"keys":[],"pad":"` + strings.Repeat("a", maxJWKSBytes) + `"}`))
+		ks := newTestKeyServiceWithURL(t, "base64://"+big)
+		_, err := ks.LoadSigningKeys(ctx)
+		require.Error(t, err, "JWKS over 1 MiB must fail to load from any source")
+		assert.Contains(t, err.Error(), "exceeds")
+	})
+}

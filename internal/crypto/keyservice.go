@@ -23,6 +23,12 @@ import (
 
 const keyServiceCacheTTL = 15 * time.Minute
 
+// maxJWKSBytes caps a JWKS document loaded from any configured source
+// (https, file, or base64) at 1 MiB, matching upstream v26.4.0 size
+// limits for URL-loaded JWKS. ML-DSA-87 key sets are a few KiB; anything
+// larger is a misconfiguration or a hostile endpoint.
+const maxJWKSBytes = 1 << 20
+
 // KeyServiceMetrics is a metrics observer for KeyService.
 // Implement and pass to NewKeyService to instrument key loading operations.
 // Use NoopKeyServiceMetrics() when metrics are not needed (e.g., tests).
@@ -67,6 +73,7 @@ func NewKeyService(_ context.Context, provider talosconfig.ProviderInterface, ht
 	f := fetcher.NewFetcher(
 		fetcher.WithClient(httpClient),
 		fetcher.WithCache(cache, keyServiceCacheTTL),
+		fetcher.WithMaxHTTPMaxBytes(maxJWKSBytes),
 	)
 
 	return &KeyService{
@@ -117,6 +124,10 @@ func (ks *KeyService) LoadSigningKeys(ctx context.Context) (result jose.JSONWebK
 			// Reference the URL by index only: base64:// URLs embed the full private JWKS,
 			// and error messages flow into logs and trace span statuses.
 			return jose.JSONWebKeySet{}, errors.Wrapf(err, "fetch signing key from urls[%d]", i)
+		}
+
+		if keyData.Len() > maxJWKSBytes {
+			return jose.JSONWebKeySet{}, errors.Errorf("signing key document from urls[%d] exceeds %d bytes", i, maxJWKSBytes)
 		}
 
 		var fetchedSet jose.JSONWebKeySet

@@ -477,3 +477,68 @@ func TestClaims_CustomClaims_DoNotOverrideReservedAllowedCIDRs(t *testing.T) {
 }
 
 // reviewed - @aeneasr - 2026-03-25
+
+func TestClaimsRateLimitClaim(t *testing.T) {
+	t.Parallel()
+
+	t.Run("round trip", func(t *testing.T) {
+		t.Parallel()
+		c := NewClaims()
+		c.SetRateLimit(&RateLimit{Quota: 10, WindowSeconds: 60})
+		b, err := c.MarshalJSON()
+		require.NoError(t, err)
+		assert.Contains(t, string(b), `"rl":{"quota":10,"window_seconds":60}`)
+
+		var out Claims
+		require.NoError(t, out.UnmarshalJSON(b))
+		require.NotNil(t, out.GetRateLimit())
+		assert.Equal(t, int64(10), out.GetRateLimit().Quota)
+		assert.Equal(t, int64(60), out.GetRateLimit().WindowSeconds)
+		assert.True(t, out.Has("rl"))
+		assert.Contains(t, out.Keys(), "rl")
+
+		clone, err := out.Clone()
+		require.NoError(t, err)
+		require.NotNil(t, clone.GetRateLimit())
+		clone.GetRateLimit().Quota = 99
+		assert.Equal(t, int64(10), out.GetRateLimit().Quota, "clone must deep-copy rl")
+	})
+
+	malformed := []string{
+		`{"rl":{}}`,
+		`{"rl":{"quota":10}}`,
+		`{"rl":{"window_seconds":60}}`,
+		`{"rl":{"quota":0,"window_seconds":60}}`,
+		`{"rl":{"quota":-1,"window_seconds":60}}`,
+		`{"rl":{"quota":10,"window_seconds":0}}`,
+		`{"rl":{"quota":1.5,"window_seconds":60}}`,
+		`{"rl":{"quota":"10","window_seconds":60}}`,
+		`{"rl":{"quota":10,"window_seconds":60,"extra":1}}`,
+		`{"rl":10}`,
+		`{"rl":null}`,
+		`{"rl":[]}`,
+	}
+	for _, raw := range malformed {
+		t.Run("malformed "+raw, func(t *testing.T) {
+			t.Parallel()
+			var out Claims
+			assert.Error(t, out.UnmarshalJSON([]byte(raw)), "malformed rl must fail verification parsing")
+		})
+	}
+
+	t.Run("absent rl stays unlimited", func(t *testing.T) {
+		t.Parallel()
+		var out Claims
+		require.NoError(t, out.UnmarshalJSON([]byte(`{"sub":"k1"}`)))
+		assert.Nil(t, out.GetRateLimit())
+	})
+
+	t.Run("set rejects malformed", func(t *testing.T) {
+		t.Parallel()
+		c := NewClaims()
+		assert.Error(t, c.Set("rl", map[string]any{"quota": float64(0), "window_seconds": float64(60)}))
+		require.NoError(t, c.Set("rl", map[string]any{"quota": float64(5), "window_seconds": float64(30)}))
+		require.NotNil(t, c.GetRateLimit())
+		assert.Equal(t, int64(5), c.GetRateLimit().Quota)
+	})
+}

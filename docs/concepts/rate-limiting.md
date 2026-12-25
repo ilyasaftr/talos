@@ -89,10 +89,17 @@ derived from them). This prevents limiter outages from blocking legitimate traff
 
 ## Derived tokens
 
-Talos doesn't propagate rate limit policies into derived token claims and doesn't evaluate them on
-the derived-token verification path. Talos consults the parent key's policy only when verifying the
-parent key itself. Apply rate limits at the parent verification step or at your gateway to bound the
-request volume of derived sessions. See
+When a parent key with a rate limit policy derives a token, the policy is sealed into the
+derived token's `rl` claim (`{"quota": ..., "window_seconds": ...}`) at derivation time. The
+caller cannot raise or lower it: `rl` is a reserved claim, and a malformed `rl` claim fails
+verification.
+
+Verification enforces the sealed policy against the parent key's shared counter, so parent and
+derived verifications draw from one budget, including batch verification. The sealed policy is
+immutable for the token's lifetime: later parent policy changes or revocation do not alter it,
+consistent with the stateless derived-token model. Local JWKS verification outside Talos cannot
+enforce it. Tokens derived before sealing existed carry no `rl` claim and stay unlimited until
+they expire, so keep derived TTLs short. See
 [Enforcement at derive time](../integrate/derive-tokens.mdx#enforcement-at-derive-time) for the full
 list of constraints checked at sign time compared to verify time.
 

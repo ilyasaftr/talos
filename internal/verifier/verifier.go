@@ -651,17 +651,28 @@ func claimsToAPIKey(ctx context.Context, claims *token.Claims) db.IssuedApiKey {
 		}
 	}
 
+	// Sealed rate-limit policy: the synthetic key carries the parent
+	// key ID, so applyRateLimiting draws derived verifications from
+	// the parent's shared counter.
+	var rateLimitQuota, rateLimitWindow *int64
+	if rl := claims.GetRateLimit(); rl.Valid() {
+		quota, window := rl.Quota, rl.WindowSeconds
+		rateLimitQuota, rateLimitWindow = &quota, &window
+	}
+
 	return db.IssuedApiKey{
-		NID:          contextx.NetworkIDFromContext(ctx),
-		KeyID:        claims.GetKeyID(),
-		ActorID:      sqlutil.PtrOrNil(claims.GetActorID()),
-		Scopes:       scopes,
-		Status:       int32(talosv2alpha1.KeyStatus_KEY_STATUS_ACTIVE),
-		Metadata:     metadata,
-		AllowedCidrs: allowedCidrs,
-		ExpiresAt:    expiresAt,
-		Visibility:   visibility,
-		Policies:     policies,
+		NID:             contextx.NetworkIDFromContext(ctx),
+		KeyID:           claims.GetKeyID(),
+		ActorID:         sqlutil.PtrOrNil(claims.GetActorID()),
+		Scopes:          scopes,
+		Status:          int32(talosv2alpha1.KeyStatus_KEY_STATUS_ACTIVE),
+		Metadata:        metadata,
+		AllowedCidrs:    allowedCidrs,
+		ExpiresAt:       expiresAt,
+		Visibility:      visibility,
+		Policies:        policies,
+		RateLimitQuota:  rateLimitQuota,
+		RateLimitWindow: rateLimitWindow,
 	}
 }
 
