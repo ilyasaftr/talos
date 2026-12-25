@@ -51,6 +51,7 @@ It provides both admin and public APIs for comprehensive key management.`,
 	rootCmd.AddCommand(newServeRootCmd())
 	rootCmd.AddCommand(newJWKCmd())
 	rootCmd.AddCommand(newProxyCmd())
+	rootCmd.AddCommand(newHealthcheckCmd())
 
 	return rootCmd
 }

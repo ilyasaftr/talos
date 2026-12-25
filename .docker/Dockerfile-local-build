@@ -10,11 +10,32 @@ RUN go mod download
 
 RUN GOFIPS140=v1.26.0 CGO_ENABLED=0 go build -ldflags="-w -s" -o /usr/bin/talos .
 
+# Assemble the minimal rootfs the scratch image needs:
+# - CA bundle for outbound TLS (JWKS fetch, Postgres/Redis verification
+#   defaults; compose overrides with the internal PKI bundle)
+# - zoneinfo so TZ / time.Local resolve instead of silently falling back
+# - passwd/group entry for the nonroot user (65532, same as distroless)
+# - writable /tmp (migration templates, jsonnet) and /var/lib/talos
+#   (SQLite data directory, volume ownership)
+RUN mkdir -p /rootfs/etc/ssl/certs /rootfs/usr/share /rootfs/home/nonroot \
+      /rootfs/tmp /rootfs/var/lib/talos \
+ && cp /etc/ssl/certs/ca-certificates.crt /rootfs/etc/ssl/certs/ \
+ && cp -r /usr/share/zoneinfo /rootfs/usr/share/ \
+ && printf 'nonroot:x:65532:65532:nonroot User:/home/nonroot:/sbin/nologin\n' > /rootfs/etc/passwd \
+ && printf 'nonroot:x:65532:\n' > /rootfs/etc/group \
+ && chmod 1777 /rootfs/tmp \
+ && chown 65532:65532 /rootfs/home/nonroot /rootfs/var/lib/talos
+
 #########################
 
-FROM gcr.io/distroless/static-debian13:debug-nonroot AS runner
+# Empty-base scratch: no shell, no package manager, no busybox. The binary
+# probes its own health endpoint (`talos healthcheck`) for HEALTHCHECK.
+FROM scratch AS runner
 
+COPY --from=builder /rootfs/ /
 COPY --from=builder /usr/bin/talos /usr/bin/talos
+
+USER 65532:65532
 
 EXPOSE 4420 4422
 
